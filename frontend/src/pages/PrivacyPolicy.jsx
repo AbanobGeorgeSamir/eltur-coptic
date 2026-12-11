@@ -27,7 +27,7 @@ export default function PrivacyPolicy() {
           <ArrowRight aria-hidden="true" className="h-4 w-4" /> العودة إلى إنشاء الحساب
         </Link>
         <article className="mt-4 rounded-3xl border border-white/10 bg-slate-900/90 p-5 shadow-2xl shadow-black/25 sm:p-8 md:p-10">
-          <p className="text-xs font-extrabold tracking-[0.16em] text-amber-300">كنيسة موسي النبي ومارمرقس الرسول</p>
+          <p className="text-xs font-extrabold text-amber-300">كنيسة موسي النبي ومارمرقس الرسول</p>
           <h1 className="mt-2 text-2xl font-extrabold text-white sm:text-3xl">سياسة الخصوصية واستخدام البيانات</h1>
           <p className="mt-3 text-sm leading-7 text-slate-400">نستخدم المعلومات التي تقدمها لتشغيل خدمات البوابة وتنظيم التواصل والمتابعة الكنسية. نوضح هنا ما يحتاجه المستخدم قبل إنشاء حساب.</p>
           <div className="mt-7 space-y-3">

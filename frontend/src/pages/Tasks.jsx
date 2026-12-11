@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlarmClock, Check, CheckSquare, Circle, Search, X } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
+import Modal from '../components/Modal';
 
 const filters = [
   ['all', 'الكل'],
@@ -93,8 +94,20 @@ export default function Tasks({ showToast }) {
       <section className="grid gap-3 sm:grid-cols-[1fr_2fr]">
         <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
           <div className="flex items-center justify-between gap-3"><span className="text-sm font-semibold text-slate-300">نسبة الإنجاز</span><span className="text-2xl font-extrabold text-amber-300">{progress}%</span></div>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-l from-amber-300 to-emerald-400 transition-all" style={{ width: `${progress}%` }} /></div>
-          <p className="mt-2 text-xs text-slate-500">{completedCount} مكتملة من {tasks.length} مهمة</p>
+          <div
+            role="progressbar"
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="نسبة إنجاز المهام"
+            className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800"
+          >
+            <div
+              className="h-full w-full origin-right rounded-full bg-gradient-to-l from-amber-300 to-emerald-400 transition-transform duration-300 ease-out"
+              style={{ transform: `scaleX(${progress / 100})` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-slate-400">{completedCount} مكتملة من {tasks.length} مهمة</p>
         </article>
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => setFilter('pending')} className={`rounded-2xl border p-4 text-right transition ${filter === 'pending' ? 'border-amber-400/50 bg-amber-400/10' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}>
@@ -109,11 +122,11 @@ export default function Tasks({ showToast }) {
       <section className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="تصفية المهام">
-            {filters.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`min-h-10 rounded-xl px-4 py-2 text-sm font-semibold transition ${filter === value ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>{label}</button>)}
+            {filters.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`min-h-11 rounded-xl px-4 py-2 text-sm font-semibold transition ${filter === value ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500'}`}>{label}</button>)}
           </div>
           <label className="relative block w-full sm:max-w-xs">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="ابحث في المهام" className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pr-10 pl-10 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none" />
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} type="search" placeholder="ابحث في المهام" className="min-h-11 w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pr-10 pl-10 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none" />
             {query && <button type="button" onClick={() => setQuery('')} aria-label="مسح البحث" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"><X className="h-4 w-4" /></button>}
           </label>
         </div>
@@ -139,7 +152,7 @@ export default function Tasks({ showToast }) {
                   </div>
                   <h2 className={`break-words font-bold ${completed ? 'text-slate-300' : 'text-white'}`}>{task.title}</h2>
                   {task.description && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{task.description}</p>}
-                  {user?.role !== 'student' && task.student?.name && <p className="mt-3 text-xs text-slate-500">الطالب: {task.student.name}</p>}
+                  {user?.role !== 'student' && task.student?.name && <p className="mt-3 text-xs text-slate-400">الطالب: {task.student.name}</p>}
                   {completed && task.completionNote && <p className="mt-3 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-sm leading-6 text-emerald-100">ملاحظتك: {task.completionNote}</p>}
                 </div>
               </div>
@@ -149,16 +162,27 @@ export default function Tasks({ showToast }) {
         </div>
       </section>
 
-      {completingTask && <div className="modal-scrim fixed inset-0 z-50 grid place-items-center overflow-y-auto p-3 sm:p-4" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !busy) setCompletingTask(null); }}>
-        <form onSubmit={(event) => { event.preventDefault(); void complete(completingTask); }} role="dialog" aria-modal="true" aria-labelledby="complete-task-title" className="my-auto max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-amber-500/30 bg-slate-900 p-4 shadow-2xl sm:p-5">
-          <div className="flex items-start justify-between gap-3"><div><h2 id="complete-task-title" className="text-lg font-bold text-white">تسليم المهمة</h2><p className="mt-1 text-sm text-amber-300">{completingTask.title}</p></div><button type="button" onClick={() => setCompletingTask(null)} disabled={Boolean(busy)} aria-label="إغلاق" className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"><X className="h-4 w-4" /></button></div>
-          <label className="block text-sm text-slate-300">ملاحظة التسليم (اختيارية)
-            <textarea maxLength={2000} value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white focus:border-amber-400 focus:outline-none" placeholder="اكتب ما أنجزته أو أضف ملاحظة قصيرة..." />
-          </label>
-          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          <div className="flex flex-wrap gap-2"><button disabled={Boolean(busy)} className="min-h-11 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'جارٍ التسجيل...' : 'تأكيد الإنجاز'}</button><button type="button" disabled={Boolean(busy)} onClick={() => setCompletingTask(null)} className="min-h-11 rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-200">إلغاء</button></div>
-        </form>
-      </div>}
+      <Modal
+        open={Boolean(completingTask)}
+        onClose={() => { if (!busy) setCompletingTask(null); }}
+        title="تسليم المهمة"
+        maxWidthClass="max-w-lg"
+        alignClass="items-center justify-center"
+      >
+        {completingTask && (
+          <form onSubmit={(event) => { event.preventDefault(); void complete(completingTask); }} className="space-y-4">
+            <p className="text-sm font-semibold text-amber-300">{completingTask.title}</p>
+            <label className="block text-sm text-slate-300">ملاحظة التسليم (اختيارية)
+              <textarea maxLength={2000} value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white focus:border-amber-400 focus:outline-none" placeholder="اكتب ما أنجزته أو أضف ملاحظة قصيرة..." />
+            </label>
+            {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button disabled={Boolean(busy)} className="min-h-11 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'جارٍ التسجيل...' : 'تأكيد الإنجاز'}</button>
+              <button type="button" disabled={Boolean(busy)} onClick={() => setCompletingTask(null)} className="min-h-11 rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-200">إلغاء</button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
