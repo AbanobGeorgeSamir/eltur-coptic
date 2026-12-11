@@ -4,6 +4,17 @@ const PREFIX = 'enc:v1:';
 const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 
+const BASE64_32_BYTE_REGEX = /^[A-Za-z0-9+/]{42,44}={0,2}$/;
+
+const resolveEncryptionKeyValue = (raw, envName = 'FIELD_ENCRYPTION_KEY') => {
+    if (/^[a-f0-9]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
+    if (BASE64_32_BYTE_REGEX.test(raw)) {
+        const decoded = Buffer.from(raw, 'base64');
+        if (decoded.length === 32) return decoded;
+    }
+    throw new Error(`${envName} must be a 32-byte hex (64 chars) or base64 key.`);
+};
+
 const resolveEncryptionKey = () => {
     const raw = String(process.env.FIELD_ENCRYPTION_KEY || '').trim();
     if (!raw) {
@@ -12,14 +23,9 @@ const resolveEncryptionKey = () => {
         }
         return null;
     }
-    if (/^[a-f0-9]{64}$/i.test(raw)) {
-        return Buffer.from(raw, 'hex');
-    }
-    const decoded = Buffer.from(raw, 'base64');
-    if (decoded.length === 32) {
-        return decoded;
-    }
-    throw new Error('FIELD_ENCRYPTION_KEY must be a 32-byte hex (64 chars) or base64 key.');
+    const previousRaw = String(process.env.FIELD_ENCRYPTION_KEY_PREVIOUS || '').trim();
+    if (previousRaw) resolveEncryptionKeyValue(previousRaw, 'FIELD_ENCRYPTION_KEY_PREVIOUS');
+    return resolveEncryptionKeyValue(raw, 'FIELD_ENCRYPTION_KEY');
 };
 
 const isEncryptedField = (value) => typeof value === 'string' && value.startsWith(PREFIX);
@@ -43,13 +49,13 @@ const decryptField = (value) => {
     if (!isEncryptedField(value)) return value;
 
     const parts = value.slice(PREFIX.length).split(':');
-    if (parts.length !== 3) return value;
+    if (parts.length !== 3) return null;
 
     const [ivHex, tagHex, ciphertextHex] = parts;
     const iv = Buffer.from(ivHex, 'hex');
     const tag = Buffer.from(tagHex, 'hex');
     const ciphertext = Buffer.from(ciphertextHex, 'hex');
-    if (iv.length !== IV_LENGTH || tag.length !== AUTH_TAG_LENGTH) return value;
+    if (iv.length !== IV_LENGTH || tag.length !== AUTH_TAG_LENGTH) return null;
 
     const tryDecrypt = (key) => {
         try {
@@ -66,18 +72,11 @@ const decryptField = (value) => {
     if (decrypted !== null) return decrypted;
     const previousRaw = String(process.env.FIELD_ENCRYPTION_KEY_PREVIOUS || '').trim();
     if (previousRaw) {
-        const previousKey = resolveEncryptionKeyValue(previousRaw);
+        const previousKey = resolveEncryptionKeyValue(previousRaw, 'FIELD_ENCRYPTION_KEY_PREVIOUS');
         const previousDecrypted = tryDecrypt(previousKey);
         if (previousDecrypted !== null) return previousDecrypted;
     }
     return null;
-};
-
-const resolveEncryptionKeyValue = (raw) => {
-    if (/^[a-f0-9]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
-    const decoded = Buffer.from(raw, 'base64');
-    if (decoded.length === 32) return decoded;
-    throw new Error('FIELD_ENCRYPTION_KEY_PREVIOUS must be a 32-byte hex (64 chars) or base64 key.');
 };
 
 module.exports = {

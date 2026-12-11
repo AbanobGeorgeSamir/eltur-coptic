@@ -785,7 +785,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (url == null || url.isEmpty) {
         throw Exception('رقم واتساب الكنيسة غير مهيأ في الخادم.');
       }
-      final baseUri = Uri.parse(url);
+      final baseUri = Uri.tryParse(url);
+      if (baseUri == null ||
+          (baseUri.scheme != 'https' && baseUri.scheme != 'http')) {
+        throw Exception('رابط واتساب غير صالح.');
+      }
       final queryParameters = Map<String, String>.from(baseUri.queryParameters)
         ..remove('text');
       final uri = baseUri.replace(queryParameters: queryParameters);
@@ -1434,6 +1438,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                       if (user?.role == 'student' ||
+                                          user?.role == 'parent' ||
                                           isAdminRole(user?.role))
                                         _buildServiceTile(
                                           icon: Icons.quiz,
@@ -1845,6 +1850,10 @@ class _HomeScreenState extends State<HomeScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tileColor = isDark
+        ? HSLColor.fromColor(color).withLightness(0.72).toColor()
+        : color;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1855,10 +1864,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
+                color: tileColor.withValues(alpha: isDark ? 0.18 : 0.14),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: color, size: 28),
+              child: Icon(icon, color: tileColor, size: 28),
             ),
             const SizedBox(height: 6),
             Text(

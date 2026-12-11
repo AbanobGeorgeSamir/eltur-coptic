@@ -114,6 +114,19 @@ async function main() {
     let restoreStarted = false;
     try {
         restoreLog('Verifying encrypted backup archive integrity.');
+        fs.writeFileSync(verifiedTempPath, '', { flag: 'wx', mode: 0o600 });
+        if (process.platform === 'win32' && process.env.USERNAME) {
+            try {
+                execFileSync('icacls.exe', [
+                    verifiedTempPath,
+                    '/inheritance:r',
+                    '/grant:r',
+                    `${process.env.USERNAME}:(R,W)`,
+                ], { stdio: 'ignore', windowsHide: true });
+            } catch {
+                // Best-effort NTFS ACL restriction on Windows.
+            }
+        }
         await pipeline(
             fs.createReadStream(backupPath, { start: header.length, end: size - tag.length - 1 }),
             decipher,

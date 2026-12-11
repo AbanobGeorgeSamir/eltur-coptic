@@ -36,9 +36,9 @@ class AuthService {
     if (_token == null || _token!.isEmpty) {
       final oldToken = prefs.getString(_tokenKey);
       if (oldToken != null && oldToken.isNotEmpty) {
+        _token = oldToken;
         try {
           await _secureStorage.write(key: _tokenKey, value: oldToken);
-          _token = oldToken;
           await prefs.remove(_tokenKey);
         } catch (_) {}
       }
@@ -60,7 +60,7 @@ class AuthService {
     if (_token != null && _token!.isNotEmpty && userJson != null) {
       try {
         final decoded = jsonDecode(userJson);
-        if (decoded is Map) {
+        if (decoded is Map<String, dynamic>) {
           _currentUser = UserModel.fromJson(Map<String, dynamic>.from(decoded));
           try {
             await _secureStorage.write(

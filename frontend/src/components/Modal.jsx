@@ -115,8 +115,9 @@ export default function Modal({
           <button
             type="button"
             aria-label="إغلاق"
+            disabled={!onClose}
             onClick={() => onCloseRef.current?.()}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>

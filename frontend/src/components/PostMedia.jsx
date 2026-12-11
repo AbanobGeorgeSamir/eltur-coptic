@@ -25,7 +25,7 @@ export default function PostMedia({ mediaUrl, mediaKind = 'image', title = 'مر
         : <a href={parsedMediaUrl.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="block">
           <img src={parsedMediaUrl.href} alt={title || 'مرفق'} width="1200" height="800" loading="lazy" decoding="async" onError={() => setFailedUrl(parsedMediaUrl.href)} className={className || 'mt-3 aspect-[3/2] max-h-96 w-full rounded-xl bg-slate-950/40 object-contain'} />
         </a>}
-      {downloadable && <a href={downloadUrl.href} download={`${title || 'صورة'}.jpg`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300 hover:bg-amber-500/20">
+      {downloadable && <a href={downloadUrl.href} download={`${title || 'صورة'}${parsedMediaUrl.pathname.match(/\.(jpe?g|png|webp|gif)$/i)?.[0]?.toLowerCase() || '.jpg'}`} className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300 hover:bg-amber-500/20">
         <Download aria-hidden="true" className="h-4 w-4" />تنزيل الصورة
       </a>}
     </div>;

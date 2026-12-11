@@ -108,7 +108,12 @@ export default function Quizzes() {
     setNotice('');
     setSavingQuiz(true);
     try {
-      await api.createQuiz({ ...quizForm, questions, ...audience });
+      const sanitizedQuestions = questions.map(({ prompt, options, answerIndex }) => ({
+        prompt,
+        options,
+        answerIndex,
+      }));
+      await api.createQuiz({ ...quizForm, questions: sanitizedQuestions, ...audience });
       setQuizForm({ title: '', description: '' });
       setAudience({ grade: '', meetingGroup: '' });
       setQuestions([emptyQuestion()]);
@@ -196,7 +201,9 @@ export default function Quizzes() {
           <legend className="px-2 text-sm text-slate-300">السؤال {index + 1}</legend>
           <input required maxLength={1000} aria-label={`نص السؤال ${index + 1}`} value={question.prompt} onChange={(event) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt: event.target.value } : item))} placeholder="نص السؤال" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
           {question.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-center gap-2">
-            <input type="radio" aria-label={`الإجابة الصحيحة: الخيار ${optionIndex + 1}`} name={`correct-${index}`} checked={question.answerIndex === optionIndex} onChange={() => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, answerIndex: optionIndex } : item))} />
+            <label className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-slate-800">
+              <input type="radio" aria-label={`الإجابة الصحيحة: الخيار ${optionIndex + 1}`} name={`correct-${question.clientId}`} checked={question.answerIndex === optionIndex} onChange={() => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, answerIndex: optionIndex } : item))} className="h-5 w-5 accent-amber-400" />
+            </label>
             <input required maxLength={300} aria-label={`نص الخيار ${optionIndex + 1}`} value={option} onChange={(event) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, options: item.options.map((value, valueIndex) => valueIndex === optionIndex ? event.target.value : value) } : item))} placeholder={`الخيار ${optionIndex + 1}`} className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
           </div>)}
           {questions.length > 1 && <button type="button" onClick={() => setQuestions((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="min-h-11 rounded-lg px-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/10">إزالة السؤال</button>}

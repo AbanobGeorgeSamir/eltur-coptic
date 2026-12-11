@@ -140,7 +140,7 @@ class _TripsScreenState extends State<TripsScreen> {
 
   Future<void> _openMedia(MinistryPostModel trip) async {
     final uri = Uri.tryParse(trip.mediaUrl);
-    if (uri == null || !uri.hasScheme) return;
+    if (uri == null || !const {'http', 'https'}.contains(uri.scheme)) return;
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && mounted) {

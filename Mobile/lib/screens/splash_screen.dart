@@ -72,8 +72,9 @@ class _SplashScreenState extends State<SplashScreen>
         }
       } catch (_) {
         // Keep the cached session when the server is temporarily unreachable.
+      } finally {
+        ApiService.suppressUnauthorizedCallback = false;
       }
-      ApiService.suppressUnauthorizedCallback = false;
     }
 
     if (AuthService.currentUser == null) await AuthService.logout();

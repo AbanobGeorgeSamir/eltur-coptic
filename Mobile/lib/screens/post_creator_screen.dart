@@ -494,7 +494,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              _isEditing ? 'تم تحديث الموعد بنجاح.' : 'تم النشر بنجاح.',
+              _isEditing ? 'تم حفظ التعديلات بنجاح.' : 'تم النشر بنجاح.',
             ),
           ),
         );
@@ -583,7 +583,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (widget.initialType == null) ...[
+                if (!_isEditing && widget.initialType == null) ...[
                   DropdownButtonFormField<String>(
                     key: ValueKey('post-type-$_type'),
                     initialValue: _type,

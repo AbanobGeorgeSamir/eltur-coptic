@@ -43,9 +43,15 @@ const userSchema = new mongoose.Schema({
         select: false,
         get: decryptField,
         set(value) {
-            if (value == null) return value;
+            if (value == null) {
+                this.nationalIdLast4 = null;
+                return value;
+            }
             const trimmed = String(value).trim();
-            if (!trimmed) return '';
+            if (!trimmed) {
+                this.nationalIdLast4 = null;
+                return '';
+            }
             if (!isEncryptedField(trimmed)) {
                 this.nationalIdLast4 = trimmed.slice(-4);
             }

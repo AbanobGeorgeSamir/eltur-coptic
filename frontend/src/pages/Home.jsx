@@ -208,7 +208,7 @@ export default function Home() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {links.map(([title, path, Icon]) => (
             <Link key={path} to={path} className="group flex min-h-28 flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 p-4 text-center transition-[transform,border-color,background-color,box-shadow] duration-200 ease-out hover:-translate-y-1 hover:border-amber-400/50 hover:bg-slate-900/90 hover:shadow-lg hover:shadow-amber-400/5">
-              <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-amber-400/10 text-amber-300 transition-[transform,background-color,color] duration-200 group-hover:bg-amber-400 group-hover:text-slate-950 group-hover:scale-110"><Icon className="h-5 w-5" /></span>
+              <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-amber-400/10 text-amber-300 transition-[transform,background-color,color] duration-200 group-hover:bg-amber-400 group-hover:text-slate-950 group-hover:scale-110"><Icon aria-hidden="true" className="h-5 w-5" /></span>
               <span className="text-sm font-bold text-white">{title}</span>
             </Link>
           ))}

@@ -173,7 +173,7 @@ export default function Sidebar() {
 
   return (
     <>
-      <aside className="sticky top-[68px] hidden h-[calc(100dvh-68px)] w-64 shrink-0 flex-col border-e border-white/[0.07] bg-slate-950/70 p-4 lg:flex">
+      <aside className="sticky top-[var(--navbar-offset,88px)] hidden h-[calc(100dvh-var(--navbar-offset,88px))] w-64 shrink-0 flex-col border-e border-white/[0.07] bg-slate-950/70 p-4 transition-[top,height] duration-200 lg:flex">
         <div className="mb-4 px-3 pt-2">
           <p className="text-xs font-bold text-amber-300/70">كنيسة موسى النبي ومارمرقس الرسول - طور سيناء</p>
           <h2 className="mt-1 text-sm font-bold text-white">{sectionLabel}</h2>
@@ -186,7 +186,7 @@ export default function Sidebar() {
         </p>
       </aside>
 
-      <nav aria-label="التنقل السريع" className="scrollbar-none sticky top-[60px] z-30 hidden overflow-x-auto overscroll-x-contain border-b border-white/[0.07] bg-slate-950/90 px-4 py-2.5 backdrop-blur-xl sm:flex sm:items-center sm:gap-1 lg:hidden">
+      <nav aria-label="التنقل السريع" className="scrollbar-none sticky top-[var(--navbar-offset,88px)] z-30 hidden overflow-x-auto overscroll-x-contain border-b border-white/[0.07] bg-slate-950/90 px-4 py-2.5 backdrop-blur-xl transition-[top] duration-200 sm:flex sm:items-center sm:gap-1 lg:hidden">
         <span className="me-2 shrink-0 text-xs font-bold text-amber-300/75">{sectionLabel}</span>
         {primaryLinks.map((item) => <LinkItem key={item[0]} item={item} compact />)}
         {secondaryLinks.length > 0 && (

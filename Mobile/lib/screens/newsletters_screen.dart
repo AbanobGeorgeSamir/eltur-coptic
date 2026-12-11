@@ -161,7 +161,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  itemCount: _posts.isEmpty ? 1 : _posts.length,
+                  itemCount: _error != null || _posts.isEmpty ? 1 : _posts.length,
                   itemBuilder: (context, index) {
                     if (_error != null) {
                       return Center(
@@ -252,7 +252,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                             const SizedBox(height: 8),
 
                             if (post.mediaUrl.isNotEmpty) ...[
-                              if (post.mediaKind == 'image')
+                              if (post.mediaKind.toLowerCase() == 'image')
                                 InkWell(
                                   onTap: () => _openMedia(post.mediaUrl),
                                   child: ClipRRect(

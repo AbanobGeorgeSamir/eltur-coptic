@@ -89,7 +89,7 @@ export default function PrayerChecklist({ showToast }) {
         <label className="text-sm font-semibold text-slate-300">التاريخ<input type="date" value={date} max={today()} onChange={(event) => setDate(event.target.value)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white sm:w-auto" /></label>
       </header>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      {loading ? <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">جارٍ تحميل الاختيارات...</p> : isAdmin ? (
+      {loading ? <p role="status" className="rounded-2xl bg-slate-900 p-5 text-slate-400">جارٍ تحميل الاختيارات...</p> : isAdmin ? (
         <section className="space-y-3">
           <p className="text-sm text-slate-400">اختر «تعديل» لتحديث اختيارات الطالب لهذا اليوم.</p>
           <div className="space-y-3 sm:hidden">
@@ -99,13 +99,16 @@ export default function PrayerChecklist({ showToast }) {
               return <article key={entry.studentId} className="rounded-2xl border border-slate-800 bg-slate-900 p-4">
                 <h2 className="break-words font-bold text-white">{entry.studentName}</h2>
                 <div className="mt-3 grid grid-cols-1 gap-2">
-                  {prayerOptions.map(([field, label]) => <label key={field} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200">
-                    <span className="flex min-w-0 items-center gap-2">
-                      {editing && <input aria-label={`${label} - ${entry.studentName}`} type="checkbox" checked={Boolean(checks?.[field])} disabled={saving} onChange={(event) => setDraft((old) => ({ ...old, [field]: event.target.checked }))} className="h-4 w-4 shrink-0 accent-amber-400" />}
-                      <span>{label}</span>
-                    </span>
-                    <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${checks?.[field] ? 'bg-emerald-500/10 text-emerald-300' : 'bg-slate-800 text-slate-500'}`}>{checks?.[field] ? 'تمت' : 'لم تتم'}</span>
-                  </label>)}
+                  {prayerOptions.map(([field, label]) => {
+                    const Wrapper = editing ? 'label' : 'div';
+                    return <Wrapper key={field} className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-sm text-slate-200">
+                      <span className="flex min-w-0 items-center gap-2">
+                        {editing && <input aria-label={`${label} - ${entry.studentName}`} type="checkbox" checked={Boolean(checks?.[field])} disabled={saving} onChange={(event) => setDraft((old) => ({ ...old, [field]: event.target.checked }))} className="h-4 w-4 shrink-0 accent-amber-400" />}
+                        <span>{label}</span>
+                      </span>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${checks?.[field] ? 'bg-emerald-500/10 text-emerald-300' : 'bg-slate-800 text-slate-500'}`}>{checks?.[field] ? 'تمت' : 'لم تتم'}</span>
+                    </Wrapper>;
+                  })}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {editing ? <>

@@ -251,6 +251,7 @@ class _UpdatedVerseScreenState extends State<UpdatedVerseScreen> {
       if (!mounted) return;
       setState(() {
         _verse = verse;
+        _error = null;
         _loading = false;
       });
     } catch (error) {

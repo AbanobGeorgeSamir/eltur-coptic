@@ -79,7 +79,7 @@ class SaintCard extends StatelessWidget {
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       height: 1.25,
                       color: AppTheme.textSecondary(context),
                     ),

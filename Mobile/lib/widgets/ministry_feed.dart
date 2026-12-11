@@ -447,7 +447,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
                       children: [
                         if (widget.onEditPost != null)
                           IconButton(
-                            tooltip: 'تعديل الموعد',
+                            tooltip: 'تعديل',
                             onPressed: () => widget.onEditPost!(post),
                             icon: const Icon(Icons.edit_outlined),
                           ),
@@ -460,7 +460,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
                           ),
                         if (widget.onDeletePost != null)
                           IconButton(
-                            tooltip: 'حذف الموعد',
+                            tooltip: 'حذف',
                             onPressed: () => widget.onDeletePost!(post),
                             color: Colors.red.shade700,
                             icon: const Icon(Icons.delete_outline),

@@ -106,9 +106,8 @@ app.use('/api', (req, res, next) => {
     next();
 });
 
-app.get('/api/health', apiRateLimit, async (req, res) => {
+app.get('/api/health', ensureDatabaseConnection, apiRateLimit, async (req, res) => {
     try {
-        await connectDB();
         await testConnection();
         return res.json({ status: 'ok', database: 'mongodb' });
     } catch (error) {

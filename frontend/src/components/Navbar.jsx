@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { LogOut, RefreshCw } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import ThemeToggle from './ThemeToggle';
 import kenesaIcon from '../images/kenesa-icon.png';
@@ -12,6 +12,7 @@ export default function Navbar({ showToast, onRefresh }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [visible, setVisible] = useState(true);
   const lastScrollY = useRef(0);
+  const headerRef = useRef(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -29,21 +30,39 @@ export default function Navbar({ showToast, onRefresh }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  useEffect(() => {
+    const updateOffset = () => {
+      const height = headerRef.current?.offsetHeight || 88;
+      document.documentElement.style.setProperty('--navbar-offset', visible ? `${height}px` : '0px');
+    };
+    updateOffset();
+    window.addEventListener('resize', updateOffset, { passive: true });
+    return () => {
+      window.removeEventListener('resize', updateOffset);
+      document.documentElement.style.removeProperty('--navbar-offset');
+    };
+  }, [visible]);
+
   const handleLogout = async () => {
     if (loggingOut) return;
     setLoggingOut(true);
-    await logout();
-    navigate('/login', { replace: true });
-    showToast('تم تسجيل الخروج بنجاح');
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+      showToast('تم تسجيل الخروج بنجاح');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
     <header
+      ref={headerRef}
       onFocusCapture={() => setVisible(true)}
       className={`sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-amber-500/20 bg-slate-900/80 px-3 py-2.5 shadow-lg sm:px-4 sm:py-3 md:px-8 glass-header transition-[transform,opacity] duration-300 ease-out ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
       style={{ borderImage: 'linear-gradient(to left, rgba(251,191,36,0.3), rgba(251,191,36,0.05), rgba(251,191,36,0.3)) 1' }}
     >
-      <button type="button" onClick={() => navigate('/')} className="flex min-h-11 min-w-0 items-center gap-2 text-right sm:gap-3">
+      <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2 text-right sm:gap-3">
         <img src={kenesaIcon} alt="كنيسة موسى النبي ومارمرقس الرسول" width="40" height="40" loading="eager" fetchPriority="high" decoding="async" className="h-9 w-9 shrink-0 rounded-full border border-amber-500/40 bg-white object-cover sm:h-10 sm:w-10" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold text-white sm:text-base">بوابة الكنيسة</span>
@@ -51,7 +70,7 @@ export default function Navbar({ showToast, onRefresh }) {
           <span className="block whitespace-nowrap text-xs font-bold text-amber-300 sm:text-xs">- طور سيناء</span>
           <span className="hidden sm:block text-xs text-slate-400">{user?.name || ''}</span>
         </span>
-      </button>
+      </Link>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <span className="hidden sm:block text-xs text-slate-300">
           {isAdminRole(user?.role) ? (user?.role === 'admin' ? 'إدارة عامة' : 'إدارة المرحلة') : user?.role === 'parent' ? 'ولي أمر' : 'المخدوم'}

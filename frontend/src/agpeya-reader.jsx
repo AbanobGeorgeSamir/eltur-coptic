@@ -43,6 +43,10 @@ eventBus.on('pagesinit', () => {
   if (Number.isInteger(targetPage) && targetPage > 0 && targetPage <= pdfViewer.pagesCount) {
     pdfViewer.currentPageNumber = targetPage;
   }
+
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: 'readerReady' }, window.location.origin);
+  }
 });
 
 eventBus.on('pagechanging', ({ pageNumber }) => {
@@ -83,7 +87,6 @@ loadingTask.promise.then((pdfDocument) => {
   pageCountLabel.textContent = `/ ${pdfDocument.numPages}`;
   pageCountLabel.setAttribute('aria-label', `الصفحة 1 من ${pdfDocument.numPages}`);
   loadingStatus.hidden = true;
-  window.parent.postMessage({ type: 'readerReady' }, window.location.origin);
 }).catch(reportViewerError);
 
 window.addEventListener('message', (event) => {

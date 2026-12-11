@@ -266,7 +266,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
         ? (currentGroup['id'] ?? '').toString()
         : '';
     var groupOptions = <Map<String, dynamic>>[];
-    var groupsLoading = !globalRole;
+    var groupsLoading = false;
     if (!globalRole) {
       try {
         groupOptions = await ApiService.getAdminMeetingGroups(

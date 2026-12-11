@@ -65,7 +65,7 @@ export default function Agpeya() {
             onClick={() => setSelectedPrayer(id)}
             className={`min-h-32 rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:border-amber-400/60 ${selectedPrayer === id ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-950/30' : 'border-slate-800 bg-slate-900'}`}
           >
-            <Icon className="mb-4 h-5 w-5 text-amber-300" />
+            <Icon aria-hidden="true" className="mb-4 h-5 w-5 text-amber-300" />
             <span className="block text-sm font-bold text-white">{name}</span>
           </button>)}
         </div>
@@ -84,7 +84,7 @@ export default function Agpeya() {
           title={selected ? `${selected.name} في الأجبية` : 'كتاب الأجبية'}
           src={agpeyaReaderUrl}
           loading="lazy"
-          className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-white"
+          className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-slate-950"
         />
       </section>
 

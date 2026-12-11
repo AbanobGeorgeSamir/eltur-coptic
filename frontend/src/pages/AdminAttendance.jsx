@@ -20,10 +20,15 @@ const recordStudentId = (record) => String(
     ? record.student?._id || record.student?.id || ''
     : record.student || '',
 );
-const dateLabel = (value) => new Intl.DateTimeFormat('ar-EG', {
-  timeZone: 'UTC',
-  dateStyle: 'medium',
-}).format(new Date(`${value}T12:00:00Z`));
+const dateLabel = (value) => {
+  if (!value) return '—';
+  const parsed = new Date(`${value}T12:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return '—';
+  return new Intl.DateTimeFormat('ar-EG', {
+    timeZone: 'UTC',
+    dateStyle: 'medium',
+  }).format(parsed);
+};
 
 function StatusBadge({ status }) {
   return (
@@ -122,7 +127,7 @@ export default function AdminAttendance({ showToast }) {
           <label className="text-xs font-semibold text-slate-400">تاريخ الخدمة الجديدة أو التعديل
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white sm:w-auto" />
           </label>
-          <button disabled={saving || loading || students.length === 0} onClick={save} className="min-h-11 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+          <button disabled={saving || loading || !date || students.length === 0} onClick={save} className="min-h-11 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
             {saving ? 'جارٍ الحفظ...' : `حفظ حضور ${dateLabel(date)}`}
           </button>
         </div>

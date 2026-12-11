@@ -115,7 +115,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       case 'excused':
         return 'بعذر';
       default:
-        return 'حاضر';
+        return 'غير محدد';
     }
   }
 
@@ -127,17 +127,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Color _statusColor(String status) {
+    final semantic = SemanticColors.of(context);
     switch (status) {
       case 'present':
-        return Colors.green.shade700;
+        return semantic.success;
       case 'late':
-        return Colors.orange.shade800;
+        return semantic.warning;
       case 'absent':
-        return Colors.red.shade700;
+        return semantic.danger;
       case 'excused':
-        return AppTheme.textMuted;
+        return AppTheme.textSecondary(context);
       default:
-        return AppTheme.textMuted;
+        return AppTheme.textSecondary(context);
     }
   }
 
@@ -295,7 +296,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           onPressed: () async {
                             final picked = await showDatePicker(
                               context: context,
-                              initialDate: DateTime.now(),
+                              initialDate:
+                                  DateTime.tryParse(_selectedDate) ??
+                                  DateTime.now(),
                               firstDate: DateTime(2024),
                               lastDate: DateTime(2030),
                             );

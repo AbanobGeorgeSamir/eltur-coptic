@@ -104,12 +104,13 @@ export default function Register() {
       return;
     }
     if (isHigherEducationGrade(form.grade)) {
+      const stageLabel = form.grade === 'university' ? 'المرحلة الجامعية' : 'مرحلة المغتربين';
       if (!form.academicYear) {
-        setError('يرجى اختيار الفرقة الدراسية لمرحلة المغتربين.');
+        setError(`يرجى اختيار الفرقة الدراسية ل${stageLabel}.`);
         return;
       }
       if (!form.college.trim()) {
-        setError('يرجى اختيار الكلية لمرحلة المغتربين.');
+        setError(`يرجى اختيار الكلية ل${stageLabel}.`);
         return;
       }
       if (!form.governorate || !form.city) {
@@ -231,12 +232,12 @@ export default function Register() {
               <option value="male">ذكر</option><option value="female">أنثى</option>
             </select>
           </label>
-          <fieldset className="sm:col-span-2">
-            <legend className="text-sm font-semibold text-slate-300">اهتماماتك *</legend>
-            <p className="mt-1 text-xs leading-5 text-slate-400">اكتب اهتمامًا أو أكثر بحرية. تُحفظ مع ملفك الشخصي.</p>
-            <textarea required maxLength={500} rows={3} value={form.interests} onChange={(e) => setForm((old) => ({ ...old, interests: e.target.value }))} placeholder="اكتب اهتماماتك هنا..." className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white placeholder:text-slate-400 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+          <div className="sm:col-span-2">
+            <label htmlFor="register-interests" className="block text-sm font-semibold text-slate-300">اهتماماتك *</label>
+            <p id="register-interests-hint" className="mt-1 text-xs leading-5 text-slate-400">اكتب اهتمامًا أو أكثر بحرية. تُحفظ مع ملفك الشخصي.</p>
+            <textarea id="register-interests" aria-describedby="register-interests-hint" required maxLength={500} rows={3} value={form.interests} onChange={(e) => setForm((old) => ({ ...old, interests: e.target.value }))} placeholder="اكتب اهتماماتك هنا..." className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white placeholder:text-slate-400 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
             <p className="mt-1 text-left text-xs text-slate-400">{form.interests.length}/500</p>
-          </fieldset>
+          </div>
         </div>
         <label className="mt-5 flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-slate-950/60 p-4 text-sm leading-6 text-slate-300">
           <input required type="checkbox" checked={form.privacyAccepted} onChange={(event) => setForm((old) => ({ ...old, privacyAccepted: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />

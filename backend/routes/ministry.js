@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const { del: deleteBlob, head: headBlob, issueSignedToken, presignUrl } = require('@vercel/blob');
@@ -580,7 +581,7 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         const admin = await User.findOne({ _id: req.params.id, role: { $in: ['admin', ...gradeAdminRoles] } });
         if (!admin) return res.status(404).json({ message: 'Administrator not found.' });
         const requestedRole = req.body?.role ?? admin.role;
-        const grade = req.body?.grade ?? admin.grade;
+        const grade = req.body?.grade === undefined ? admin.grade : normalizeGradeId(req.body.grade);
         const groupId = req.body?.meetingGroup === undefined ? String(admin.meetingGroup || '') : String(req.body.meetingGroup || '');
         const isStageRole = requestedRole === 'grade_admin' || isGradeAdminRole(requestedRole);
         const role = requestedRole === 'admin' ? 'admin' : isStageRole ? adminRoleForGrade(grade) : null;
@@ -690,7 +691,7 @@ router.delete('/administrators/:id', auth, async (req, res, next) => {
             await FeaturedVerse.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
             await DailyReading.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
             await PhotoAsset.updateMany({ owner: administratorId }, { $set: { owner: replacementAdminId } }, { session });
-            await User.updateMany({ assignedAdmin: administratorId }, { $set: { assignedAdmin: null } }, { session });
+            await User.updateMany({ assignedAdmin: administratorId }, { $set: { assignedAdmin: replacementAdminId } }, { session });
             await User.updateMany({ rejectedBy: administratorId }, { $set: { rejectedBy: replacementAdminId } }, { session });
             await User.updateMany({ parentApprovedStudentIds: administratorId }, { $pull: { parentApprovedStudentIds: administratorId } }, { session });
             const result = await User.deleteOne({ _id: administratorId }, { session });
@@ -737,7 +738,7 @@ router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
     try {
         const now = new Date();
         const expired = await PhotoAsset.find({ pending: true, uploadExpiresAt: { $lte: now } })
-            .select('_id blobPath')
+            .select('_id blobPath blobUrl')
             .sort({ uploadExpiresAt: 1 })
             .limit(200)
             .lean();
@@ -745,7 +746,16 @@ router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
         let failed = 0;
         for (const asset of expired) {
             try {
-                if (asset.blobPath) await deleteBlob(asset.blobPath);
+                const target = asset.blobUrl || asset.blobPath;
+                if (target) {
+                    try {
+                        await deleteBlob(target);
+                    } catch (blobError) {
+                        if (blobError?.name !== 'BlobNotFoundError' && blobError?.status !== 404) {
+                            throw blobError;
+                        }
+                    }
+                }
                 await PhotoAsset.deleteOne({ _id: asset._id, pending: true });
                 cleaned += 1;
             } catch {
@@ -1061,11 +1071,7 @@ router.post('/media', auth, adminOnly, mediaUploadRateLimit, express.json({ limi
         if (!contentType) {
             return res.status(422).json({ message: 'صيغة الصورة غير مدعومة. استخدم JPEG أو PNG أو WebP أو GIF.' });
         }
-        const filename = String(filenameInput || 'church-file')
-            .split(/[\\/]/).pop()
-            .replace(/[^a-z\d_.-]+/gi, '-')
-            .replace(/^\.+|\.+$/g, '')
-            .slice(0, 120) || 'church-file';
+        const filename = sanitizeMediaFilename(filenameInput, contentType);
         const asset = await PhotoAsset.create({ data, contentType, filename, owner: req.user._id });
         const id = String(asset._id);
         const url = mediaAssetUrl(req, id);
@@ -1133,17 +1139,31 @@ router.get('/media/:id', auth, async (req, res, next) => {
             });
         }
         if (asset.blobUrl) {
+            if (!validBlobUrlForAsset(asset.blobUrl, asset)) {
+                return res.status(502).json({ message: 'Media could not be retrieved.' });
+            }
             const upstream = await fetch(asset.blobUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
-            if (!upstream.ok || !upstream.body) return res.status(502).json({ message: 'Media could not be retrieved.' });
+            if (!upstream.ok || !upstream.body) {
+                await upstream.body?.cancel().catch(() => {});
+                return res.status(502).json({ message: 'Media could not be retrieved.' });
+            }
             const safeFilename = String(asset.filename || 'media').replace(/[\r\n"\\]/g, '_').slice(0, 120);
             const forceAttachment = req.query.download === '1' || asset.contentType === 'application/pdf';
+            const contentLength = upstream.headers.get('content-length');
             res.set({
                 'Content-Type': asset.contentType,
+                ...(contentLength ? { 'Content-Length': contentLength } : {}),
                 'Cache-Control': 'private, max-age=3600',
                 Vary: 'Cookie, Authorization',
                 'Content-Disposition': `${forceAttachment ? 'attachment' : 'inline'}; filename="${safeFilename}"`,
             });
-            return Readable.fromWeb(upstream.body).pipe(res);
+            try {
+                await pipeline(Readable.fromWeb(upstream.body), res);
+            } catch {
+                if (!res.headersSent) return res.status(502).json({ message: 'Media could not be retrieved.' });
+                res.destroy();
+            }
+            return undefined;
         }
         if (!asset.data) return res.status(404).json({ message: 'Media not found.' });
         const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' }[asset.contentType] || 'bin';
@@ -2389,7 +2409,7 @@ router.get('/prayer-checklists', auth, async (req, res, next) => {
         if (!validPrayerDate(date)) return res.status(422).json({ message: 'A valid prayer checklist date is required.' });
         const studentIds = isGlobalAdmin(req.user) ? [] : await getAccessibleStudentIds(req.user);
         const [students, records] = await Promise.all([
-            User.find(isGlobalAdmin(req.user) ? { role: 'student' } : { _id: { $in: studentIds }, role: 'student' }).select('name').sort({ name: 1 }).limit(500).lean(),
+            User.find(isGlobalAdmin(req.user) ? studentScope(req.user) : { _id: { $in: studentIds }, role: 'student', isActive: { $ne: false } }).select('name').sort({ name: 1 }).limit(500).lean(),
             PrayerChecklist.find({ ...(isGlobalAdmin(req.user) ? {} : { student: { $in: studentIds } }), date }).limit(500).lean(),
         ]);
         const recordsByStudent = new Map(records.map((record) => [String(record.student), record]));
@@ -2628,7 +2648,7 @@ router.get('/tasks', auth, async (req, res, next) => {
         if (isAdmin(req.user)) return res.json({ data: tasks });
 
         const accessibleStudents = req.user.role === 'parent'
-            ? await User.find({ _id: { $in: studentIds } }).select('name username').lean()
+            ? await User.find({ _id: { $in: studentIds } }).select('name username grade meetingGroup').lean()
             : [];
         const studentsById = new Map(accessibleStudents.map((student) => [String(student._id), student]));
         const visible = [];
@@ -2644,7 +2664,9 @@ router.get('/tasks', auth, async (req, res, next) => {
                         && (!task.meetingGroup || String(task.meetingGroup) === String(studentRecord?.meetingGroup || '')));
                 if (!childMatchesTask) continue;
                 const completion = taskCompletionFor(task, studentId);
-                const student = req.user.role === 'student' ? studentRecord : studentsById.get(String(studentId));
+                const student = studentRecord
+                    ? { _id: studentRecord._id, name: studentRecord.name, username: studentRecord.username }
+                    : null;
                 if (!student) continue;
                 visible.push({
                     ...task,

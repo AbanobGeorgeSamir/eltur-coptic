@@ -56,10 +56,14 @@ export default function Notifications({ showToast }) {
         const latest = notifications[0];
         const latestId = latest?._id || latest?.id || '';
         if (latestId && latestEventId.current && latestId !== latestEventId.current) {
-          new window.Notification(latest.title || 'تحديث جديد للآية', {
-            body: [latest.reference, latest.text].filter(Boolean).join(' · '),
-            tag: latestId,
-          });
+          try {
+            new window.Notification(latest.title || 'تحديث جديد للآية', {
+              body: [latest.reference, latest.text].filter(Boolean).join(' · '),
+              tag: latestId,
+            });
+          } catch {
+            // Mobile browsers may disallow direct Notification construction outside a Service Worker.
+          }
         }
         if (latestId) latestEventId.current = latestId;
         setItems(notifications);
@@ -144,7 +148,7 @@ export default function Notifications({ showToast }) {
             <div className="flex items-start gap-3">
               <BookOpen aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
               <div className="min-w-0 flex-1">
-                <h3 className="break-words font-bold text-amber-200">{item.title || 'تحديث جديد للآية'}</h3>
+                <h2 className="break-words font-bold text-amber-200">{item.title || 'تحديث جديد للآية'}</h2>
                 {item.reference && <p className="mt-1 text-xs font-semibold text-slate-400">{item.reference}</p>}
                 {item.text && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{item.text}</p>}
                 {dateLabel(item.updatedAt || item.createdAt) && <p className="mt-3 text-xs text-slate-400">{dateLabel(item.updatedAt || item.createdAt)}</p>}

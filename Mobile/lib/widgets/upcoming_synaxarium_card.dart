@@ -202,7 +202,7 @@ class _UpcomingSynaxariumCardState extends State<UpcomingSynaxariumCard> {
                     const SizedBox(height: 2),
                     Text(
                       snapshot.todayGregorianDate,
-                      style: TextStyle(color: palette.muted, fontSize: 11),
+                      style: TextStyle(color: palette.muted, fontSize: 12),
                     ),
                   ],
                 ),
@@ -352,7 +352,7 @@ class _UpcomingSynaxariumCardState extends State<UpcomingSynaxariumCard> {
     label,
     style: TextStyle(
       color: accent ? palette.accent : palette.muted,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: accent ? FontWeight.w700 : FontWeight.w500,
       height: 1.6,
     ),

@@ -88,7 +88,7 @@ export default function Login() {
             </button>
           </div>
         </div>
-        {error && <p id={errorId} role="alert" aria-live="polite" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 animate-fade-in">{error}</p>}
+        {error && <p id={errorId} role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 animate-fade-in">{error}</p>}
         <button disabled={loading} className="relative min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition-all duration-200 ease-out hover:bg-amber-300 hover:shadow-lg hover:shadow-amber-400/20 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none">
           {loading ? (
             <span className="inline-flex items-center gap-2">

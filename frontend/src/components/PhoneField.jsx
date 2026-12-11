@@ -24,8 +24,14 @@ export default function PhoneField({ value, onChange, label, required = false })
   localNumber = digitsOnly(localNumber).replace(/^0+/, '');
 
   const changeLocalNumber = (raw) => {
-    let local = digitsOnly(raw);
-    if (local.startsWith(digitsOnly(countryCode))) local = local.slice(digitsOnly(countryCode).length);
+    const trimmed = String(raw || '').trim();
+    let local = digitsOnly(trimmed);
+    const codeDigits = digitsOnly(countryCode);
+    if (trimmed.startsWith('+') && local.startsWith(codeDigits)) {
+      local = local.slice(codeDigits.length);
+    } else if (trimmed.startsWith('00') && local.startsWith(`00${codeDigits}`)) {
+      local = local.slice(codeDigits.length + 2);
+    }
     local = local.replace(/^0+/, '');
     onChange(local ? `${countryCode}${local}` : '');
   };

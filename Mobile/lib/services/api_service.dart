@@ -404,8 +404,8 @@ class ApiService {
     if (legacy != null && legacy.isNotEmpty) {
       try {
         await _secureStorage.write(key: key, value: legacy);
+        await preferences.remove(key);
       } catch (_) {}
-      await preferences.remove(key);
     }
     return legacy;
   }
@@ -987,6 +987,7 @@ class ApiService {
     try {
       await uploadRequest.sink.addStream(bytes);
     } catch (_) {
+      unawaited(uploadResponseFuture.then((_) {}, onError: (_) {}));
       throw Exception('تعذر رفع الملف. يرجى المحاولة مرة أخرى.');
     } finally {
       await uploadRequest.sink.close();

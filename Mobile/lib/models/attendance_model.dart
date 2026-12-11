@@ -1,4 +1,4 @@
-﻿class AttendanceModel {
+class AttendanceModel {
   final String id;
   final String studentId;
   final String adminId;
@@ -22,15 +22,15 @@
     final admin = json['admin'];
     return AttendanceModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
-      studentId: student is Map
+      studentId: student is Map<String, dynamic>
           ? (student['_id'] ?? student['id'] ?? '').toString()
           : (student?.toString() ?? ''),
-      adminId: admin is Map
+      adminId: admin is Map<String, dynamic>
           ? (admin['_id'] ?? admin['id'] ?? '').toString()
           : (admin?.toString() ?? ''),
       date: (json['date'] ?? '').toString(),
       service: (json['service'] ?? 'إعدادي خدمة').toString(),
-      status: (json['status'] ?? 'present').toString(),
+      status: (json['status'] ?? '').toString(),
       note: (json['note'] ?? '').toString(),
     );
   }

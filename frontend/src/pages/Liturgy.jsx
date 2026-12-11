@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { isAdminRole } from '../data/grades';
-import { cairoWeekdayLabels, compareUpcomingLiturgies } from '../utils/liturgySchedule';
+import { cairoWeekdayLabels, compareUpcomingLiturgies, isPermanentLiturgy } from '../utils/liturgySchedule';
 
 const cairoDate = new Intl.DateTimeFormat('ar-EG', {
   timeZone: 'Africa/Cairo',
@@ -123,8 +123,7 @@ export default function Liturgy() {
     const undatedItems = [];
 
     for (const post of posts) {
-      const isTemporary = post.liturgyType === 'temporary' || (!post.liturgyType && Boolean(post.eventAt));
-      if (!isTemporary && post.liturgyType === 'permanent') {
+      if (isPermanentLiturgy(post)) {
         permanentItems.push(post);
         continue;
       }

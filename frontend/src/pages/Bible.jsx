@@ -75,7 +75,7 @@ export default function Bible() {
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300"><BookOpen aria-hidden="true" className="h-4 w-4" /> الإنجيل</span>
             <h1 className="mt-4 text-2xl font-extrabold text-white md:text-3xl">ابحث عن آية بسهولة</h1>
-            <p className="mt-2 text-sm leading-7 text-slate-300">اختر العهد والسفر والإصحاح والعدد، أو ابحث بكلمة من الآية. تُحمّل بيانات السفر عند اختياره وتظل متاحة دون اتصال لاحقاً.</p>
+            <p className="mt-2 text-sm leading-7 text-slate-300">اختر العهد والسفر والإصحاح والعدد، أو ابحث بكلمة من الآية. تُحمّل بيانات السفر عند اختياره وتبقى محفوظة طوال الجلسة.</p>
           </div>
           <a href={gospelBookUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm font-semibold text-white hover:border-amber-400">
             <BookOpen aria-hidden="true" className="h-4 w-4 text-amber-300" /> ملف الكتاب المقدس PDF <ExternalLink aria-hidden="true" className="h-4 w-4" />
@@ -110,13 +110,14 @@ export default function Bible() {
               {verses.map((verse) => <option key={verse.number} value={verse.number}>{verse.number}</option>)}
             </select>
           </label>
-          <label className="text-xs font-semibold text-slate-400">بحث داخل السفر المختار
-            <span className="relative mt-2 block">
+          <div>
+            <label htmlFor="bible-search" className="block text-xs font-semibold text-slate-400">بحث داخل السفر المختار</label>
+            <div className="relative mt-2">
               <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} type="search" className={`${fieldClass} ps-10 pe-12`} placeholder="كلمة أو مرجع مثل 3:16" />
+              <input id="bible-search" value={search} onChange={(event) => setSearch(event.target.value)} type="search" className={`${fieldClass} ps-10 pe-12`} placeholder="كلمة أو مرجع مثل 3:16" />
               {search && <button type="button" onClick={() => setSearch('')} aria-label="مسح البحث" className="absolute end-0.5 top-1/2 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:text-white"><X aria-hidden="true" className="h-4 w-4" /></button>}
-            </span>
-          </label>
+            </div>
+          </div>
         </div>
         {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-200">{error}</p>}
         {loading && <div role="status" className="animate-pulse rounded-2xl bg-slate-950 p-5 text-sm text-slate-400">جارٍ تحميل {currentBook.name}...</div>}
@@ -143,7 +144,7 @@ export default function Bible() {
                   </div>
                 </header>
                 <p className="reading-body font-serif text-lg leading-[2.45] md:text-xl md:leading-[2.5]">
-                  {visibleVerses.map((verse) => <span key={`${verse.chapter}:${verse.number}`}>
+                  {visibleVerses.map((verse) => <span key={`${verse.chapter ?? chapterNumber}:${verse.number}`}>
                     <sup className="reading-accent mx-1 text-xs font-bold">{arabicizeDigits(verse.number)}</sup>
                     {verse.text}{' '}
                   </span>)}

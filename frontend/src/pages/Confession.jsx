@@ -5,7 +5,9 @@ import { useAuth } from '../contexts/useAuth';
 import { isAdminRole } from '../data/grades';
 import Modal from '../components/Modal';
 
-const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const cairoIsoDate = (value = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(value));
+const formatCairoDate = (value) => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo' }).format(new Date(value));
+const today = () => cairoIsoDate();
 
 export default function Confession({ showToast }) {
   const { user } = useAuth();
@@ -93,7 +95,7 @@ export default function Confession({ showToast }) {
 
   const startEdit = (record) => {
     setEditingRecord(record);
-    setEditDate(new Date(record.date).toISOString().slice(0, 10));
+    setEditDate(cairoIsoDate(record.date));
     setEditNote(record.note || '');
   };
 
@@ -143,7 +145,7 @@ export default function Confession({ showToast }) {
                 <div className="min-w-0"><h2 className="break-words font-bold text-white">{student.name}</h2><p className="mt-1 text-xs text-slate-400">آخر موعد اعتراف</p></div>
                 {record && <button type="button" onClick={() => startEdit(record)} className="min-h-11 shrink-0 rounded-xl border border-amber-500/30 px-3 text-xs font-bold text-amber-300">تعديل</button>}
               </div>
-              <p className="mt-4 rounded-xl bg-slate-950/60 p-3 text-sm font-semibold text-slate-200">{record ? new Date(record.date).toLocaleDateString('ar-EG') : 'لم يسجل بعد'}</p>
+              <p className="mt-4 rounded-xl bg-slate-950/60 p-3 text-sm font-semibold text-slate-200">{record ? formatCairoDate(record.date) : 'لم يسجل بعد'}</p>
               {record?.note && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">{record.note}</p>}
             </article>;
           })}
@@ -155,7 +157,7 @@ export default function Confession({ showToast }) {
             const record = latestByStudent.get(String(student.id));
             return <tr key={student.id} className="border-t border-slate-800 text-slate-200">
             <td className="p-3">{student.name}</td>
-            <td className="p-3" dir="ltr">{record ? new Date(record.date).toLocaleDateString('ar-EG') : 'لم يسجل بعد'}</td>
+            <td className="p-3">{record ? formatCairoDate(record.date) : 'لم يسجل بعد'}</td>
             <td className="whitespace-pre-wrap p-3">{record?.note || '—'}</td>
             <td className="p-3">{record && <button type="button" onClick={() => startEdit(record)} className="min-h-11 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل</button>}</td>
           </tr>; })}</tbody>
@@ -166,7 +168,7 @@ export default function Confession({ showToast }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               {index === 0 && <span className="text-xs font-bold text-amber-300">آخر اعتراف مسجل</span>}
-              <p className="mt-1 font-bold text-white">{new Date(record.date).toLocaleDateString('ar-EG')}</p>
+              <p className="mt-1 font-bold text-white">{formatCairoDate(record.date)}</p>
               {record.note && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{record.note}</p>}
             </div>
             {index === 0 && canEditRecord && <button type="button" onClick={() => startEdit(record)} className="min-h-11 rounded-xl border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل آخر سجل</button>}

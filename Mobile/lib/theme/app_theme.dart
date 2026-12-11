@@ -333,7 +333,8 @@ class AppTheme {
       onSecondary: darkBurgundy,
       onSurface: darkTextLight,
       onSurfaceVariant: darkTextMuted,
-      error: dangerRed,
+      error: SemanticColors.dark.danger,
+      onError: darkBackground,
     );
     final cairoFont = GoogleFonts.cairo().fontFamily;
     final textTheme = GoogleFonts.cairoTextTheme(base.textTheme).apply(
@@ -463,10 +464,10 @@ class AppTheme {
           borderSide: const BorderSide(color: accentGold, width: 1.5),
         ),
         errorBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: dangerRed),
+          borderSide: BorderSide(color: SemanticColors.dark.danger),
         ),
         focusedErrorBorder: fieldBorder.copyWith(
-          borderSide: const BorderSide(color: dangerRed, width: 1.5),
+          borderSide: BorderSide(color: SemanticColors.dark.danger, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(
@@ -492,7 +493,7 @@ class AppTheme {
           return TextStyle(
             fontFamily: cairoFont,
             color: selected ? accentGold : darkTextMuted,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
           );
         }),

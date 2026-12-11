@@ -470,11 +470,11 @@ html[data-theme="light"] :is(.synaxarium-action, .keep-white) {
 }
 
 html[data-theme="light"] :where(.border-slate-800) {
-  border-color: rgb(100 116 139 / 0.55);
+  border-color: rgb(100 116 139 / 0.8);
 }
 
 html[data-theme="light"] :where(.border-slate-700, .border-slate-600) {
-  border-color: rgb(100 116 139 / 0.55);
+  border-color: #64748b;
 }
 
 html[data-theme="light"] :where(.border-slate-950) {

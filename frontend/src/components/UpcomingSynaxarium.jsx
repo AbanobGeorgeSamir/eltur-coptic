@@ -44,7 +44,7 @@ export default function UpcomingSynaxarium() {
     <section aria-labelledby="today-synaxarium-title" className="synaxarium-card relative isolate overflow-hidden rounded-3xl border shadow-xl shadow-black/10" dir="rtl">
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 -z-10 h-64 w-64 rounded-full blur-3xl" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-accent) 7%, transparent)' }} />
       <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-8 lg:p-7">
-        <header className="flex flex-col justify-between gap-5 border-b pb-5 synaxarium-rule lg:border-b-0 lg:border-l lg:pb-0 lg:pl-7">
+        <header className="flex flex-col justify-between gap-5 border-b pb-5 synaxarium-rule lg:border-b-0 lg:border-e lg:pb-0 lg:pe-7">
           <div>
             <span className="synaxarium-badge inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold">
               السنكسار القبطي
@@ -89,10 +89,10 @@ export default function UpcomingSynaxarium() {
             <ol className="synaxarium-divide divide-y">
               {visibleObservances.map((observance) => (
                 <li key={observance.id} className="relative py-4 first:pt-1 last:pb-1">
-                  <span aria-hidden="true" className="absolute right-0 top-[1.15rem] grid h-7 w-7 place-items-center rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-button) 12%, transparent)', color: 'var(--synaxarium-button)' }}>
+                  <span aria-hidden="true" className="absolute start-0 top-[1.15rem] grid h-7 w-7 place-items-center rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-button) 12%, transparent)', color: 'var(--synaxarium-button)' }}>
                     <CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />
                   </span>
-                  <div className="pr-10">
+                  <div className="ps-10">
                     <h3 className="synaxarium-heading text-base font-bold leading-7 sm:text-lg">{observance.name}</h3>
                     <p className="reading-muted mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium sm:text-sm">
                       <span>{observance.copticDate}</span>

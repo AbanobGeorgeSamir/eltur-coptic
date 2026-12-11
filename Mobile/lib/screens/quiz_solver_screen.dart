@@ -47,9 +47,11 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
       final shouldReturn = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
             scrollable: true,
             title: const Text('نتيجة الاختبار', textAlign: TextAlign.center),
             content: Column(
@@ -81,6 +83,7 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
                 child: const Text('موافق والعودة'),
               ),
             ],
+            ),
           ),
         ),
       );

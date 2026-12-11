@@ -7,6 +7,8 @@ import androidx.work.WorkManager
 class MainApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        WorkManager.initialize(this, Configuration.Builder().build())
+        if (!WorkManager.isInitialized()) {
+            WorkManager.initialize(this, Configuration.Builder().build())
+        }
     }
 }
