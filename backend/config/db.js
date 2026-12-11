@@ -18,6 +18,7 @@ const legacyGlobalAdminRoleLabels = [
 ];
 
 const getMongoUri = () => String(process.env.MONGODB_URI || '').trim();
+let connectionPromise;
 let gradeAdminRoleMigration;
 let globalAdminRoleMigration;
 
@@ -84,10 +85,19 @@ const connectDB = async () => {
         return mongoose.connection;
     }
 
-    await mongoose.connect(uri, {
-        dbName: DEFAULT_DB_NAME,
-        serverSelectionTimeoutMS: 10000,
-    });
+    if (!connectionPromise) {
+        connectionPromise = mongoose.connect(uri, {
+            dbName: DEFAULT_DB_NAME,
+            maxPoolSize: 10,
+            minPoolSize: 0,
+            maxIdleTimeMS: 30_000,
+            serverSelectionTimeoutMS: 5_000,
+        }).catch((error) => {
+            connectionPromise = null;
+            throw error;
+        });
+    }
+    await connectionPromise;
     await Promise.all([
         migrateGradeAdminRoles(),
         migrateLegacyGlobalAdminRoleLabels(),
