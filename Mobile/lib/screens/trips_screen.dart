@@ -229,10 +229,10 @@ class _TripsScreenState extends State<TripsScreen> {
 
   Future<void> _deleteRegistration(Map<String, dynamic> registration) async {
     final student = registration['student'] is Map
-        ? Map<String, dynamic>.from(registration['student'])
+        ? Map<String, dynamic>.from(registration['student'] as Map)
         : <String, dynamic>{};
     final trip = registration['trip'] is Map
-        ? Map<String, dynamic>.from(registration['trip'])
+        ? Map<String, dynamic>.from(registration['trip'] as Map)
         : <String, dynamic>{};
     final amountPaid = (registration['amountPaid'] as num?)?.toDouble() ?? 0;
     final confirmed = await showDialog<bool>(
@@ -537,10 +537,10 @@ class _TripsScreenState extends State<TripsScreen> {
                       const SizedBox(height: 8),
                       ..._registrations.map((item) {
                         final student = item['student'] is Map
-                            ? Map<String, dynamic>.from(item['student'])
+                            ? Map<String, dynamic>.from(item['student'] as Map)
                             : <String, dynamic>{};
                         final trip = item['trip'] is Map
-                            ? Map<String, dynamic>.from(item['trip'])
+                            ? Map<String, dynamic>.from(item['trip'] as Map)
                             : <String, dynamic>{};
                         final amountDue =
                             (item['amountDue'] as num?)?.toDouble() ?? 0;
