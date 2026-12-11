@@ -20,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen>
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  bool _animationStarted = false;
   late final AnimationController _animController;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
@@ -39,8 +40,20 @@ class _LoginScreenState extends State<LoginScreen>
         Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
           CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
         );
-    _animController.forward();
     _checkServerConnection();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_animationStarted) {
+      _animationStarted = true;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _animController.value = 1.0;
+      } else {
+        _animController.forward();
+      }
+    }
   }
 
   @override
@@ -123,6 +136,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -155,7 +169,7 @@ class _LoginScreenState extends State<LoginScreen>
                           const PositionedDirectional(
                             top: 0,
                             start: 0,
-                            child: ThemeToggleButton(),
+                            child: ThemeToggleButton(color: Colors.white),
                           ),
                           Column(
                             children: [
@@ -221,12 +235,12 @@ class _LoginScreenState extends State<LoginScreen>
                                 controller: _usernameController,
                                 textInputAction: TextInputAction.next,
                                 autofillHints: const [AutofillHints.username],
-                                decoration: const InputDecoration(
+                                decoration: InputDecoration(
                                   labelText:
                                       'اسم المستخدم أو البريد الإلكتروني',
                                   prefixIcon: Icon(
                                     Icons.person_outline,
-                                    color: AppTheme.primaryBurgundy,
+                                    color: primaryColor,
                                   ),
                                 ),
                               ),
@@ -239,16 +253,19 @@ class _LoginScreenState extends State<LoginScreen>
                                 onSubmitted: (_) => _handleLogin(),
                                 decoration: InputDecoration(
                                   labelText: 'كلمة المرور',
-                                  prefixIcon: const Icon(
+                                  prefixIcon: Icon(
                                     Icons.lock_outline,
-                                    color: AppTheme.primaryBurgundy,
+                                    color: primaryColor,
                                   ),
                                   suffixIcon: IconButton(
+                                    tooltip: _obscurePassword
+                                        ? 'إظهار كلمة المرور'
+                                        : 'إخفاء كلمة المرور',
                                     icon: Icon(
                                       _obscurePassword
                                           ? Icons.visibility_off
                                           : Icons.visibility,
-                                      color: AppTheme.primaryBurgundy,
+                                      color: primaryColor,
                                     ),
                                     onPressed: () => setState(
                                       () =>
@@ -292,11 +309,11 @@ class _LoginScreenState extends State<LoginScreen>
                                         ),
                                       );
                                     },
-                                    child: const Text(
+                                    child: Text(
                                       'إنشاء حساب جديد',
                                       style: TextStyle(
                                         fontWeight: FontWeight.bold,
-                                        color: AppTheme.primaryBurgundy,
+                                        color: primaryColor,
                                       ),
                                     ),
                                   ),

@@ -78,9 +78,16 @@ class SynaxariumService {
     required bool expanded,
   }) => expanded ? observances : observances.take(3).toList(growable: false);
 
-  static final Future<Map<String, dynamic>> _calendar = rootBundle
-      .loadString(_assetPath)
-      .then((contents) => jsonDecode(contents) as Map<String, dynamic>);
+  static final Future<Map<String, Map<String, dynamic>>> _daysByDate =
+      rootBundle.loadString(_assetPath).then((contents) {
+        final data = jsonDecode(contents) as Map<String, dynamic>;
+        final days = (data['days'] as List)
+            .map((record) => Map<String, dynamic>.from(record as Map))
+            .toList(growable: false);
+        return <String, Map<String, dynamic>>{
+          for (final day in days) '${day['month_order']}-${day['day']}': day,
+        };
+      });
 
   static Future<SynaxariumSnapshot> loadUpcoming({
     DateTime? now,
@@ -88,13 +95,7 @@ class SynaxariumService {
     bool includeToday = false,
   }) async {
     final today = now ?? DateTime.now();
-    final data = await _calendar;
-    final days = (data['days'] as List)
-        .map((record) => Map<String, dynamic>.from(record as Map))
-        .toList(growable: false);
-    final daysByDate = <String, Map<String, dynamic>>{
-      for (final day in days) '${day['month_order']}-${day['day']}': day,
-    };
+    final daysByDate = await _daysByDate;
     final upcoming = <SynaxariumObservance>[];
 
     for (var offset = includeToday ? 0 : 1; offset <= lookAheadDays; offset++) {

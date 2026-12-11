@@ -6,7 +6,11 @@ import '../models/user_model.dart';
 class AuthService {
   static const String _userKey = 'eltor_coptic_current_user';
   static const String _tokenKey = 'eltor_coptic_token';
-  static final FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
 
   static UserModel? _currentUser;
   static String? _token;
