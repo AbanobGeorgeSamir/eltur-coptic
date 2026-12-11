@@ -45,7 +45,7 @@ const cairoWeekdayTime = new Intl.DateTimeFormat('en-US', {
     minute: '2-digit',
     hourCycle: 'h23',
 });
-const objectId = (value) => mongoose.isValidObjectId(value);
+const objectId = (value) => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const isGlobalAdmin = (user) => user?.role === 'admin';
 const isAdmin = (user) => isGlobalAdmin(user) || isGradeAdminRole(user?.role);
@@ -589,11 +589,16 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
             admin.grade = null;
             admin.meetingGroup = null;
         }
+        const roleChanged = admin.role !== role;
+        const wasActive = admin.isActive !== false;
         admin.role = role;
         if (req.body?.isActive !== undefined) {
             if (typeof req.body.isActive !== 'boolean') return res.status(422).json({ message: 'Administrator status is invalid.' });
             if (String(admin._id) === String(req.user._id) && !req.body.isActive) return res.status(422).json({ message: 'You cannot disable your own account.' });
             admin.isActive = req.body.isActive;
+        }
+        if (roleChanged || (wasActive && admin.isActive === false)) {
+            admin.sessionVersion = Number(admin.sessionVersion || 0) + 1;
         }
         await admin.save();
         return res.json({ message: 'Administrator updated.', data: sanitizeUser(admin) });
@@ -640,6 +645,7 @@ router.delete('/administrators/:id', auth, async (req, res, next) => {
             await TripRegistration.updateMany({ admin: administratorId }, { $set: { admin: replacementAdminId } }, { session });
             await MeetingGroup.updateMany({ createdBy: administratorId }, { $set: { createdBy: replacementAdminId } }, { session });
             await FeaturedVerse.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
+            await DailyReading.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
             await PhotoAsset.updateMany({ owner: administratorId }, { $set: { owner: replacementAdminId } }, { session });
             await User.updateMany({ assignedAdmin: administratorId }, { $set: { assignedAdmin: null } }, { session });
             await User.updateMany({ rejectedBy: administratorId }, { $set: { rejectedBy: replacementAdminId } }, { session });
@@ -1003,7 +1009,6 @@ router.get('/media/:id', async (req, res, next) => {
             return res.redirect(302, target.toString());
         }
         if (!asset.data) return res.status(404).json({ message: 'Media not found.' });
-        if (!asset) return res.status(404).json({ message: 'الصورة غير موجودة.' });
         const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' }[asset.contentType] || 'bin';
         const safeFilename = /\.[a-z\d]{1,8}$/i.test(asset.filename) ? asset.filename : `${asset.filename}.${extension}`;
         res.set({
@@ -1085,7 +1090,6 @@ router.put('/featured-verse', auth, adminOnly, async (req, res, next) => {
             return res.status(422).json({ message: 'A valid update request ID is required.' });
         }
 
-        await VerseUpdateEvent.init();
         const priorEvent = await VerseUpdateEvent.findOne({ requestId }).lean();
         if (priorEvent) {
             if (priorEvent.text !== text || priorEvent.reference !== reference) {
@@ -1163,8 +1167,7 @@ router.put('/featured-verse', auth, adminOnly, async (req, res, next) => {
 
 router.get('/notifications', auth, async (req, res, next) => {
     try {
-        const user = await User.findById(req.user._id).select('notificationPreferences').lean();
-        if (user?.notificationPreferences?.verseUpdates === false) return res.json({ data: [] });
+        if (req.user?.notificationPreferences?.verseUpdates === false) return res.json({ data: [] });
         const events = await VerseUpdateEvent.find()
             .where({ notify: true })
             .select('title text reference deepLink updatedAt createdAt')
@@ -1179,8 +1182,7 @@ router.get('/notifications', auth, async (req, res, next) => {
 
 router.get('/notification-preferences', auth, async (req, res, next) => {
     try {
-        const user = await User.findById(req.user._id).select('notificationPreferences').lean();
-        return res.json({ data: { verseUpdates: user?.notificationPreferences?.verseUpdates !== false } });
+        return res.json({ data: { verseUpdates: req.user?.notificationPreferences?.verseUpdates !== false } });
     } catch (error) {
         return next(error);
     }
@@ -1209,7 +1211,7 @@ router.post('/push-token', auth, async (req, res, next) => {
     }
     try {
         await User.updateMany({ pushTokens: token }, { $pull: { pushTokens: token } });
-        await User.updateOne({ _id: req.user._id }, { $addToSet: { pushTokens: token } });
+        await User.updateOne({ _id: req.user._id }, { $push: { pushTokens: { $each: [token], $slice: -10 } } });
         return res.json({ message: 'Phone notifications are enabled for this device.' });
     } catch (error) {
         return next(error);
@@ -1222,7 +1224,7 @@ router.delete('/push-token', auth, async (req, res, next) => {
         return res.status(422).json({ message: 'A valid phone notification token is required.' });
     }
     try {
-        await User.updateMany({ pushTokens: token }, { $pull: { pushTokens: token } });
+        await User.updateOne({ _id: req.user._id }, { $pull: { pushTokens: token } });
         return res.json({ message: 'Phone notifications were disabled for this device.' });
     } catch (error) {
         return next(error);
@@ -1236,7 +1238,7 @@ router.post('/push-fid', auth, async (req, res, next) => {
     }
     try {
         await User.updateMany({ pushFids: fid }, { $pull: { pushFids: fid } });
-        await User.updateOne({ _id: req.user._id }, { $addToSet: { pushFids: fid } });
+        await User.updateOne({ _id: req.user._id }, { $push: { pushFids: { $each: [fid], $slice: -10 } } });
         return res.json({ message: 'Phone notifications are enabled for this device.' });
     } catch (error) {
         return next(error);
@@ -1249,7 +1251,7 @@ router.delete('/push-fid', auth, async (req, res, next) => {
         return res.status(422).json({ message: 'A valid phone notification installation ID is required.' });
     }
     try {
-        await User.updateMany({ pushFids: fid }, { $pull: { pushFids: fid } });
+        await User.updateOne({ _id: req.user._id }, { $pull: { pushFids: fid } });
         return res.json({ message: 'Phone notifications were disabled for this device.' });
     } catch (error) {
         return next(error);
@@ -1344,11 +1346,8 @@ const deleteStudentHandler = async (req, res, next) => {
             const targetUser = await User.findOne(query).session(session);
             if (!targetUser) return;
 
-            if (targetUser.role === 'admin') {
-                const adminCount = await User.countDocuments({ role: 'admin', isActive: { $ne: false } }).session(session);
-                if (adminCount <= 1) {
-                    throw new Error('LAST_ADMIN');
-                }
+            if (isAdmin(targetUser)) {
+                throw new Error('USE_ADMIN_DELETE');
             }
 
             const userId = targetUser._id;
@@ -1373,8 +1372,8 @@ const deleteStudentHandler = async (req, res, next) => {
         if (error.message === 'SELF_DELETE') {
             return res.status(403).json({ message: 'You cannot delete your own account from here.' });
         }
-        if (error.message === 'LAST_ADMIN') {
-            return res.status(409).json({ message: 'The last active administrator cannot be deleted.' });
+        if (error.message === 'USE_ADMIN_DELETE') {
+            return res.status(409).json({ message: 'Administrator accounts must be deleted through the administrators endpoint.' });
         }
         return next(error);
     } finally {
@@ -1475,10 +1474,15 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
             if (student.interests.length > 500) return res.status(422).json({ message: 'Interests must be 500 characters or fewer.' });
         }
         for (const field of ['phone', 'guardianPhone', 'whatsappNumber']) {
-            if (req.body?.[field] && !validPhone(normalizePhone(req.body[field]))) {
+            if (req.body?.[field] === undefined) continue;
+            const normalized = normalizePhone(req.body[field]);
+            if ((field === 'phone' || field === 'guardianPhone') && !normalized) {
+                return res.status(422).json({ message: `${field} is required and cannot be empty.` });
+            }
+            if (normalized && !validPhone(normalized)) {
                 return res.status(422).json({ message: `${field} must use international phone format.` });
             }
-            if (req.body?.[field]) student[field] = normalizePhone(req.body[field]);
+            student[field] = normalized || '';
         }
         if (req.body?.nationalId !== undefined && !/^\d{14}$/.test(String(req.body.nationalId))) {
             return res.status(422).json({ message: 'National ID must contain 14 digits.' });
@@ -1494,8 +1498,8 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
             if (typeof req.body.password !== 'string' || req.body.password.length < 8 || req.body.password.length > 256) {
                 return res.status(422).json({ message: 'Password must contain between 8 and 256 characters.' });
             }
-            const { hashPassword } = require('../utils/passwords');
             student.password = await hashPassword(req.body.password);
+            student.sessionVersion = Number(student.sessionVersion || 0) + 1;
         }
         await student.save();
         return res.json({ message: 'Student profile updated.', user: sanitizeUser(student) });
@@ -1792,6 +1796,7 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
         if (post.type === 'trip' && req.body?.type !== undefined && req.body.type !== 'trip') {
             return res.status(422).json({ message: 'A trip cannot be changed into another content type.' });
         }
+        const previousMediaUrl = post.mediaUrl;
         for (const key of ['title', 'body', 'mediaUrl', 'published']) {
             if (req.body?.[key] !== undefined) post[key] = req.body[key];
         }
@@ -1867,7 +1872,7 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
                 return res.status(422).json({ message: 'Selected students must belong to the trip grade and meeting group.' });
             }
         }
-        if (req.body?.mediaUrl !== undefined && req.body.mediaUrl !== post.mediaUrl && !await validMediaUrl(req.body.mediaUrl, req)) {
+        if (req.body?.mediaUrl !== undefined && req.body.mediaUrl !== previousMediaUrl && !await validMediaUrl(req.body.mediaUrl, req)) {
             return res.status(422).json({ message: 'Media URL must use HTTPS.' });
         }
         await post.save();
@@ -1893,6 +1898,9 @@ router.post('/trips/:id/register', auth, async (req, res, next) => {
     try {
         if (req.user.role !== 'student') {
             return res.status(403).json({ message: 'Only student accounts can register for trips.' });
+        }
+        if (!req.user.assignedAdmin) {
+            return res.status(403).json({ message: 'Account pending administrator approval.' });
         }
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Trip not found.' });
         const trip = await MinistryPost.findOne({ _id: req.params.id, type: 'trip', published: true }).lean();
@@ -2136,6 +2144,7 @@ router.get('/prayer-checklists', auth, async (req, res, next) => {
 router.post('/prayer-checklists', auth, async (req, res, next) => {
     try {
         if (req.user.role !== 'student') return res.status(403).json({ message: 'Only a student can submit their own prayer checklist.' });
+        if (!req.user.assignedAdmin) return res.status(403).json({ message: 'Account pending administrator approval.' });
         const date = req.body?.date || cairoDay(new Date());
         const checks = parsePrayerChecks(req.body?.checks);
         if (!validPrayerDate(date) || date > cairoDay(new Date()) || !checks) return res.status(422).json({ message: 'A valid date up to today and all prayer checkboxes are required.' });
@@ -2200,6 +2209,9 @@ router.post('/confessions', auth, async (req, res, next) => {
         }
         if (!objectId(studentId) || !date || Number.isNaN(Date.parse(date)) || cairoDay(new Date(date)) > cairoDay(new Date())) {
             return res.status(422).json({ message: 'A studentId and valid confession date are required.' });
+        }
+        if (req.user.role === 'student' && !req.user.assignedAdmin) {
+            return res.status(403).json({ message: 'Account pending administrator approval.' });
         }
         if (req.user.role === 'student' && studentId !== String(req.user._id)) {
             return res.status(403).json({ message: 'Students may only record their own confession dates.' });
@@ -2440,6 +2452,7 @@ router.patch('/tasks/:id/complete', auth, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Task not found.' });
         if (req.user.role !== 'student') return res.status(403).json({ message: 'Only the assigned student can complete this task.' });
+        if (!req.user.assignedAdmin) return res.status(403).json({ message: 'Account pending administrator approval.' });
         const task = await Task.findById(req.params.id);
         if (!task) return res.status(404).json({ message: 'Task not found.' });
         const completionNote = typeof req.body?.completionNote === 'string' ? req.body.completionNote.slice(0, 2000) : '';
@@ -2497,7 +2510,7 @@ router.get('/quizzes', auth, async (req, res, next) => {
                 : [req.user];
             filter.$and = [audienceForStudents(students)];
         }
-        const quizzes = await Quiz.find(filter).sort({ createdAt: -1 });
+        const quizzes = await Quiz.find(filter).sort({ createdAt: -1 }).limit(200).lean();
         return res.json({
             data: isAdmin(req.user)
                 ? quizzes
@@ -2571,6 +2584,7 @@ router.delete('/quizzes/:id', auth, adminOnly, async (req, res, next) => {
 router.post('/quizzes/:id/submit', auth, async (req, res, next) => {
     try {
         if (req.user.role !== 'student') return res.status(403).json({ message: 'Only students can submit quiz answers.' });
+        if (!req.user.assignedAdmin) return res.status(403).json({ message: 'Account pending administrator approval.' });
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Quiz not found.' });
         const quiz = await Quiz.findOne({
             _id: req.params.id,
@@ -2615,6 +2629,7 @@ router.get('/quiz-attempts', auth, async (req, res, next) => {
         const attempts = await QuizAttempt.find({ student: req.user._id })
             .populate('quiz', 'title')
             .sort({ submittedAt: -1 })
+            .limit(200)
             .lean();
         return res.json({ data: attempts });
     } catch (error) {
@@ -2650,7 +2665,9 @@ router.get('/quizzes/:id/results', auth, adminOnly, async (req, res, next) => {
             ...(isGlobalAdmin(req.user) ? {} : { student: { $in: await getAccessibleStudentIds(req.user) } }),
         })
             .populate('student', 'name username')
-            .sort({ submittedAt: -1 });
+            .sort({ submittedAt: -1 })
+            .limit(500)
+            .lean();
         return res.json({ data: results });
     } catch (error) {
         return next(error);
@@ -2660,18 +2677,36 @@ router.get('/quizzes/:id/results', auth, adminOnly, async (req, res, next) => {
 router.get('/parents/dashboard', auth, async (req, res, next) => {
     try {
         if (req.user.role !== 'parent') return res.status(403).json({ message: 'Parent account required.' });
-        const children = await getChildren(req.user);
-        const data = await Promise.all(children.map(async (child) => {
-            const [latestConfession, attendance] = await Promise.all([
-                Confession.findOne({ student: child._id }).sort({ date: -1 }).select('date note'),
-                Attendance.find({ student: child._id }).sort({ date: -1 }).limit(30).select('date service status'),
-            ]);
+        const children = await getChildren(req.user).lean();
+        const childIds = children.map((child) => child._id);
+        const [allConfessions, allAttendance] = childIds.length
+            ? await Promise.all([
+                Confession.find({ student: { $in: childIds } }).sort({ date: -1 }).select('student date note').lean(),
+                Attendance.find({ student: { $in: childIds } }).sort({ date: -1 }).limit(childIds.length * 30).select('student date service status').lean(),
+            ])
+            : [[], []];
+        const latestConfessionByChild = new Map();
+        for (const confession of allConfessions) {
+            const key = String(confession.student);
+            if (!latestConfessionByChild.has(key)) latestConfessionByChild.set(key, confession);
+        }
+        const attendanceByChild = new Map();
+        for (const record of allAttendance) {
+            const key = String(record.student);
+            const list = attendanceByChild.get(key) || [];
+            if (list.length < 30) {
+                list.push(record);
+                attendanceByChild.set(key, list);
+            }
+        }
+        const data = children.map((child) => {
+            const key = String(child._id);
             return {
                 student: sanitizeUser(child),
-                latestConfession,
-                attendance,
+                latestConfession: latestConfessionByChild.get(key) || null,
+                attendance: attendanceByChild.get(key) || [],
             };
-        }));
+        });
         return res.json({ data });
     } catch (error) {
         return next(error);
