@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, RotateCcw, Search, GraduationCap, Building2 } from 'lucide-react';
-import { api } from '../services/api';
+import { API_URL, api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { grades, gradeLabel, isGradeAdminRole } from '../data/grades';
 import { ACADEMIC_YEARS, COLLEGES } from '../data/expatriatesData';
 import StudentStudyDetailsFields from '../components/StudentStudyDetailsFields';
 import { EGYPT_GOVERNORATES, EGYPT_PLACES_BY_GOVERNORATE, EGYPT_COUNTRY_NAME, isHigherEducationGrade } from '../data/residenceOptions';
 import { collegeChoiceFor } from '../utils/studyDetails';
+import { resolveSafeMediaUrl } from '../utils/mediaUrl';
 
 export default function AdminStudents() {
   const { user } = useAuth();
@@ -27,6 +28,7 @@ export default function AdminStudents() {
   const [draft, setDraft] = useState(null);
   const [savingId, setSavingId] = useState('');
   const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
 
   const load = useCallback(async () => {
     try {
@@ -35,13 +37,14 @@ export default function AdminStudents() {
         api.unassignedStudents(),
         api.pendingParents(),
       ]);
+      if (!mountedRef.current) return;
       setStudents([...new Map([...unassignedStudents, ...assignedStudents].map((student) => [student.id, student])).values()]);
       setPendingParents(parents);
       setError('');
     } catch (requestError) {
-      setError(requestError.message);
+      if (mountedRef.current) setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, []);
 
@@ -51,15 +54,14 @@ export default function AdminStudents() {
   }, [load]);
 
   useEffect(() => {
+    mountedRef.current = true;
     void refresh();
-    const onFocus = () => { void refresh(); };
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') void load();
     };
-    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('focus', onFocus);
+      mountedRef.current = false;
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [load, refresh]);
@@ -227,7 +229,7 @@ export default function AdminStudents() {
           type="button"
           onClick={() => void refresh()}
           disabled={loading}
-          className="rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-50"
+          className="min-h-11 rounded-xl border border-slate-700 bg-slate-900/60 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:border-amber-400/50 hover:text-amber-300 disabled:opacity-50"
         >
           {loading ? 'جارٍ التحديث…' : 'تحديث القائمة'}
         </button>
@@ -254,13 +256,13 @@ export default function AdminStudents() {
           <label className="block text-xs font-semibold text-slate-400">
             بحث عام
             <div className="relative mt-1">
-              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 type="search"
                 placeholder="ابحث بالاسم أو الهاتف..."
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pr-9 pl-3 text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pr-9 pl-3 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
               />
             </div>
           </label>
@@ -355,7 +357,7 @@ export default function AdminStudents() {
                     type="button"
                     disabled={Boolean(approvingParent)}
                     onClick={() => void approveParent(item.parentId, item.studentId)}
-                    className="mt-3 min-h-10 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-wait disabled:opacity-50"
+                    className="mt-3 min-h-11 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-wait disabled:opacity-50"
                   >
                     {approvingParent === key ? 'جارٍ الاعتماد...' : 'اعتماد ربط الطالب'}
                   </button>
@@ -391,12 +393,14 @@ export default function AdminStudents() {
       )}
 
       <div className="grid sm:grid-cols-2 gap-4">
-        {visibleStudents.map((student) => (
+        {visibleStudents.map((student) => {
+          const safeAvatarUrl = resolveSafeMediaUrl(student.picture, API_URL)?.href || '';
+          return (
           <article key={student.id} className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700 transition">
             <div>
               <div className="flex items-center gap-3">
-                {student.picture ? (
-                  <img src={student.picture} alt={`صورة ${student.name}`} loading="lazy" className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
+                {safeAvatarUrl ? (
+                  <img src={safeAvatarUrl} alt={`صورة ${student.name}`} width={56} height={56} loading="lazy" className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
                 ) : (
                   <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-amber-500/10 text-xl font-bold text-amber-300">
                     {student.name?.slice(0, 1)}
@@ -465,14 +469,14 @@ export default function AdminStudents() {
                 <button
                   type="button"
                   onClick={() => editingId === student.id ? (setEditingId(''), setDraft(null)) : edit(student)}
-                  className="min-h-10 rounded-xl border border-amber-400/40 px-3.5 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/10"
+                  className="min-h-11 rounded-xl border border-amber-400/40 px-3.5 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/10"
                 >
                   {editingId === student.id ? 'إلغاء التعديل' : 'تعديل بيانات الطالب'}
                 </button>
                 <button
                   type="button"
                   onClick={() => void deleteStudent(student)}
-                  className="min-h-10 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20"
+                  className="min-h-11 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20"
                 >
                   حذف المستخدم
                 </button>
@@ -556,7 +560,7 @@ export default function AdminStudents() {
                   </label>
                   <button
                     disabled={savingId === student.id}
-                    className="min-h-10 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-50"
                   >
                     {savingId === student.id ? 'جارٍ الحفظ...' : 'حفظ بيانات الطالب'}
                   </button>
@@ -564,7 +568,8 @@ export default function AdminStudents() {
               )}
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -628,7 +633,7 @@ function PendingStudentActions({ student, user, busy, assigning, rejecting, onAs
           type="button"
           disabled={busy}
           onClick={() => onAssign(selectedGroup)}
-          className="min-h-10 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
+          className="min-h-11 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
         >
           {assigning ? 'جارٍ الضم...' : 'قبول وضم الطالب'}
         </button>
@@ -636,7 +641,7 @@ function PendingStudentActions({ student, user, busy, assigning, rejecting, onAs
           type="button"
           disabled={busy}
           onClick={onReject}
-          className="min-h-10 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
+          className="min-h-11 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"
         >
           {rejecting ? 'جارٍ الرفض...' : 'رفض طلب التسجيل'}
         </button>

@@ -3,6 +3,7 @@ import { Heart } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { isAdminRole } from '../data/grades';
+import Modal from '../components/Modal';
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -109,7 +110,7 @@ export default function Confession({ showToast }) {
           <input required type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" />
         </label>
         <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="ملاحظة اختيارية" className="min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" />
-        <button disabled={saving || (isAdmin && !students.length)} className="rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
+        <button disabled={saving || (isAdmin && !students.length)} className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
       </form>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {!records.length && !error && <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">لا توجد سجلات اعتراف محفوظة.</p>}
@@ -120,7 +121,7 @@ export default function Confession({ showToast }) {
             return <article key={student.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><h2 className="break-words font-bold text-white">{student.name}</h2><p className="mt-1 text-xs text-slate-400">آخر موعد اعتراف</p></div>
-                {record && <button type="button" onClick={() => startEdit(record)} className="min-h-10 shrink-0 rounded-xl border border-amber-500/30 px-3 text-xs font-bold text-amber-300">تعديل</button>}
+                {record && <button type="button" onClick={() => startEdit(record)} className="min-h-11 shrink-0 rounded-xl border border-amber-500/30 px-3 text-xs font-bold text-amber-300">تعديل</button>}
               </div>
               <p className="mt-4 rounded-xl bg-slate-950/60 p-3 text-sm font-semibold text-slate-200">{record ? new Date(record.date).toLocaleDateString('ar-EG') : 'لم يسجل بعد'}</p>
               {record?.note && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-400">{record.note}</p>}
@@ -136,7 +137,7 @@ export default function Confession({ showToast }) {
             <td className="p-3">{student.name}</td>
             <td className="p-3" dir="ltr">{record ? new Date(record.date).toLocaleDateString('ar-EG') : 'لم يسجل بعد'}</td>
             <td className="whitespace-pre-wrap p-3">{record?.note || '—'}</td>
-            <td className="p-3">{record && <button type="button" onClick={() => startEdit(record)} className="rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل</button>}</td>
+            <td className="p-3">{record && <button type="button" onClick={() => startEdit(record)} className="min-h-11 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل</button>}</td>
           </tr>})}</tbody>
         </table>
         </div>
@@ -148,19 +149,30 @@ export default function Confession({ showToast }) {
               <p className="mt-1 font-bold text-white">{new Date(record.date).toLocaleDateString('ar-EG')}</p>
               {record.note && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-300">{record.note}</p>}
             </div>
-            {index === 0 && canEditRecord && <button type="button" onClick={() => startEdit(record)} className="rounded-xl border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل آخر سجل</button>}
+            {index === 0 && canEditRecord && <button type="button" onClick={() => startEdit(record)} className="min-h-11 rounded-xl border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل آخر سجل</button>}
           </div>
         </article>)}
       </div>}
-      {editingRecord && <div className="modal-scrim fixed inset-0 z-50 grid place-items-center overflow-y-auto p-3 sm:p-4" role="presentation">
-        <form onSubmit={saveEdit} role="dialog" aria-modal="true" aria-labelledby="confession-edit-title" className="my-auto max-h-[90dvh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-amber-500/30 bg-slate-900 p-4 shadow-2xl sm:p-5">
-          <h2 id="confession-edit-title" className="text-lg font-bold text-white">تعديل سجل {editingRecord.student?.name || 'الاعتراف'}</h2>
-          <label className="block text-sm text-slate-300">التاريخ<input required type="date" max={today()} value={editDate} onChange={(event) => setEditDate(event.target.value)} className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" /></label>
-          <label className="block text-sm text-slate-300">ملاحظة<textarea maxLength={1000} value={editNote} onChange={(event) => setEditNote(event.target.value)} className="mt-2 min-h-24 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" /></label>
-          {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-          <div className="flex gap-2"><button disabled={saving} className="rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ التعديل'}</button><button type="button" disabled={saving} onClick={() => setEditingRecord(null)} className="rounded-xl border border-slate-600 px-4 py-3 text-sm text-slate-200">إلغاء</button></div>
-        </form>
-      </div>}
+
+      <Modal
+        open={Boolean(editingRecord)}
+        onClose={() => { if (!saving) setEditingRecord(null); }}
+        title={`تعديل سجل ${editingRecord?.student?.name || 'الاعتراف'}`}
+        maxWidthClass="max-w-lg"
+        alignClass="items-center justify-center"
+      >
+        {editingRecord && (
+          <form onSubmit={saveEdit} className="space-y-4">
+            <label className="block text-sm text-slate-300">التاريخ<input required type="date" max={today()} value={editDate} onChange={(event) => setEditDate(event.target.value)} className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" /></label>
+            <label className="block text-sm text-slate-300">ملاحظة<textarea maxLength={1000} value={editNote} onChange={(event) => setEditNote(event.target.value)} className="mt-2 min-h-24 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white" /></label>
+            {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+            <div className="flex gap-2">
+              <button disabled={saving} className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ التعديل'}</button>
+              <button type="button" disabled={saving} onClick={() => setEditingRecord(null)} className="min-h-11 rounded-xl border border-slate-600 px-4 py-3 text-sm text-slate-200">إلغاء</button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
