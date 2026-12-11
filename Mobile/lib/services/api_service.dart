@@ -60,7 +60,7 @@ class ApiService {
   static String? _sessionBaseUrl;
   static Future<void> Function()? onUnauthorized;
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    aOptions: AndroidOptions(),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
@@ -681,7 +681,7 @@ class ApiService {
     }
     final response = await _request('PATCH', endpoint, body: updates);
     if (response is! Map || response['user'] is! Map) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(response['user']));
+    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map));
   }
 
   static Future<UserModel?> assignStudent(
@@ -697,7 +697,7 @@ class ApiService {
       },
     );
     if (response is! Map || response['user'] is! Map) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(response['user']));
+    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map));
   }
 
   static Future<void> rejectStudent(String id) async {
@@ -1071,7 +1071,7 @@ class ApiService {
       body: {'answers': answers},
     );
     final result = response is Map && response['result'] is Map
-        ? Map<String, dynamic>.from(response['result'])
+        ? Map<String, dynamic>.from(response['result'] as Map)
         : <String, dynamic>{};
     return {...result, 'message': response is Map ? response['message'] : null};
   }

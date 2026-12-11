@@ -8,7 +8,7 @@ class AuthService {
   static const String _userKey = 'eltor_coptic_current_user';
   static const String _tokenKey = 'eltor_coptic_token';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    aOptions: AndroidOptions(),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
