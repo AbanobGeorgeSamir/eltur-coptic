@@ -8,6 +8,7 @@
     { "source": "/register", "destination": "/register.html" },
     { "source": "/register/", "destination": "/register.html" },
     { "source": "/agpeya-reader", "destination": "/agpeya-reader.html" },
+    { "source": "/agpeya-reader/", "destination": "/agpeya-reader.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
@@ -27,12 +28,6 @@
       "source": "/images/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
-      ]
-    },
-    {
-      "source": "/icons/(.*)",
-      "headers": [
-        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }
       ]
     },
     {
@@ -56,6 +51,12 @@
         { "key": "Origin-Agent-Cluster", "value": "?1" },
         { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), microphone=(), payment=(), usb=(), browsing-topics=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains; preload" }
+      ]
+    },
+    {
+      "source": "/icons/(.*)",
+      "headers": [
+        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" }
       ]
     }
   ]

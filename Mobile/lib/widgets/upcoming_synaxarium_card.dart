@@ -115,7 +115,7 @@ class _UpcomingSynaxariumCardState extends State<UpcomingSynaxariumCard> {
       children: [
         header,
         Padding(
-          padding: EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Divider(color: palette.divider, height: 1),
         ),
         details,

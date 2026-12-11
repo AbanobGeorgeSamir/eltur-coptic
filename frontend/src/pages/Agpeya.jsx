@@ -18,16 +18,26 @@ const prayers = [
 
 export default function Agpeya() {
   const [selectedPrayer, setSelectedPrayer] = useState(null);
+  const [readerReady, setReaderReady] = useState(false);
   const iframeRef = useRef(null);
   const selected = prayers.find((prayer) => prayer.id === selectedPrayer);
 
   useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.origin === window.location.origin && event.source === iframeRef.current?.contentWindow && event.data?.type === 'readerReady') setReaderReady(true);
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, []);
+
+  useEffect(() => {
+    if (!readerReady) return;
     const targetPage = selected ? selected.page : 1;
     iframeRef.current?.contentWindow?.postMessage(
       { type: 'goToPage', page: targetPage },
       window.location.origin,
     );
-  }, [selected]);
+  }, [selected, readerReady]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6" dir="rtl">

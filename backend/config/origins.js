@@ -6,8 +6,19 @@ const localOrigins = isProduction
 const configuredOrigins = [process.env.FRONTEND_URL, process.env.CLIENT_ORIGIN]
     .flatMap((value) => String(value || '').split(','));
 
+const normalizeOrigin = (value) => {
+    try {
+        const parsed = new URL(String(value || '').trim());
+        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+        if (isProduction && parsed.protocol !== 'https:') return null;
+        return parsed.origin;
+    } catch {
+        return null;
+    }
+};
+
 const allowedOrigins = new Set([...productionOrigins, ...localOrigins, ...configuredOrigins]
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean));
 
 // Native and server-to-server requests do not need CORS. A missing Origin must

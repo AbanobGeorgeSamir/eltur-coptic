@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
@@ -26,11 +25,6 @@ class AuthService {
   static Future<String?> _safeRead(String key) async {
     try {
       return await _secureStorage.read(key: key);
-    } on PlatformException {
-      try {
-        await _secureStorage.delete(key: key);
-      } catch (_) {}
-      return null;
     } catch (_) {
       return null;
     }
@@ -44,11 +38,11 @@ class AuthService {
       if (oldToken != null && oldToken.isNotEmpty) {
         try {
           await _secureStorage.write(key: _tokenKey, value: oldToken);
+          _token = oldToken;
+          await prefs.remove(_tokenKey);
         } catch (_) {}
-        _token = oldToken;
       }
     }
-    await prefs.remove(_tokenKey);
 
     var userJson = await _safeRead(_userKey);
     if (userJson == null || userJson.isEmpty) {
@@ -57,10 +51,10 @@ class AuthService {
         userJson = legacyUserJson;
         try {
           await _secureStorage.write(key: _userKey, value: legacyUserJson);
+          await prefs.remove(_userKey);
         } catch (_) {}
       }
     }
-    await prefs.remove(_userKey);
     _currentUser = null;
 
     if (_token != null && _token!.isNotEmpty && userJson != null) {

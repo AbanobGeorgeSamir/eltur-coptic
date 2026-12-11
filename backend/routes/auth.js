@@ -10,7 +10,7 @@ const { deleteUserCascade } = require('../utils/userCascade');
 const { egyptGovernorates, egyptPlacesByGovernorate, egyptCountryName, isHigherEducationGrade } = require('../utils/registrationOptions');
 const auth = require('../middleware/authMiddleware');
 const { JWT_ISSUER, JWT_AUDIENCE } = auth;
-const { loginRateLimit, loginAccountRateLimit, registrationRateLimit } = require('../middleware/rateLimit');
+const { loginRateLimit, loginAccountRateLimit, registrationRateLimit, sensitiveAuthRateLimit } = require('../middleware/rateLimit');
 const { isBrowserRequest } = require('../config/origins');
 const { sessionMaxAgeForRole, setSessionCookie, clearSessionCookie } = require('../utils/sessionCookies');
 const { validEmail, validPhone, normalizePhone, hasFourPartName } = require('../utils/validation');
@@ -218,7 +218,15 @@ router.get(['/user', '/auth/me'], auth, async (req, res, next) => {
 
 router.patch('/users/me', auth, async (req, res, next) => {
     try {
+        if (req.body?.isDeacon !== undefined && typeof req.body.isDeacon !== 'boolean') {
+            return res.status(422).json({ message: 'isDeacon must be a boolean.' });
+        }
         const allowed = ['name', 'email', 'phone', 'interests', 'fatherName', 'confessionFather', 'guardianPhone', 'address', 'birthDate', 'gender', 'isDeacon', 'whatsappNumber', 'academicYear', 'college', 'country', 'governorate', 'city'];
+        if (req.user.role !== 'student') {
+            for (const field of ['fatherName', 'confessionFather', 'guardianPhone', 'isDeacon']) {
+                allowed.splice(allowed.indexOf(field), 1);
+            }
+        }
         const changes = {};
         for (const key of allowed) {
             if (req.body?.[key] !== undefined) changes[key] = req.body[key];
@@ -367,7 +375,7 @@ router.patch('/users/me', auth, async (req, res, next) => {
     }
 });
 
-router.patch('/users/me/password', auth, async (req, res, next) => {
+router.patch('/users/me/password', auth, sensitiveAuthRateLimit, async (req, res, next) => {
     try {
         const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
         const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
@@ -394,13 +402,13 @@ router.patch('/users/me/password', auth, async (req, res, next) => {
     }
 });
 
-router.delete('/users/me', auth, async (req, res, next) => {
+router.delete('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) => {
     try {
         if (req.user.role === 'admin' || isGradeAdminRole(req.user.role)) {
             return res.status(403).json({ message: 'Administrator accounts must be disabled by a public administrator.' });
         }
         const password = typeof req.body?.password === 'string' ? req.body.password : '';
-        if (!password) return res.status(422).json({ message: 'Enter your password to delete this account.' });
+        if (!password || password.length > 256) return res.status(422).json({ message: 'Enter your password to delete this account.' });
         const user = await User.findById(req.user._id).select('+password');
         if (!user) return res.status(404).json({ message: 'Account not found.' });
         if (!await verifyPassword(password, user.password)) {

@@ -13,18 +13,18 @@ void main() {
         home: Scaffold(
           appBar: AppBar(
             toolbarHeight: 88,
-            title: Row(
-              children: const [
+            title: const Row(
+              children: [
                 SizedBox.square(dimension: 40),
                 SizedBox(width: 8),
                 Expanded(child: ChurchNameTitle()),
               ],
             ),
             actions: [
-              IconButton(
+              const IconButton(
                 tooltip: 'المظهر',
                 onPressed: null,
-                icon: const Icon(Icons.color_lens_outlined),
+                icon: Icon(Icons.color_lens_outlined),
               ),
               PopupMenuButton<void>(
                 tooltip: 'خيارات الحساب',

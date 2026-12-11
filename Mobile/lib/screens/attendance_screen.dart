@@ -344,8 +344,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                             itemBuilder: (context, index) {
                               if (index == 0) return _buildSummaryCard();
                               final student = _students[index - 1];
-                              final currentStatus =
-                                  _attendanceMap[student.id] ?? 'present';
+                              final String? currentStatus =
+                                  _attendanceMap[student.id];
                               final studentHistory =
                                   _records
                                       .where(

@@ -1,4 +1,4 @@
-class AttendanceModel {
+﻿class AttendanceModel {
   final String id;
   final String studentId;
   final String adminId;
@@ -57,7 +57,7 @@ class AttendanceModel {
       case 'late':
         return 'متأخر';
       default:
-        return 'حاضر';
+        return 'غير محدد';
     }
   }
 }

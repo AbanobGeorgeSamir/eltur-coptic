@@ -12,6 +12,7 @@ const FOCUSABLE_SELECTOR = [
 ].join(',');
 
 let openModalCount = 0;
+let savedBodyOverflow = '';
 
 export default function Modal({
   open,
@@ -35,9 +36,13 @@ export default function Modal({
   useEffect(() => {
     if (!open) return undefined;
 
-    previousFocusRef.current = returnFocusRef?.current || triggerRef?.current || document.activeElement;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const requestedReturnTarget = returnFocusRef?.current;
+    const triggerTarget = triggerRef?.current;
+    previousFocusRef.current = requestedReturnTarget || triggerTarget || document.activeElement;
+    if (openModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
 
     const rootEl = document.getElementById('root');
     openModalCount += 1;
@@ -56,7 +61,7 @@ export default function Modal({
         return;
       }
       if (event.key !== 'Tab' || !dialog) return;
-      const items = [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)];
+      const items = [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)].filter((item) => item.offsetParent !== null);
       if (items.length === 0) {
         event.preventDefault();
         return;
@@ -75,12 +80,12 @@ export default function Modal({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevOverflow;
       openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) document.body.style.overflow = savedBodyOverflow;
       if (rootEl && openModalCount === 0) {
         rootEl.removeAttribute('inert');
       }
-      const returnTarget = returnFocusRef?.current || triggerRef?.current || previousFocusRef.current;
+      const returnTarget = requestedReturnTarget || triggerTarget || previousFocusRef.current;
       if (returnTarget && typeof returnTarget.focus === 'function') {
         returnTarget.focus();
       }

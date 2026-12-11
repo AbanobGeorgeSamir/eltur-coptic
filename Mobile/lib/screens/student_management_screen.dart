@@ -424,10 +424,10 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                           key: ValueKey('filter-governorate-$_filterGovernorate'),
                           initialValue: _filterGovernorate,
                           isExpanded: true,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText:
                                 '\u0627\u0644\u0645\u062d\u0627\u0641\u0638\u0629',
-                            prefixIcon: const Icon(
+                            prefixIcon: Icon(
                               Icons.location_city_outlined,
                             ),
                           ),
@@ -930,9 +930,9 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                   ),
                 ] else ...[
                   if (assignedToThisAdmin)
-                    Chip(
-                      avatar: const Icon(Icons.group, size: 18),
-                      label: const Text('ضمن مجموعتك'),
+                    const Chip(
+                      avatar: Icon(Icons.group, size: 18),
+                      label: Text('ضمن مجموعتك'),
                     ),
                   if (canManageStudent)
                     OutlinedButton.icon(
@@ -1177,8 +1177,8 @@ class _StudentEditorState extends State<_StudentEditor> {
                             ? _academicYear
                             : null,
                         isExpanded: true,
-                        decoration: InputDecoration(labelText: 'الفرقة *'),
-                        hint: Text('اختر'),
+                        decoration: const InputDecoration(labelText: 'الفرقة *'),
+                        hint: const Text('اختر'),
                         items: academicYears
                             .map(
                               (year) => DropdownMenuItem(
@@ -1200,8 +1200,8 @@ class _StudentEditorState extends State<_StudentEditor> {
                             ? null
                             : _collegeChoice,
                         isExpanded: true,
-                        decoration: InputDecoration(labelText: 'الكلية *'),
-                        hint: Text('اختر'),
+                        decoration: const InputDecoration(labelText: 'الكلية *'),
+                        hint: const Text('اختر'),
                         items: [
                           ...colleges
                               .where((college) => college != otherCollegeLabel)
@@ -1234,7 +1234,7 @@ class _StudentEditorState extends State<_StudentEditor> {
                         TextFormField(
                           controller: _otherCollegeController,
                           maxLength: 160,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: 'اكتب اسم الكلية *',
                             hintText:
                                 '\u0627\u0633\u0645 \u0627\u0644\u0643\u0644\u064a\u0629 \u0623\u0648 \u0627\u0644\u0645\u0639\u0647\u062f',

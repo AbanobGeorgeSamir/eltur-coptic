@@ -9,6 +9,7 @@ const authRoutes = require('./routes/auth');
 const ministryRoutes = require('./routes/ministry');
 const { apiRateLimit } = require('./middleware/rateLimit');
 const { getSessionCookie } = require('./utils/sessionCookies');
+const { resolveEncryptionKey } = require('./utils/fieldEncryption');
 
 const app = express();
 app.disable('x-powered-by');
@@ -24,6 +25,7 @@ if (!process.env.JWT_SECRET) {
 if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && process.env.JWT_SECRET.length < 32) {
     throw new Error('JWT_SECRET must be at least 32 characters in production.');
 }
+if (process.env.NODE_ENV === 'production' || process.env.VERCEL) resolveEncryptionKey();
 
 if (process.env.VERCEL && !process.env.CRON_SECRET) {
     console.warn('CRON_SECRET is not configured; scheduled maintenance routes will reject requests.');
@@ -51,6 +53,8 @@ app.use((req, res, next) => {
         'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'DENY',
         'X-Permitted-Cross-Domain-Policies': 'none',
+        'Origin-Agent-Cluster': '?1',
+        'X-DNS-Prefetch-Control': 'off',
         'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
     });
     if (req.secure) {
@@ -102,7 +106,7 @@ app.use('/api', (req, res, next) => {
     next();
 });
 
-app.get('/api/health', async (req, res) => {
+app.get('/api/health', apiRateLimit, async (req, res) => {
     try {
         await connectDB();
         await testConnection();

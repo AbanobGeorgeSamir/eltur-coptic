@@ -209,7 +209,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
   void _setWholeChapter(bool wholeChapter) {
     final verseCount = _verses.length;
     if (verseCount <= 0) return;
-    final start = 1;
+    const start = 1;
     final end = wholeChapter ? verseCount : verseCount.clamp(1, 5).toInt();
     setState(() {
       _wholeChapter = wholeChapter;

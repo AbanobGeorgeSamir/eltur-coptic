@@ -16,9 +16,4 @@ const photoAssetSchema = new mongoose.Schema({
     uploadExpiresAt: { type: Date },
 }, { timestamps: true });
 
-photoAssetSchema.index(
-    { uploadExpiresAt: 1 },
-    { expireAfterSeconds: 0, partialFilterExpression: { pending: true } },
-);
-
 module.exports = mongoose.model('PhotoAsset', photoAssetSchema);

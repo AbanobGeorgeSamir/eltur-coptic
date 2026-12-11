@@ -59,6 +59,7 @@ class ApiService {
   static String? _runtimeBaseUrl;
   static String? _sessionBaseUrl;
   static Future<void> Function()? onUnauthorized;
+  static bool suppressUnauthorizedCallback = false;
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(),
     iOptions: IOSOptions(
@@ -259,7 +260,7 @@ class ApiService {
     }
 
     final renewedToken = response.headers['x-session-token'];
-    if (authenticated && token != null && renewedToken != null) {
+    if (authenticated && token != null && renewedToken != null && response.statusCode >= 200 && response.statusCode < 300) {
       await AuthService.refreshToken(renewedToken, previousToken: token);
     }
 
@@ -274,7 +275,8 @@ class ApiService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (response.statusCode == 401 &&
           authenticated &&
-          endpoint != '/auth/login') {
+          !suppressUnauthorizedCallback &&
+          endpoint != '/auth/login' && endpoint != '/auth/register' && endpoint != '/auth/logout') {
         final handler = onUnauthorized;
         if (handler != null) {
           unawaited(handler());
@@ -984,6 +986,8 @@ class ApiService {
         .timeout(const Duration(minutes: 10));
     try {
       await uploadRequest.sink.addStream(bytes);
+    } catch (_) {
+      throw Exception('تعذر رفع الملف. يرجى المحاولة مرة أخرى.');
     } finally {
       await uploadRequest.sink.close();
     }

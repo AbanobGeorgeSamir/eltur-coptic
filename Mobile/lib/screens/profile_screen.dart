@@ -203,7 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               controller: passwordController,
               obscureText: true,
               autofocus: true,
-              decoration: InputDecoration(
+              decoration: const InputDecoration(
                 labelText: 'كلمة المرور للتأكيد',
               ),
             ),
@@ -296,7 +296,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           user.name.isNotEmpty ? user.name[0] : 'C',
                           style: TextStyle(
                             fontSize: 36,
-                            color: AppTheme.accentGold,
+                            color: Theme.of(context).colorScheme.onPrimary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -401,7 +401,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           key: ValueKey('profile-grade-$_grade'),
                           initialValue: _grade.isEmpty ? null : _grade,
                           isExpanded: true,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: 'المرحلة الدراسية (تُحدد مرة واحدة)',
                             prefixIcon: Icon(Icons.school_outlined),
                           ),
@@ -445,7 +445,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ? null
                                 : _meetingGroup,
                             isExpanded: true,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'الاجتماع الفرعي',
                               prefixIcon: Icon(Icons.groups_outlined),
                             ),
@@ -492,7 +492,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       if (user.role == 'student' &&
                           isHigherEducationGrade(_grade)) ...[
                         const SizedBox(height: 16),
-                        Align(
+                        const Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
                             '\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u062f\u0631\u0627\u0633\u0629 \u0648\u0627\u0644\u0625\u0642\u0627\u0645\u0629',
@@ -508,10 +508,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? _academicYear
                               : null,
                           isExpanded: true,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: '\u0627\u0644\u0641\u0631\u0642\u0629 *',
                           ),
-                          hint: Text('\u0627\u062e\u062a\u0631'),
+                          hint: const Text('\u0627\u062e\u062a\u0631'),
                           items: [
                             ...academicYears.map(
                               (year) => DropdownMenuItem(
@@ -535,10 +535,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? null
                               : _collegeChoice,
                           isExpanded: true,
-                          decoration: InputDecoration(
+                          decoration: const InputDecoration(
                             labelText: '\u0627\u0644\u0643\u0644\u064a\u0629 *',
                           ),
-                          hint: Text('\u0627\u062e\u062a\u0631'),
+                          hint: const Text('\u0627\u062e\u062a\u0631'),
                           items: [
                             for (final group in collegeGroups)
                               for (final college in group.colleges)
@@ -571,7 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           TextFormField(
                             controller: _otherCollegeController,
                             maxLength: 160,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText:
                                   '\u0627\u0643\u062a\u0628 \u0627\u0633\u0645 \u0627\u0644\u0643\u0644\u064a\u0629 *',
                               hintText:
@@ -755,7 +755,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ? const CircularProgressIndicator()
                           : ElevatedButton.icon(
                               onPressed: _updateProfile,
-                              icon: Icon(Icons.save),
+                              icon: const Icon(Icons.save),
                               label: const Text('حفظ وتحديث البيانات'),
                             ),
                       const SizedBox(height: 20),
@@ -770,7 +770,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                           minimumSize: const Size.fromHeight(48),
                         ),
-                        icon: Icon(Icons.delete_outline),
+                        icon: const Icon(Icons.delete_outline),
                         label: Text(
                           _isDeleting ? 'جارٍ حذف الحساب...' : 'حذف الحساب',
                         ),

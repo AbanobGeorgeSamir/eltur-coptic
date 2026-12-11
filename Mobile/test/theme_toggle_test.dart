@@ -45,7 +45,7 @@ void main() {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.light,
-        home: Scaffold(
+        home: const Scaffold(
           body: Center(
             child: ThemeToggleButton(),
           ),

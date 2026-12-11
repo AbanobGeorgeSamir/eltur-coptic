@@ -434,9 +434,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             key: ValueKey('register-college-$_grade-$_college'),
                             initialValue: _college.isEmpty ? null : _college,
                             isExpanded: true,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               labelText: 'الكلية *',
-                              prefixIcon: const Icon(Icons.school_outlined),
+                              prefixIcon: Icon(Icons.school_outlined),
                             ),
                             hint: const Text('اختر'),
                             items: [
@@ -471,10 +471,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             TextFormField(
                               controller: _otherCollegeController,
                               maxLength: 160,
-                              decoration: InputDecoration(
+                              decoration: const InputDecoration(
                                 labelText: 'اكتب اسم الكلية *',
                                 hintText: 'اسم الكلية أو المعهد',
-                                prefixIcon: const Icon(Icons.edit_outlined),
+                                prefixIcon: Icon(Icons.edit_outlined),
                               ),
                               validator: (value) =>
                                   _college == otherCollegeValue &&

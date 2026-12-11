@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const { Readable } = require('node:stream');
 const mongoose = require('mongoose');
 const multer = require('multer');
 const { del: deleteBlob, head: headBlob, issueSignedToken, presignUrl } = require('@vercel/blob');
@@ -103,6 +104,17 @@ const mediaAssetUrl = (req, id) => {
     if (!origin) return '';
     const apiPath = String(req.baseUrl || '').replace(/\/$/, '');
     return new URL(`${apiPath}/media/${id}`, origin).toString();
+};
+const extractOwnedMediaAssetId = (value, req) => {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    try {
+        const origin = requestOrigin(req);
+        const parsed = new URL(value.trim(), origin);
+        if (!origin || parsed.origin !== origin) return null;
+        return parsed.pathname.match(/(?:^|\/)media\/([a-f\d]{24})\/?$/i)?.[1] || null;
+    } catch {
+        return null;
+    }
 };
 const adminScope = (user) => isGlobalAdmin(user) ? {} : {
     grade: user?.grade || '__invalid_grade__',
@@ -584,12 +596,7 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
             if (String(admin._id) === String(req.user._id) && !req.body.isActive) return res.status(422).json({ message: 'You cannot disable your own account.' });
         }
         const remainsActive = req.body?.isActive === undefined ? admin.isActive !== false : req.body.isActive === true;
-        if (role === 'admin' && remainsActive && (admin.role !== 'admin' || admin.isActive === false)) {
-            const activeGlobalAdmins = await User.countDocuments({ _id: { $ne: admin._id }, role: 'admin', isActive: { $ne: false } });
-            if (activeGlobalAdmins >= 4) {
-                return res.status(409).json({ message: 'Eltor Coptic supports a maximum of four global administrators.' });
-            }
-        }
+        const promotesGlobalAdmin = role === 'admin' && remainsActive && (admin.role !== 'admin' || admin.isActive === false);
         const previousRole = admin.role;
         const previousGrade = admin.grade || null;
         const previousMeetingGroup = String(admin.meetingGroup || '');
@@ -622,7 +629,20 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         if (scopeOrStatusChanged) {
             admin.sessionVersion = Number(admin.sessionVersion || 0) + 1;
         }
-        await admin.save();
+        const session = await mongoose.startSession();
+        try {
+            await session.withTransaction(async () => {
+                if (promotesGlobalAdmin) {
+                    const activeGlobalAdmins = await User.countDocuments({ _id: { $ne: admin._id }, role: 'admin', isActive: { $ne: false } }).session(session);
+                    if (activeGlobalAdmins >= 4) {
+                        throw Object.assign(new Error('Eltor Coptic supports a maximum of four global administrators.'), { statusCode: 409 });
+                    }
+                }
+                await admin.save({ session });
+            });
+        } finally {
+            await session.endSession();
+        }
         return res.json({ message: 'Administrator updated.', data: sanitizeUser(admin) });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: 'An active administrator is already assigned to that stage.' });
@@ -707,6 +727,32 @@ router.get('/maintenance/expire-liturgies', async (req, res, next) => {
             $set: { published: false, expiredAt: now },
         });
         return res.json({ hidden: result.modifiedCount, checkedAt: now.toISOString() });
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
+    if (!cronAuthorized(req)) return res.status(401).json({ message: 'Unauthorized.' });
+    try {
+        const now = new Date();
+        const expired = await PhotoAsset.find({ pending: true, uploadExpiresAt: { $lte: now } })
+            .select('_id blobPath')
+            .sort({ uploadExpiresAt: 1 })
+            .limit(200)
+            .lean();
+        let cleaned = 0;
+        let failed = 0;
+        for (const asset of expired) {
+            try {
+                if (asset.blobPath) await deleteBlob(asset.blobPath);
+                await PhotoAsset.deleteOne({ _id: asset._id, pending: true });
+                cleaned += 1;
+            } catch {
+                failed += 1;
+            }
+        }
+        return res.json({ cleaned, failed, checkedAt: now.toISOString() });
     } catch (error) {
         return next(error);
     }
@@ -825,7 +871,6 @@ const validMediaUrl = async (value, req) => {
         if (!origin) return false;
         const parsed = new URL(value.trim(), origin);
         if (!['http:', 'https:'].includes(parsed.protocol)) return false;
-        if (parsed.protocol === 'https:' && parsed.origin !== origin) return true;
         if (parsed.origin !== origin) return false;
         const assetId = parsed.pathname.match(/(?:^|\/)media\/([a-f\d]{24})\/?$/i)?.[1] || null;
         return Boolean(assetId && await PhotoAsset.exists({ _id: assetId, owner: req.user._id, pending: { $ne: true } }));
@@ -1088,15 +1133,17 @@ router.get('/media/:id', auth, async (req, res, next) => {
             });
         }
         if (asset.blobUrl) {
-            const target = new URL(asset.blobUrl);
-            if (req.query.download === '1' || asset.contentType === 'application/pdf') {
-                target.searchParams.set('download', '1');
-            }
+            const upstream = await fetch(asset.blobUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+            if (!upstream.ok || !upstream.body) return res.status(502).json({ message: 'Media could not be retrieved.' });
+            const safeFilename = String(asset.filename || 'media').replace(/[\r\n"\\]/g, '_').slice(0, 120);
+            const forceAttachment = req.query.download === '1' || asset.contentType === 'application/pdf';
             res.set({
+                'Content-Type': asset.contentType,
                 'Cache-Control': 'private, max-age=3600',
                 Vary: 'Cookie, Authorization',
+                'Content-Disposition': `${forceAttachment ? 'attachment' : 'inline'}; filename="${safeFilename}"`,
             });
-            return res.redirect(302, target.toString());
+            return Readable.fromWeb(upstream.body).pipe(res);
         }
         if (!asset.data) return res.status(404).json({ message: 'Media not found.' });
         const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' }[asset.contentType] || 'bin';
@@ -1869,6 +1916,9 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
         if (!postTypes.has(type) || typeof title !== 'string' || !title.trim()) {
             return res.status(422).json({ message: 'A supported content type and title are required.' });
         }
+        if (eventAt != null && eventAt !== '' && (typeof eventAt !== 'string' || Number.isNaN(Date.parse(eventAt)))) {
+            return res.status(422).json({ message: 'Event date must be valid.' });
+        }
         if (!await validMediaUrl(mediaUrl, req)) {
             return res.status(422).json({ message: 'Media URL must use HTTPS.' });
         }
@@ -1962,7 +2012,13 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
             }
             post.mediaUrl = typeof req.body.mediaUrl === 'string' ? req.body.mediaUrl.trim() : '';
         }
-        if (req.body?.eventAt !== undefined && post.type !== 'liturgy') post.eventAt = req.body.eventAt;
+        if (req.body?.eventAt !== undefined && post.type !== 'liturgy') {
+            if (req.body.eventAt != null && req.body.eventAt !== ''
+                && (typeof req.body.eventAt !== 'string' || Number.isNaN(Date.parse(req.body.eventAt)))) {
+                return res.status(422).json({ message: 'Event date must be valid.' });
+            }
+            post.eventAt = req.body.eventAt || undefined;
+        }
         if (req.body?.mediaKind !== undefined) {
             if (!['image', 'pdf', 'link'].includes(req.body.mediaKind)) {
                 return res.status(422).json({ message: 'Media type must be image, PDF, or link.' });
@@ -2048,13 +2104,12 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
         }
         await post.save();
         if (previousMediaUrl && post.mediaUrl !== previousMediaUrl) {
-            const previousAssetId = typeof previousMediaUrl === 'string'
-                ? previousMediaUrl.match(/(?:^|\/)media\/([a-f\d]{24})\/?$/i)?.[1] || null
-                : null;
+            const previousAssetId = extractOwnedMediaAssetId(previousMediaUrl, req);
             if (previousAssetId) {
-                const stillReferenced = await MinistryPost.exists({ mediaUrl: previousMediaUrl });
+                const stillReferenced = await MinistryPost.exists({ mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, previousAssetId))}/?$`, 'i') });
                 if (!stillReferenced) {
-                    const oldAsset = await PhotoAsset.findByIdAndDelete(previousAssetId).lean();
+                    const ownerFilter = isGlobalAdmin(req.user) ? {} : { owner: req.user._id };
+                    const oldAsset = await PhotoAsset.findOneAndDelete({ _id: previousAssetId, ...ownerFilter }).lean();
                     if (oldAsset?.blobUrl) {
                         await deleteBlob(oldAsset.blobUrl).catch(() => {});
                     }
@@ -2073,13 +2128,12 @@ router.delete('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => 
         const post = await MinistryPost.findOneAndDelete({ _id: req.params.id, ...adminScope(req.user) });
         if (!post) return res.status(404).json({ message: 'Content not found.' });
         if (post.type === 'trip') await TripRegistration.deleteMany({ trip: post._id });
-        const assetId = typeof post.mediaUrl === 'string'
-            ? post.mediaUrl.match(/(?:^|\/)media\/([a-f\d]{24})\/?$/i)?.[1] || null
-            : null;
+        const assetId = extractOwnedMediaAssetId(post.mediaUrl, req);
         if (assetId) {
-            const stillReferenced = await MinistryPost.exists({ mediaUrl: post.mediaUrl });
+            const stillReferenced = await MinistryPost.exists({ mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, assetId))}/?$`, 'i') });
             if (!stillReferenced) {
-                const asset = await PhotoAsset.findByIdAndDelete(assetId).lean();
+                const ownerFilter = isGlobalAdmin(req.user) ? {} : { owner: req.user._id };
+                const asset = await PhotoAsset.findOneAndDelete({ _id: assetId, ...ownerFilter }).lean();
                 if (asset?.blobUrl) {
                     await deleteBlob(asset.blobUrl).catch(() => {});
                 }
@@ -2136,11 +2190,15 @@ router.get('/trip-registrations', auth, async (req, res, next) => {
     try {
         let filter;
         if (isAdmin(req.user)) {
-            const tripIds = await MinistryPost.find({ type: 'trip', ...adminScope(req.user) }).distinct('_id');
-            filter = isGlobalAdmin(req.user) ? {} : {
-                trip: { $in: tripIds },
-                student: { $in: await getAccessibleStudentIds(req.user) },
-            };
+            if (isGlobalAdmin(req.user)) {
+                filter = {};
+            } else {
+                const tripIds = await MinistryPost.find({ type: 'trip', ...adminScope(req.user) }).distinct('_id');
+                filter = {
+                    trip: { $in: tripIds },
+                    student: { $in: await getAccessibleStudentIds(req.user) },
+                };
+            }
         } else if (req.user.role === 'student') {
             filter = { student: req.user._id };
         } else if (req.user.role === 'parent') {
@@ -2329,10 +2387,10 @@ router.get('/prayer-checklists', auth, async (req, res, next) => {
     try {
         const date = req.query.date || cairoDay(new Date());
         if (!validPrayerDate(date)) return res.status(422).json({ message: 'A valid prayer checklist date is required.' });
-        const studentIds = await getAccessibleStudentIds(req.user);
+        const studentIds = isGlobalAdmin(req.user) ? [] : await getAccessibleStudentIds(req.user);
         const [students, records] = await Promise.all([
-            User.find({ _id: { $in: studentIds }, role: 'student' }).select('name').sort({ name: 1 }).limit(500).lean(),
-            PrayerChecklist.find({ student: { $in: studentIds }, date }).limit(500).lean(),
+            User.find(isGlobalAdmin(req.user) ? { role: 'student' } : { _id: { $in: studentIds }, role: 'student' }).select('name').sort({ name: 1 }).limit(500).lean(),
+            PrayerChecklist.find({ ...(isGlobalAdmin(req.user) ? {} : { student: { $in: studentIds } }), date }).limit(500).lean(),
         ]);
         const recordsByStudent = new Map(records.map((record) => [String(record.student), record]));
         const data = students.map((student) => {
@@ -2486,11 +2544,14 @@ router.patch('/confessions/:id', auth, async (req, res, next) => {
         if (req.user.role === 'student' && !req.user.assignedAdmin) {
             return res.status(403).json({ message: 'Account pending administrator approval.' });
         }
-        const ownership = isAdmin(req.user)
-            ? { _id: req.params.id, student: { $in: await getAccessibleStudentIds(req.user) } }
-            : { _id: req.params.id, student: req.user._id };
-        const record = await Confession.findOne(ownership);
+        const record = await Confession.findOne({ _id: req.params.id });
         if (!record) return res.status(404).json({ message: 'Confession record not found.' });
+        if (isAdmin(req.user) && !isGlobalAdmin(req.user)) {
+            const studentInScope = await User.exists({ _id: record.student, ...studentScope(req.user) });
+            if (!studentInScope) return res.status(404).json({ message: 'Confession record not found.' });
+        } else if (!isAdmin(req.user) && String(record.student) !== String(req.user._id)) {
+            return res.status(404).json({ message: 'Confession record not found.' });
+        }
         if (req.user.role === 'student') {
             const latest = await Confession.findOne({ student: req.user._id })
                 .sort({ date: -1, createdAt: -1 })
@@ -2537,7 +2598,7 @@ router.patch('/confessions/:id', auth, async (req, res, next) => {
 
 router.get('/tasks', auth, async (req, res, next) => {
     try {
-        const studentIds = await getAccessibleStudentIds(req.user);
+        const studentIds = isGlobalAdmin(req.user) ? [] : await getAccessibleStudentIds(req.user);
         let filter;
         if (isAdmin(req.user)) {
             filter = applyAdminScope({}, req.user);
@@ -2558,9 +2619,11 @@ router.get('/tasks', auth, async (req, res, next) => {
             .sort({ createdAt: -1 })
             .limit(500)
             .lean();
-        const accessibleIds = new Set(studentIds.map(String));
-        for (const task of tasks) {
-            task.completions = (task.completions || []).filter((completion) => accessibleIds.has(String(completion.student?._id || completion.student)));
+        if (!isGlobalAdmin(req.user)) {
+            const accessibleIds = new Set(studentIds.map(String));
+            for (const task of tasks) {
+                task.completions = (task.completions || []).filter((completion) => accessibleIds.has(String(completion.student?._id || completion.student)));
+            }
         }
         if (isAdmin(req.user)) return res.json({ data: tasks });
 
@@ -2575,10 +2638,13 @@ router.get('/tasks', auth, async (req, res, next) => {
                 continue;
             }
             for (const studentId of studentIds) {
+                const studentRecord = req.user.role === 'parent' ? studentsById.get(String(studentId)) : req.user;
+                const childMatchesTask = task.audienceMode === 'shared'
+                    || (task.audienceMode === 'grade' && task.grade === studentRecord?.grade
+                        && (!task.meetingGroup || String(task.meetingGroup) === String(studentRecord?.meetingGroup || '')));
+                if (!childMatchesTask) continue;
                 const completion = taskCompletionFor(task, studentId);
-                const student = req.user.role === 'student'
-                    ? { _id: req.user._id, name: req.user.name, username: req.user.username }
-                    : studentsById.get(String(studentId));
+                const student = req.user.role === 'student' ? studentRecord : studentsById.get(String(studentId));
                 if (!student) continue;
                 visible.push({
                     ...task,
@@ -2774,6 +2840,9 @@ router.post('/quizzes', auth, adminOnly, async (req, res, next) => {
         if (audience.error) return res.status(422).json({ message: audience.error });
         if (typeof title !== 'string' || !title.trim() || !Array.isArray(questions) || !questions.length || questions.length > 100) {
             return res.status(422).json({ message: 'Quiz title and 1 to 100 questions are required.' });
+        }
+        if (description !== undefined && (typeof description !== 'string' || description.length > 2000)) {
+            return res.status(422).json({ message: 'Quiz description must be text up to 2000 characters.' });
         }
         const normalizedQuestions = [];
         for (const question of questions) {

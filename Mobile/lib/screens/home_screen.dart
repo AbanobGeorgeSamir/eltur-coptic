@@ -2072,7 +2072,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Theme.of(context).colorScheme.primary,
                   size: 28,
                 ),
-                SizedBox(width: 8),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     'لوحة تحكم ${AuthService.currentUser?.roleInArabic ?? 'المسؤول'}:',

@@ -68,11 +68,11 @@ class PublicHomeScreen extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   label: 'كنيسة موسى النبي ومارمرقس الرسول - طور سيناء',
-                  child: Text(
+                  child: const Text(
                     'كنيسة موسى النبي ومارمرقس الرسول - طور سيناء',
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, height: 1.15),
+                    style: TextStyle(fontSize: 14, height: 1.15),
                   ),
                 ),
               ),

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,10 +16,10 @@ class AppTheme {
   static const Color textDark = Color(0xFF172033);
   static const Color textMuted = Color(0xFF556074);
   static const Color borderColor = Color(0xFFE6EAF0);
-  static const Color successGreen = Color(0xFF10B981);
-  static const Color dangerRed = Color(0xFFEF4444);
-  static const Color warningAmber = Color(0xFFF59E0B);
-  static const Color infoBlue = Color(0xFF3B82F6);
+  static const Color successGreen = Color(0xFF047857);
+  static const Color dangerRed = Color(0xFFC62828);
+  static const Color warningAmber = Color(0xFFB45309);
+  static const Color infoBlue = Color(0xFF1D4ED8);
 
   // Dark Theme Palette
   static const Color darkBackground = Color(0xFF0B111E);
@@ -257,7 +257,7 @@ class AppTheme {
           return TextStyle(
             fontFamily: cairoFont,
             color: selected ? primaryBurgundy : textMuted,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
           );
         }),

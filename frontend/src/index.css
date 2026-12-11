@@ -105,9 +105,12 @@
   }
 
   button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
   a[href],
   select {
     touch-action: manipulation;
+    cursor: pointer;
   }
 
   button:disabled {
@@ -467,11 +470,11 @@ html[data-theme="light"] :is(.synaxarium-action, .keep-white) {
 }
 
 html[data-theme="light"] :where(.border-slate-800) {
-  border-color: rgb(15 23 42 / 0.07);
+  border-color: rgb(100 116 139 / 0.55);
 }
 
 html[data-theme="light"] :where(.border-slate-700, .border-slate-600) {
-  border-color: rgb(15 23 42 / 0.12);
+  border-color: rgb(100 116 139 / 0.55);
 }
 
 html[data-theme="light"] :where(.border-slate-950) {

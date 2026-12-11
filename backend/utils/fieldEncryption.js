@@ -6,7 +6,12 @@ const AUTH_TAG_LENGTH = 16;
 
 const resolveEncryptionKey = () => {
     const raw = String(process.env.FIELD_ENCRYPTION_KEY || '').trim();
-    if (!raw) return null;
+    if (!raw) {
+        if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+            throw new Error('FIELD_ENCRYPTION_KEY is required in production.');
+        }
+        return null;
+    }
     if (/^[a-f0-9]{64}$/i.test(raw)) {
         return Buffer.from(raw, 'hex');
     }
@@ -37,9 +42,6 @@ const encryptField = (value) => {
 const decryptField = (value) => {
     if (!isEncryptedField(value)) return value;
 
-    const key = resolveEncryptionKey();
-    if (!key) return value;
-
     const parts = value.slice(PREFIX.length).split(':');
     if (parts.length !== 3) return value;
 
@@ -49,13 +51,38 @@ const decryptField = (value) => {
     const ciphertext = Buffer.from(ciphertextHex, 'hex');
     if (iv.length !== IV_LENGTH || tag.length !== AUTH_TAG_LENGTH) return value;
 
-    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: AUTH_TAG_LENGTH });
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    const tryDecrypt = (key) => {
+        try {
+            const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: AUTH_TAG_LENGTH });
+            decipher.setAuthTag(tag);
+            return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+        } catch {
+            return null;
+        }
+    };
+    const key = resolveEncryptionKey();
+    if (!key) return value;
+    const decrypted = tryDecrypt(key);
+    if (decrypted !== null) return decrypted;
+    const previousRaw = String(process.env.FIELD_ENCRYPTION_KEY_PREVIOUS || '').trim();
+    if (previousRaw) {
+        const previousKey = resolveEncryptionKeyValue(previousRaw);
+        const previousDecrypted = tryDecrypt(previousKey);
+        if (previousDecrypted !== null) return previousDecrypted;
+    }
+    return null;
+};
+
+const resolveEncryptionKeyValue = (raw) => {
+    if (/^[a-f0-9]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
+    const decoded = Buffer.from(raw, 'base64');
+    if (decoded.length === 32) return decoded;
+    throw new Error('FIELD_ENCRYPTION_KEY_PREVIOUS must be a 32-byte hex (64 chars) or base64 key.');
 };
 
 module.exports = {
     encryptField,
     decryptField,
     isEncryptedField,
+    resolveEncryptionKey,
 };

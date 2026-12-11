@@ -58,6 +58,7 @@ class _SplashScreenState extends State<SplashScreen>
     );
     if (AuthService.token != null && AuthService.token!.isNotEmpty) {
       try {
+        ApiService.suppressUnauthorizedCallback = true;
         final user = await ApiService.getCurrentUser(
           timeout: const Duration(seconds: 3),
         );
@@ -72,6 +73,7 @@ class _SplashScreenState extends State<SplashScreen>
       } catch (_) {
         // Keep the cached session when the server is temporarily unreachable.
       }
+      ApiService.suppressUnauthorizedCallback = false;
     }
 
     if (AuthService.currentUser == null) await AuthService.logout();
@@ -212,12 +214,12 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                             ),
                             SizedBox(height: screenHeight * 0.058),
-                            SizedBox(
+                            const SizedBox(
                               width: 40,
                               height: 40,
                               child: CircularProgressIndicator(
                                 strokeWidth: 3.2,
-                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                valueColor: AlwaysStoppedAnimation<Color>(
                                   AppTheme.accentGold,
                                 ),
                               ),

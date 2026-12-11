@@ -18,16 +18,7 @@ const rateLimitSchema = new mongoose.Schema({
 }, { versionKey: false, collection: 'rate_limit_buckets' });
 const RateLimitBucket = mongoose.models.RateLimitBucket
     || mongoose.model('RateLimitBucket', rateLimitSchema);
-let indexesReady;
-
 const incrementDistributedBucket = async (name, key, now, windowMs) => {
-    if (!indexesReady) {
-        indexesReady = RateLimitBucket.createIndexes().catch((error) => {
-            indexesReady = null;
-            throw error;
-        });
-    }
-    await indexesReady;
     const start = Math.floor(now / windowMs) * windowMs;
     const bucketKey = crypto.createHmac('sha256', getRateLimitSecret())
         .update(`${name}:${windowMs}:${key}:${start}`)
@@ -145,6 +136,14 @@ const loginAccountLimiter = createRateLimiter({
     message: 'Too many login attempts for this account. Wait a while and try again.',
 });
 
+const sensitiveAuthRateLimit = createRateLimiter({
+    name: 'sensitive-auth',
+    limit: 10,
+    windowMs: 15 * 60_000,
+    keyFor: (req) => `auth-action:${req.user?._id || req.ip || 'unknown'}`,
+    message: 'Too many password verification attempts. Wait a while and try again.',
+});
+
 const loginAccountRateLimit = (req, res, next) => {
     const rawName = req.body?.name;
     const rawUsername = req.body?.username;
@@ -182,6 +181,7 @@ module.exports = {
     apiRateLimit,
     loginRateLimit,
     loginAccountRateLimit,
+    sensitiveAuthRateLimit,
     registrationRateLimit,
     mediaUploadRateLimit,
     bulkWriteRateLimit,

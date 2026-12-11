@@ -20,6 +20,10 @@
     {
       "path": "/api/maintenance/expire-liturgies",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/maintenance/cleanup-pending-media",
+      "schedule": "17 * * * *"
     }
   ]
 }

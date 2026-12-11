@@ -20,9 +20,6 @@ function reportViewerError(error) {
   }
 }
 
-window.addEventListener('error', (event) => reportViewerError(event.error || event.message));
-window.addEventListener('unhandledrejection', (event) => reportViewerError(event.reason));
-
 const eventBus = new EventBus();
 const linkService = new PDFLinkService({ eventBus });
 const pdfViewer = new PDFViewer({
@@ -65,14 +62,17 @@ pageInput.addEventListener('change', () => {
 });
 
 document.querySelector('#zoomOut').addEventListener('click', () => {
+  if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScale = Math.max(0.5, pdfViewer.currentScale / 1.15);
 });
 
 document.querySelector('#zoomIn').addEventListener('click', () => {
+  if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScale = Math.min(3, pdfViewer.currentScale * 1.15);
 });
 
 document.querySelector('#fitWidth').addEventListener('click', () => {
+  if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScaleValue = 'page-width';
 });
 
@@ -83,6 +83,7 @@ loadingTask.promise.then((pdfDocument) => {
   pageCountLabel.textContent = `/ ${pdfDocument.numPages}`;
   pageCountLabel.setAttribute('aria-label', `الصفحة 1 من ${pdfDocument.numPages}`);
   loadingStatus.hidden = true;
+  window.parent.postMessage({ type: 'readerReady' }, window.location.origin);
 }).catch(reportViewerError);
 
 window.addEventListener('message', (event) => {

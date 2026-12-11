@@ -104,8 +104,11 @@ const prepareImage = async (file) => {
   const context = canvas.getContext('2d');
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
+  try {
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
   const blob = await new Promise((resolve, reject) => canvas.toBlob(
     (value) => value ? resolve(value) : reject(new Error('تعذر تجهيز الصورة.')),
     'image/jpeg',
@@ -180,6 +183,7 @@ export default function AdminPostManager({ type, title, description, showToast }
     setEditingId('');
     setForm(emptyForm(type));
     setSelectedFile(null);
+    setFilePreview('');
     setImageSource('link');
     setError('');
     setAudience({ grade: '', meetingGroup: '' });
@@ -199,6 +203,7 @@ export default function AdminPostManager({ type, title, description, showToast }
     const [, legacyEndTime] = cairoParts(post.endAt);
     setEditingId(post._id);
     setSelectedFile(null);
+    setFilePreview('');
     setImageSource('link');
     setForm({
       type,

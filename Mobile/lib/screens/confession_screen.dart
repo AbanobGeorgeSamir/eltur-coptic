@@ -4,7 +4,6 @@ import '../models/user_model.dart';
 import '../services/api_service.dart';
 import '../utils/roles.dart';
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
 
 class ConfessionScreen extends StatefulWidget {
   const ConfessionScreen({super.key});

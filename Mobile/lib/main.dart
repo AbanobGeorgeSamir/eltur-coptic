@@ -15,11 +15,15 @@ Future<void> _handleUnauthorizedSession() async {
   if (_handlingUnauthorized) return;
   _handlingUnauthorized = true;
   try {
-    unawaited(ApiService.logout());
+    try {
+      await ApiService.logout();
+    } catch (_) {
+      // Continue to the sign-in screen even if local cleanup encounters an error.
+    }
     final navigator = appNavigatorKey.currentState;
     if (navigator != null) {
-      navigator.pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      navigator.pushAndRemoveUntil<void>(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
         (route) => false,
       );
     }

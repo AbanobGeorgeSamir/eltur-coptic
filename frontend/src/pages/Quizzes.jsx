@@ -5,7 +5,7 @@ import { isAdminRole } from '../data/grades';
 import GradeScopeFields from '../components/GradeScopeFields';
 import ConfirmModal from '../components/ConfirmModal';
 
-const emptyQuestion = () => ({ prompt: '', options: ['', '', '', ''], answerIndex: 0 });
+const emptyQuestion = () => ({ clientId: crypto.randomUUID(), prompt: '', options: ['', '', '', ''], answerIndex: 0 });
 
 const resultsFromAttempts = (attempts) => attempts.reduce((results, attempt) => {
   const quizId = typeof attempt.quiz === 'object'
@@ -192,7 +192,7 @@ export default function Quizzes() {
         <input required maxLength={200} aria-label="عنوان الاختبار" value={quizForm.title} onChange={(event) => setQuizForm((current) => ({ ...current, title: event.target.value }))} placeholder="عنوان الاختبار" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
         <textarea maxLength={2000} aria-label="وصف الاختبار (اختياري)" value={quizForm.description} onChange={(event) => setQuizForm((current) => ({ ...current, description: event.target.value }))} placeholder="وصف الاختبار (اختياري)" className="min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
         <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="quiz-audience" />
-        {questions.map((question, index) => <fieldset key={index} className="space-y-3 rounded-xl border border-slate-700 p-4">
+        {questions.map((question, index) => <fieldset key={question.clientId} className="space-y-3 rounded-xl border border-slate-700 p-4">
           <legend className="px-2 text-sm text-slate-300">السؤال {index + 1}</legend>
           <input required maxLength={1000} aria-label={`نص السؤال ${index + 1}`} value={question.prompt} onChange={(event) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt: event.target.value } : item))} placeholder="نص السؤال" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
           {question.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-center gap-2">
