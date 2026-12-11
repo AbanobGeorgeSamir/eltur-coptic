@@ -20,4 +20,7 @@ quizAttemptSchema.index(
     },
 );
 
+quizAttemptSchema.index({ student: 1, submittedAt: -1 });
+quizAttemptSchema.index({ quiz: 1, submittedAt: -1 });
+
 module.exports = mongoose.model('QuizAttempt', quizAttemptSchema);

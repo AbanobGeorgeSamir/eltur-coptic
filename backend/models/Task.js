@@ -24,4 +24,6 @@ taskSchema.index({ admin: 1, assignToGroup: 1, createdAt: -1 });
 taskSchema.index({ grade: 1, meetingGroup: 1, assignToGroup: 1, createdAt: -1 });
 taskSchema.index({ audienceMode: 1, grade: 1, meetingGroup: 1, assignToGroup: 1, createdAt: -1 });
 
+taskSchema.index({ student: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Task', taskSchema);
