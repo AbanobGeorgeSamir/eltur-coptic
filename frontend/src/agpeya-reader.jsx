@@ -74,4 +74,14 @@ loadingTask.promise.then((pdfDocument) => {
   loadingStatus.hidden = true;
 }).catch(reportViewerError);
 
+window.addEventListener('message', (event) => {
+  if (event.origin !== window.location.origin) return;
+  if (event.data?.type === 'goToPage') {
+    const requestedPage = Number(event.data.page);
+    if (Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= pdfViewer.pagesCount) {
+      pdfViewer.currentPageNumber = requestedPage;
+    }
+  }
+});
+
 window.addEventListener('pagehide', () => loadingTask.destroy(), { once: true });

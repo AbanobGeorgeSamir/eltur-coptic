@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../services/api';
+import { API_URL, api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { academicYears } from '../data/colleges';
 import PhoneField from '../components/PhoneField';
@@ -9,6 +9,7 @@ import { isValidComEmail, normalizeEmail } from '../utils/email';
 import { grades, gradeLabel, isGradeAdminRole } from '../data/grades';
 import { EGYPT_COUNTRY_NAME, isHigherEducationGrade } from '../data/residenceOptions';
 import { collegeChoiceFor } from '../utils/studyDetails';
+import { resolveSafeMediaUrl } from '../utils/mediaUrl';
 
 const initialForm = (user) => ({
   name: user?.name || '',
@@ -40,6 +41,7 @@ export default function Profile({ showToast }) {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const safePictureUrl = resolveSafeMediaUrl(user?.picture, API_URL)?.href || '';
   const update = (key, value) => setForm((old) => ({
     ...old,
     [key]: value,
@@ -113,10 +115,12 @@ export default function Profile({ showToast }) {
   return (
     <div className="mx-auto max-w-3xl space-y-5" dir="rtl">
       <section className="flex items-center gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 md:p-6">
-        {user?.picture && !pictureFailed ? (
+        {safePictureUrl && !pictureFailed ? (
           <img
-            src={user.picture}
+            src={safePictureUrl}
             alt="الصورة الشخصية"
+            width={64}
+            height={64}
             onError={() => setPictureFailed(true)}
             className="h-16 w-16 rounded-full object-cover"
           />
@@ -246,13 +250,13 @@ export default function Profile({ showToast }) {
           />
           شماس
         </label>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           سيظهر البريد الإلكتروني إذا أُدخل، والهاتف المحفوظ في بطاقة الملف الشخصي بعد الحفظ.
         </p>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <button
           disabled={saving}
-          className="rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+          className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
         >
           {saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}
         </button>

@@ -79,7 +79,7 @@ export default function Bible() {
             <h1 className="mt-4 text-2xl font-extrabold text-white md:text-3xl">ابحث عن آية بسهولة</h1>
             <p className="mt-2 text-sm leading-7 text-slate-300">اختر العهد والسفر والإصحاح والعدد، أو ابحث بكلمة من الآية. تُحمّل بيانات السفر عند اختياره وتظل متاحة دون اتصال لاحقاً.</p>
           </div>
-          <a href={gospelBookUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm font-semibold text-white hover:border-amber-400">
+          <a href={gospelBookUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/50 px-4 py-3 text-sm font-semibold text-white hover:border-amber-400">
             <BookOpen className="h-4 w-4 text-amber-300" /> ملف الكتاب المقدس PDF <ExternalLink className="h-4 w-4" />
           </a>
         </div>

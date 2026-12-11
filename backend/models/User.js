@@ -67,6 +67,10 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ role: 1, assignedAdmin: 1 });
 userSchema.index({ role: 1, grade: 1, meetingGroup: 1 });
+userSchema.index({ guardianPhone: 1 });
+userSchema.index({ pushTokens: 1 });
+userSchema.index({ pushFids: 1 });
+userSchema.index({ parentApprovedStudentIds: 1 });
 userSchema.virtual('roleLabel').get(function getRoleLabel() {
     return roleLabelFor(this.role, this.grade);
 });

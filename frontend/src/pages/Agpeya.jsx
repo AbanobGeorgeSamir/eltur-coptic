@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Download, Moon, Sun } from 'lucide-react';
 import MinistryPosts from '../components/MinistryPosts';
 
@@ -18,8 +18,16 @@ const prayers = [
 
 export default function Agpeya() {
   const [selectedPrayer, setSelectedPrayer] = useState(null);
+  const iframeRef = useRef(null);
   const selected = prayers.find((prayer) => prayer.id === selectedPrayer);
-  const prayerPdfUrl = selected ? `${agpeyaReaderUrl}#page=${selected.page}` : agpeyaReaderUrl;
+
+  useEffect(() => {
+    const targetPage = selected ? selected.page : 1;
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'goToPage', page: targetPage },
+      window.location.origin,
+    );
+  }, [selected]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6" dir="rtl">
@@ -27,7 +35,7 @@ export default function Agpeya() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300"><BookOpen className="h-4 w-4" /> مكتبة الصلاة اليومية</span>
-            <h1 className="mt-4 text-2xl font-extrabold text-white md:text-3xl">Agpeya</h1>
+            <h1 className="mt-4 text-2xl font-extrabold text-white md:text-3xl">الأجبية</h1>
             <p className="mt-2 text-sm leading-7 text-slate-300">اختر الصلاة لفتح موضعها مباشرة في كتاب الأجبية.</p>
           </div>
           <a href={agpeyaPdfUrl} download="agpeya.pdf" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"><Download className="h-4 w-4" /> تنزيل كتاب الأجبية</a>
@@ -56,17 +64,17 @@ export default function Agpeya() {
       <section className="rounded-3xl border border-slate-800 bg-slate-900 p-4 md:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-bold text-white">{selected ? selected.name : 'Agpeya'}</h2>
+            <h2 className="font-bold text-white">{selected ? selected.name : 'كتاب الأجبية'}</h2>
             <p className="mt-1 text-xs text-slate-400">{selected ? `صفحة ${selected.page}` : 'اختر صلاة أو تصفح الكتاب كاملاً.'}</p>
           </div>
           {selected && <button type="button" onClick={() => setSelectedPrayer(null)} className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400">عرض الكتاب كاملاً</button>}
         </div>
         <iframe
-          key={prayerPdfUrl}
-          title={selected ? `${selected.name} في Agpeya` : 'Agpeya'}
-          src={prayerPdfUrl}
+          ref={iframeRef}
+          title={selected ? `${selected.name} في الأجبية` : 'كتاب الأجبية'}
+          src={agpeyaReaderUrl}
           loading="lazy"
-          className="h-[72vh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-white"
+          className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-white"
         />
       </section>
 

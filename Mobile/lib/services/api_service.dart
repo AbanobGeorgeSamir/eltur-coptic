@@ -635,7 +635,7 @@ class ApiService {
   ) async {
     final currentUser = AuthService.currentUser;
     final isSelf = currentUser?.id == id;
-    final endpoint = isSelf ? '/users/me' : '/students/$id';
+    final endpoint = isSelf ? '/users/me' : '/students/${Uri.encodeComponent(id)}';
     if (!isSelf && !isAdminRole(currentUser?.role)) {
       throw Exception('لا يمكن تعديل بيانات حساب آخر.');
     }
@@ -746,7 +746,7 @@ class ApiService {
   }) async {
     await _request(
       'PATCH',
-      '/confessions/$id',
+      '/confessions/${Uri.encodeComponent(id)}',
       body: {'date': date, 'note': note},
     );
     return true;
@@ -1037,7 +1037,7 @@ class ApiService {
   ) async {
     final response = await _request(
       'POST',
-      '/quizzes/$quizId/submit',
+      '/quizzes/${Uri.encodeComponent(quizId)}/submit',
       body: {'answers': answers},
     );
     final result = response is Map && response['result'] is Map
@@ -1134,7 +1134,7 @@ class ApiService {
   }) async {
     await _request(
       'PATCH',
-      '/tasks/$taskId/complete',
+      '/tasks/${Uri.encodeComponent(taskId)}/complete',
       body: {'completionNote': completionNote},
     );
     return true;
@@ -1187,7 +1187,7 @@ class ApiService {
     String date,
   ) async {
     return _dataList(
-      await _request('GET', '/prayer-checklists?date=$date'),
+      await _request('GET', '/prayer-checklists?date=${Uri.encodeQueryComponent(date)}'),
     ).map((item) => Map<String, dynamic>.from(item as Map)).toList();
   }
 
@@ -1210,7 +1210,7 @@ class ApiService {
   }) async {
     await _request(
       'PATCH',
-      '/prayer-checklists/$studentId',
+      '/prayer-checklists/${Uri.encodeComponent(studentId)}',
       body: {'date': date, 'checks': checks},
     );
     return true;

@@ -15,6 +15,9 @@ val signingProperties = Properties()
 if (signingPropertiesFile.exists()) {
     FileInputStream(signingPropertiesFile).use { signingProperties.load(it) }
 }
+val isReleaseBuild = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
 
 extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
     compileSdk = 36
@@ -48,7 +51,17 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
         release {
             if (signingPropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (isReleaseBuild) {
+                throw GradleException(
+                    "Missing android/key.properties for release build. Configure release signing credentials before building a release artifact."
+                )
             }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

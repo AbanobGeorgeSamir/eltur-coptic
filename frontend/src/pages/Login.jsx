@@ -47,7 +47,7 @@ export default function Login() {
         <label className="mb-4 block text-sm font-semibold text-slate-300">كلمة المرور
           <div className="relative mt-2">
             <input required type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pr-3 pl-11 text-white transition-all duration-200 ease-out focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:shadow-[0_0_16px_rgba(251,191,36,0.12)]" />
-            <button type="button" tabIndex={-1} aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword((v) => !v)} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-amber-300">
+            <button type="button" aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} onClick={() => setShowPassword((v) => !v)} className="absolute left-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-lg text-slate-400 transition-colors hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400">
               {showPassword ? <EyeOff className="h-4.5 w-4.5" /> : <Eye className="h-4.5 w-4.5" />}
             </button>
           </div>
@@ -62,7 +62,7 @@ export default function Login() {
           ) : 'تسجيل الدخول'}
         </button>
         <p className="mt-5 text-center text-sm text-slate-400">ليس لديك حساب؟ <Link to="/register" className="font-bold text-amber-300 underline-offset-4 hover:underline">إنشاء حساب</Link></p>
-        <p className="mt-6 border-t border-white/[0.08] pt-4 text-center text-xs text-slate-500"><Link to="/privacy" className="underline decoration-white/20 underline-offset-4 hover:text-slate-300">سياسة الخصوصية</Link></p>
+        <p className="mt-6 border-t border-white/[0.08] pt-4 text-center text-xs text-slate-400"><Link to="/privacy" className="underline decoration-white/20 underline-offset-4 hover:text-slate-300">سياسة الخصوصية</Link></p>
       </form>
     </main>
   );

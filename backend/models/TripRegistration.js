@@ -11,4 +11,6 @@ const tripRegistrationSchema = new mongoose.Schema({
 tripRegistrationSchema.index({ trip: 1, student: 1 }, { unique: true });
 tripRegistrationSchema.index({ admin: 1, createdAt: -1 });
 
+tripRegistrationSchema.index({ student: 1, createdAt: -1 });
+
 module.exports = mongoose.model('TripRegistration', tripRegistrationSchema);

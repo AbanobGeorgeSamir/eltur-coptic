@@ -12,7 +12,10 @@ const { getSessionCookie } = require('./utils/sessionCookies');
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', process.env.VERCEL ? 1 : false);
+const configuredTrustProxy = Number(process.env.TRUST_PROXY_HOPS);
+app.set('trust proxy', Number.isInteger(configuredTrustProxy) && configuredTrustProxy >= 0
+    ? configuredTrustProxy
+    : (process.env.VERCEL ? 1 : false));
 
 if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured.');
@@ -64,8 +67,8 @@ const ensureDatabaseConnection = async (req, res, next) => {
     }
 };
 
-app.use('/api/media', express.json({ limit: '7mb' }));
-app.use('/api', express.json({ limit: '1mb' }));
+app.post('/api/media', express.json({ limit: '7mb' }));
+app.use('/api', express.json({ limit: '256kb' }));
 app.use('/api', (req, res, next) => {
     const unsafeMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
     if (!unsafeMethod || !getSessionCookie(req)) return next();
@@ -76,13 +79,12 @@ app.use('/api', (req, res, next) => {
     }
     return next();
 });
-app.use('/api', ensureDatabaseConnection);
-app.use('/api', apiRateLimit);
 app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     next();
 });
+app.use('/api', ensureDatabaseConnection);
 
 app.get('/api/health', async (req, res) => {
     try {
@@ -92,6 +94,8 @@ app.get('/api/health', async (req, res) => {
         return res.status(503).json({ status: 'error', database: 'disconnected' });
     }
 });
+
+app.use('/api', apiRateLimit);
 
 app.use('/api', authRoutes);
 app.use('/api', ministryRoutes);

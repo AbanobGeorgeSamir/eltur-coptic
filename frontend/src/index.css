@@ -257,7 +257,7 @@
 
   /* Smooth element transitions */
   .smooth-transition {
-    transition: all 0.2s ease-out;
+    transition: color 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out, opacity 0.2s ease-out;
   }
 
   /* Toast animation */
@@ -349,7 +349,7 @@ html[data-theme="light"] :where(.text-slate-300) {
 }
 
 html[data-theme="light"] :where(.text-slate-400) {
-  color: #64748b;
+  color: #475569;
 }
 
 html[data-theme="light"] :where(.text-slate-500) {
@@ -370,7 +370,7 @@ html[data-theme="light"] :where(.text-amber-200, .hover\:text-amber-200:hover) {
 
 html[data-theme="light"] :where(
   .text-amber-200\/70, .text-amber-200\/90, .text-amber-300\/70,
-  .text-amber-300\/75, .text-amber-400\/80
+  .text-amber-300\/75, .text-amber-400\/80, .text-amber-400\/90
 ) {
   color: #92400e;
 }
@@ -411,8 +411,12 @@ html[data-theme="light"] :where(.text-violet-300, .text-violet-200) {
   color: #6d28d9;
 }
 
-html[data-theme="light"] :where(.text-blue-300, .text-blue-200) {
+html[data-theme="light"] :where(.text-blue-400, .text-blue-300, .text-blue-200) {
   color: #1d4ed8;
+}
+
+html[data-theme="light"] :where(.text-cyan-200, .text-cyan-300) {
+  color: #0e7490;
 }
 
 html[data-theme="light"] :where(.text-red-300) {
@@ -421,10 +425,9 @@ html[data-theme="light"] :where(.text-red-300) {
 
 /* Keep white ink on saturated buttons that stay vivid in light mode. */
 html[data-theme="light"] :is(
-  .bg-amber-200, .bg-amber-300, .bg-amber-400, .bg-amber-500,
-  .bg-rose-300, .bg-rose-400, .bg-rose-500, .bg-rose-600,
-  .bg-emerald-400, .bg-emerald-500, .bg-emerald-600,
-  .bg-blue-500, .bg-red-500, .bg-sky-300, .bg-violet-300
+  .bg-rose-500, .bg-rose-600,
+  .bg-emerald-600,
+  .bg-blue-500, .bg-red-500
 ).text-white {
   color: #ffffff;
 }

@@ -10,4 +10,6 @@ const verseUpdateEventSchema = new mongoose.Schema({
     notify: { type: Boolean, default: true, index: true },
 }, { timestamps: true });
 
+verseUpdateEventSchema.index({ notify: 1, createdAt: -1, _id: -1 });
+
 module.exports = mongoose.model('VerseUpdateEvent', verseUpdateEventSchema);

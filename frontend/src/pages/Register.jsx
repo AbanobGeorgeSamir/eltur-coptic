@@ -197,7 +197,7 @@ export default function Register() {
         </div>
         <label className="mt-5 flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-slate-950/60 p-4 text-sm leading-6 text-slate-300">
           <input required type="checkbox" checked={form.privacyAccepted} onChange={(event) => setForm({ ...form, privacyAccepted: event.target.checked })} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
-          <span>قرأت ووافقت على <Link to="/privacy" target="_blank" rel="noreferrer" className="font-bold text-amber-300 underline decoration-amber-300/40 underline-offset-4">سياسة الخصوصية واستخدام البيانات</Link>.</span>
+          <span>قرأت ووافقت على <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline decoration-amber-300/40 underline-offset-4">سياسة الخصوصية واستخدام البيانات</Link>.</span>
         </label>
         {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200">{error}</p>}
         <button disabled={loading} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">

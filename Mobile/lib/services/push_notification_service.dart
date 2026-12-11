@@ -80,8 +80,14 @@ class PushNotificationService {
 
     _lifecycleListener ??= AppLifecycleListener(
       onResume: () => unawaited(_startForegroundPollingIfEnabled()),
-      onPause: () => _foregroundTimer?.cancel(),
-      onDetach: () => _foregroundTimer?.cancel(),
+      onPause: () {
+        _foregroundTimer?.cancel();
+        _foregroundTimer = null;
+      },
+      onDetach: () {
+        _foregroundTimer?.cancel();
+        _foregroundTimer = null;
+      },
     );
 
     await _initializeFirebaseIfConfigured();
@@ -247,6 +253,7 @@ class PushNotificationService {
     if (_firebaseInitialized) {
       await Workmanager().cancelByUniqueName(_backgroundTaskId);
       _foregroundTimer?.cancel();
+      _foregroundTimer = null;
       return;
     }
 
@@ -274,6 +281,7 @@ class PushNotificationService {
     }
 
     _foregroundTimer?.cancel();
+    _foregroundTimer = null;
     if (_initialized && defaultTargetPlatform == TargetPlatform.android) {
       await Workmanager().cancelByUniqueName(_backgroundTaskId);
     }
@@ -369,7 +377,8 @@ class PushNotificationService {
     if (preferences.getBool(_enabledKey) != true) return;
 
     await checkForAyahChange();
-    _foregroundTimer ??= Timer.periodic(const Duration(minutes: 1), (_) {
+    _foregroundTimer?.cancel();
+    _foregroundTimer = Timer.periodic(const Duration(minutes: 15), (_) {
       unawaited(checkForAyahChange());
     });
   }
@@ -469,6 +478,7 @@ class PushNotificationService {
     await _fidRegistrationSubscription?.cancel();
     await _fidUnregistrationSubscription?.cancel();
     _foregroundTimer?.cancel();
+    _foregroundTimer = null;
     _lifecycleListener?.dispose();
     _lifecycleListener = null;
   }

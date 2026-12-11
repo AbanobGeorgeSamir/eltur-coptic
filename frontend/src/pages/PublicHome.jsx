@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, CheckSquare, Heart, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import churchIcon from '../images/kenesa-icon.png';
@@ -13,21 +13,39 @@ const features = [
   { icon: Users, title: 'خدمة مترابطة', text: 'مساحة آمنة للطلاب والأسر والخدام لمتابعة الخدمة.' },
 ];
 
-function useParallax() {
-  const [offset, setOffset] = useState(0);
+function useParallaxOrbs() {
+  const topOrbRef = useRef(null);
+  const bottomOrbRef = useRef(null);
+
   useEffect(() => {
-    const onScroll = () => setOffset(window.scrollY * 0.25);
+    if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return undefined;
+    }
+    let frameId = 0;
+    const update = () => {
+      frameId = 0;
+      const offset = window.scrollY * 0.25;
+      if (topOrbRef.current) topOrbRef.current.style.transform = `translate3d(0, ${offset * 0.5}px, 0)`;
+      if (bottomOrbRef.current) bottomOrbRef.current.style.transform = `translate3d(0, ${-offset * 0.3}px, 0)`;
+    };
+    const onScroll = () => {
+      if (!frameId) frameId = window.requestAnimationFrame(update);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frameId) window.cancelAnimationFrame(frameId);
+    };
   }, []);
-  return offset;
+
+  return { topOrbRef, bottomOrbRef };
 }
 
 export default function PublicHome() {
-  const parallaxOffset = useParallax();
+  const { topOrbRef, bottomOrbRef } = useParallaxOrbs();
 
   return (
-    <main className="min-h-dvh overflow-hidden text-slate-100" dir="rtl">
+    <div className="min-h-dvh overflow-hidden text-slate-100" dir="rtl">
       <a href="#sections" className="skip-link">انتقل إلى المحتوى</a>
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-slate-950/85 glass-header">
         <nav aria-label="التنقل الرئيسي" className="mx-auto flex min-h-[68px] max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
@@ -42,20 +60,21 @@ export default function PublicHome() {
           </a>
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <ThemeToggle />
-            <Link to="/login" className="inline-flex min-h-9 items-center justify-center rounded-xl border border-white/10 px-3 text-xs font-bold text-white transition-all duration-200 ease-out hover:border-amber-300/40 hover:bg-white/5 hover:scale-105 active:scale-95 sm:min-h-10 sm:px-4 sm:text-sm">تسجيل الدخول</Link>
-            <Link to="/register" className="inline-flex min-h-9 items-center justify-center rounded-xl bg-amber-400 px-3 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-950/25 transition-all duration-200 ease-out hover:bg-amber-300 hover:shadow-lg hover:shadow-amber-400/20 hover:-translate-y-0.5 active:translate-y-0 sm:min-h-10 sm:px-4 sm:text-sm">إنشاء حساب</Link>
+            <Link to="/login" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/10 px-3 text-xs font-bold text-white transition-[background-color,border-color,transform] duration-200 ease-out hover:border-amber-300/40 hover:bg-white/5 hover:scale-105 active:scale-95 sm:px-4 sm:text-sm">تسجيل الدخول</Link>
+            <Link to="/register" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-amber-400 px-3 text-xs font-extrabold text-slate-950 shadow-md shadow-amber-950/25 transition-[background-color,box-shadow,transform] duration-200 ease-out hover:bg-amber-300 hover:shadow-lg hover:shadow-amber-400/20 hover:-translate-y-0.5 active:translate-y-0 sm:px-4 sm:text-sm">إنشاء حساب</Link>
           </div>
         </nav>
       </header>
 
+      <main>
       <section id="home" className="relative isolate mx-auto grid min-h-[min(760px,calc(100dvh-68px))] max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.12fr_0.88fr] lg:gap-16 lg:px-8 lg:py-24">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-36 top-4 -z-10 h-80 w-80 rounded-full bg-amber-400/10 blur-[100px] gpu-accelerated" style={{ transform: `translateY(${parallaxOffset * 0.5}px)` }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-0 -z-10 h-96 w-96 rounded-full bg-blue-500/10 blur-[110px] gpu-accelerated" style={{ transform: `translateY(${-parallaxOffset * 0.3}px)` }} />
+        <div ref={topOrbRef} aria-hidden="true" className="pointer-events-none absolute -right-36 top-4 -z-10 h-80 w-80 rounded-full bg-amber-400/10 blur-[100px] gpu-accelerated" />
+        <div ref={bottomOrbRef} aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-0 -z-10 h-96 w-96 rounded-full bg-blue-500/10 blur-[110px] gpu-accelerated" />
         <div className="max-w-2xl animate-fade-in-up">
           <p className="inline-flex items-center rounded-full border border-amber-300/20 bg-amber-300/[0.07] px-3.5 py-2 text-xs font-bold text-amber-200 sm:text-sm">
             بوابة أبناء وخدام طور سيناء
           </p>
-          <h1 className="mt-6 max-w-2xl text-4xl font-black leading-[1.3] tracking-tight text-white sm:text-5xl lg:text-6xl">
+          <h1 className="mt-6 max-w-2xl text-4xl font-black leading-[1.3] text-white sm:text-5xl lg:text-6xl">
             حياة الكنيسة، <span className="text-amber-300">أقرب إليك.</span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-8 text-slate-300 sm:text-lg sm:leading-9">
@@ -74,7 +93,7 @@ export default function PublicHome() {
           </div>
         </div>
 
-        <aside aria-label="نبذة عن كنيسة موسي النبي ومارمرقس الرسول" className="relative mx-auto w-full max-w-md lg:max-w-lg" style={{ animationDelay: '0.15s' }}>
+        <aside aria-label="نبذة عن كنيسة موسي النبي ومارمرقس الرسول" className="relative mx-auto w-full max-w-md lg:max-w-lg">
           <div aria-hidden="true" className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-amber-300/25 via-transparent to-blue-400/15 blur-2xl" />
           <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/70 p-5 shadow-2xl shadow-black/30 sm:p-7 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
             <div aria-hidden="true" className="absolute -left-20 -top-20 h-56 w-56 rounded-full border border-amber-200/[0.08]" />
@@ -111,7 +130,7 @@ export default function PublicHome() {
       <section id="sections" tabIndex="-1" aria-labelledby="features-heading" className="scroll-mt-20 border-y border-white/[0.06] bg-white/[0.018] pt-4 pb-4">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-extrabold tracking-[0.18em] text-amber-300">كل ما يهمك في مكان واحد</p>
+            <p className="text-xs font-extrabold text-amber-300">كل ما يهمك في مكان واحد</p>
             <h2 id="features-heading" className="mt-3 text-2xl font-extrabold text-white sm:text-3xl">مساحة مصممة لحياة الخدمة</h2>
             <p className="mt-3 text-sm leading-7 text-slate-400 sm:text-base">أدوات بسيطة تساعدك أن تبقى قريباً من الكلمة والصلاة ومجتمع الكنيسة.</p>
           </div>
@@ -148,14 +167,15 @@ export default function PublicHome() {
         </div>
       </section>
 
-      <footer className="border-t border-white/[0.07] bg-slate-950/50 px-4 py-6 text-center text-xs text-slate-500 sm:py-8 sm:text-sm">
+      </main>
+      <footer className="border-t border-white/[0.07] bg-slate-950/50 px-4 py-6 text-center text-xs text-slate-400 sm:py-8 sm:text-sm">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
           <nav aria-label="روابط مهمة" className="flex flex-wrap items-center justify-center gap-2">
-            <Link to="/privacy" className="inline-flex min-h-10 items-center px-3 text-slate-300 transition hover:text-white">سياسة الخصوصية</Link>
-            <a href="#home" className="inline-flex min-h-10 items-center px-3 text-amber-200 transition hover:text-amber-100">العودة إلى الأعلى ↑</a>
+            <Link to="/privacy" className="inline-flex min-h-11 items-center px-3 text-slate-300 transition-colors hover:text-white">سياسة الخصوصية</Link>
+            <a href="#home" className="inline-flex min-h-11 items-center px-3 text-amber-200 transition-colors hover:text-amber-100">العودة إلى الأعلى ↑</a>
           </nav>
         </div>
       </footer>
-    </main>
+    </div>
   );
 }

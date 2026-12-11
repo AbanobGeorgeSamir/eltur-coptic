@@ -23,7 +23,14 @@ class _UpcomingSynaxariumCardState extends State<UpcomingSynaxariumCard> {
     super.initState();
     _now = DateTime.now();
     _snapshot = SynaxariumService.loadUpcoming(now: _now, includeToday: true);
-    _clock = Timer.periodic(const Duration(minutes: 1), (_) {
+    _scheduleMidnightRefresh();
+  }
+
+  void _scheduleMidnightRefresh() {
+    _clock?.cancel();
+    final now = DateTime.now();
+    final nextMidnight = DateTime(now.year, now.month, now.day + 1, 0, 0, 2);
+    _clock = Timer(nextMidnight.difference(now), () {
       if (!mounted) return;
       setState(() {
         _now = DateTime.now();
@@ -32,6 +39,7 @@ class _UpcomingSynaxariumCardState extends State<UpcomingSynaxariumCard> {
           includeToday: true,
         );
       });
+      _scheduleMidnightRefresh();
     });
   }
 

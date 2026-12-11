@@ -7,6 +7,7 @@ const Task = require('../models/Task');
 const PrayerChecklist = require('../models/PrayerChecklist');
 const QuizAttempt = require('../models/QuizAttempt');
 const TripRegistration = require('../models/TripRegistration');
+const MinistryPost = require('../models/MinistryPost');
 const { gradeIds, isGradeAdminRole } = require('../config/grades');
 const { hashPassword, verifyPassword, needsRehash } = require('../utils/passwords');
 const { sanitizeUser } = require('../utils/responses');
@@ -19,7 +20,7 @@ const { validEmail, validPhone, normalizePhone, hasFourPartName } = require('../
 
 const router = express.Router();
 const signToken = (user) => jwt.sign(
-    { userId: String(user._id), sessionVersion: Number(user.sessionVersion || 0) },
+    { userId: String(user._id), sessionVersion: Number(user.sessionVersion || 0), authTime: Math.floor(Date.now() / 1000) },
     process.env.JWT_SECRET,
     { expiresIn: SESSION_MAX_AGE_SECONDS, algorithm: 'HS256' }
 );
@@ -206,8 +207,7 @@ router.post(['/login', '/auth/login'], loginRateLimit, loginAccountRateLimit, as
 
 router.get(['/user', '/auth/me'], auth, async (req, res, next) => {
     try {
-        const user = await User.findById(req.user._id);
-        const response = { user: sanitizeUser(user) };
+        const response = { user: sanitizeUser(req.user) };
         if (isBrowserRequest(req)) {
             response.authMode = 'cookie';
         }
@@ -306,11 +306,21 @@ router.patch('/users/me', auth, async (req, res, next) => {
             // A changed guardian phone needs fresh administrator approval before it can read linked student records.
             changes.parentApprovedStudentIds = [];
         }
+        if (changes.birthDate !== undefined) {
+            if (!changes.birthDate || Number.isNaN(Date.parse(changes.birthDate)) || new Date(changes.birthDate) > new Date()) {
+                return res.status(422).json({ message: 'A valid birth date in the past is required.' });
+            }
+        }
         for (const field of ['guardianPhone', 'whatsappNumber']) {
-            if (changes[field] && !validPhone(normalizePhone(changes[field]))) {
+            if (changes[field] === undefined) continue;
+            const normalized = normalizePhone(changes[field]);
+            if (field === 'guardianPhone' && req.user.role === 'student' && !normalized) {
+                return res.status(422).json({ message: 'Guardian phone is required for student accounts.' });
+            }
+            if (normalized && !validPhone(normalized)) {
                 return res.status(422).json({ message: `${field} must use international phone format.` });
             }
-            if (changes[field]) changes[field] = normalizePhone(changes[field]);
+            changes[field] = normalized || '';
         }
         const update = { $set: changes };
         if (req.body?.email !== undefined && !changes.email) update.$unset = { email: 1 };
@@ -347,12 +357,15 @@ router.delete('/users/me', auth, async (req, res, next) => {
                 PrayerChecklist.deleteMany({ student: userId }),
                 QuizAttempt.deleteMany({ student: userId }),
                 TripRegistration.deleteMany({ student: userId }),
+                MinistryPost.updateMany({ assignedStudents: userId }, { $pull: { assignedStudents: userId } }),
+                User.updateMany({ parentApprovedStudentIds: userId }, { $pull: { parentApprovedStudentIds: userId } }),
             ]);
         } else if (user.role === 'parent') {
             await TripRegistration.deleteMany({ student: userId });
         }
 
         await User.deleteOne({ _id: userId });
+        clearSessionCookie(res);
         return res.json({ message: 'Account and associated personal records were deleted.' });
     } catch (error) {
         return next(error);

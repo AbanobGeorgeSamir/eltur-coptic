@@ -38,4 +38,7 @@ postSchema.index({ type: 1, grade: 1, meetingGroup: 1, published: 1, createdAt: 
 postSchema.index({ type: 1, audienceMode: 1, grade: 1, meetingGroup: 1, published: 1, createdAt: -1 });
 postSchema.index({ admin: 1, type: 1, createdAt: -1, _id: -1 });
 
+postSchema.index({ assignedStudents: 1 });
+postSchema.index({ type: 1, published: 1, liturgyType: 1, endAt: 1 });
+
 module.exports = mongoose.model('MinistryPost', postSchema);

@@ -3,42 +3,50 @@ const { getMessaging } = require('firebase-admin/messaging');
 const User = require('../models/User');
 
 let messagingClient;
-let initializationAttempted = false;
+let missingConfigLatched = false;
 
 function getMessagingClient() {
-    if (initializationAttempted) return messagingClient;
-    initializationAttempted = true;
+    if (messagingClient) return messagingClient;
+    if (missingConfigLatched) return null;
 
     const projectId = process.env.FIREBASE_PROJECT_ID;
     const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     let app;
 
-    if (serviceAccountJson) {
-        const serviceAccount = JSON.parse(serviceAccountJson);
-        app = getApps()[0] || initializeApp({
-            credential: cert(serviceAccount),
-            projectId: projectId || serviceAccount.project_id,
-        });
-    } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-        app = getApps()[0] || initializeApp({
-            credential: applicationDefault(),
-            ...(projectId ? { projectId } : {}),
-        });
+    try {
+        if (serviceAccountJson) {
+            const serviceAccount = JSON.parse(serviceAccountJson);
+            app = getApps()[0] || initializeApp({
+                credential: cert(serviceAccount),
+                projectId: projectId || serviceAccount.project_id,
+            });
+        } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+            app = getApps()[0] || initializeApp({
+                credential: applicationDefault(),
+                ...(projectId ? { projectId } : {}),
+            });
+        } else {
+            missingConfigLatched = true;
+            return null;
+        }
+    } catch (error) {
+        console.error('Firebase messaging initialization failed:', error?.message || 'Unknown error');
+        return null;
     }
 
     if (app) messagingClient = getMessaging(app);
-    return messagingClient;
+    return messagingClient || null;
 }
 
-async function sendToTargets(messaging, targetField, targets, message, invalidCodes) {
+async function sendToTokens(messaging, tokens, message, invalidCodes) {
     const invalidTargets = [];
     let sent = 0;
 
-    for (let index = 0; index < targets.length; index += 500) {
-        const batch = targets.slice(index, index + 500);
+    for (let index = 0; index < tokens.length; index += 500) {
+        const batch = tokens.slice(index, index + 500);
         const response = await messaging.sendEachForMulticast({
             ...message,
-            [targetField]: batch,
+            tokens: batch,
         });
 
         response.responses.forEach((result, responseIndex) => {
@@ -59,17 +67,21 @@ async function sendFeaturedVerseUpdate(verse) {
     const messaging = getMessagingClient();
     if (!messaging) return { sent: 0, configured: false };
 
-    const subscribedUsers = await User.find({
+    const tokenSet = new Set();
+    const cursor = User.find({
         isActive: { $ne: false },
         'notificationPreferences.verseUpdates': { $ne: false },
-        $or: [
-            { pushTokens: { $exists: true, $ne: [] } },
-            { pushFids: { $exists: true, $ne: [] } },
-        ],
-    }).select('+pushTokens +pushFids').lean();
-    const tokens = [...new Set(subscribedUsers.flatMap((user) => user.pushTokens || []))];
-    const fids = [...new Set(subscribedUsers.flatMap((user) => user.pushFids || []))];
-    if (tokens.length === 0 && fids.length === 0) return { sent: 0, configured: true };
+        pushTokens: { $exists: true, $ne: [] },
+    }).select('+pushTokens').lean().cursor();
+
+    for await (const user of cursor) {
+        for (const token of user.pushTokens || []) {
+            if (typeof token === 'string' && token.trim()) tokenSet.add(token);
+        }
+    }
+
+    const tokens = [...tokenSet];
+    if (tokens.length === 0) return { sent: 0, configured: true };
 
     const reference = String(verse.reference || '').trim();
     const text = String(verse.text || '').trim();
@@ -97,18 +109,10 @@ async function sendFeaturedVerseUpdate(verse) {
         },
     };
 
-    const tokenResult = tokens.length > 0
-        ? await sendToTargets(messaging, 'tokens', tokens, message, [
-            'messaging/invalid-registration-token',
-            'messaging/registration-token-not-registered',
-        ])
-        : { sent: 0, invalidTargets: [] };
-    const fidResult = fids.length > 0
-        ? await sendToTargets(messaging, 'fids', fids, message, [
-            'messaging/installation-id-not-registered',
-        ])
-        : { sent: 0, invalidTargets: [] };
-    const sent = tokenResult.sent + fidResult.sent;
+    const tokenResult = await sendToTokens(messaging, tokens, message, [
+        'messaging/invalid-registration-token',
+        'messaging/registration-token-not-registered',
+    ]);
 
     if (tokenResult.invalidTargets.length > 0) {
         await User.updateMany(
@@ -116,14 +120,8 @@ async function sendFeaturedVerseUpdate(verse) {
             { $pull: { pushTokens: { $in: tokenResult.invalidTargets } } },
         );
     }
-    if (fidResult.invalidTargets.length > 0) {
-        await User.updateMany(
-            { pushFids: { $in: fidResult.invalidTargets } },
-            { $pull: { pushFids: { $in: fidResult.invalidTargets } } },
-        );
-    }
 
-    return { sent, configured: true };
+    return { sent: tokenResult.sent, configured: true };
 }
 
 module.exports = { sendFeaturedVerseUpdate };

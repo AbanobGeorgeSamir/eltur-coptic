@@ -12,7 +12,7 @@ const RateLimitBucket = mongoose.models.RateLimitBucket
     || mongoose.model('RateLimitBucket', rateLimitSchema);
 let indexesReady;
 
-const incrementDistributedBucket = async (key, now, windowMs) => {
+const incrementDistributedBucket = async (name, key, now, windowMs) => {
     if (!indexesReady) {
         indexesReady = RateLimitBucket.createIndexes().catch((error) => {
             indexesReady = null;
@@ -22,7 +22,7 @@ const incrementDistributedBucket = async (key, now, windowMs) => {
     await indexesReady;
     const start = Math.floor(now / windowMs) * windowMs;
     const bucketKey = crypto.createHmac('sha256', process.env.JWT_SECRET)
-        .update(`${key}:${start}`)
+        .update(`${name}:${windowMs}:${key}:${start}`)
         .digest('hex');
     const update = {
         $inc: { count: 1 },
@@ -43,7 +43,7 @@ const incrementDistributedBucket = async (key, now, windowMs) => {
     }
 };
 
-const createRateLimiter = ({ limit, windowMs, message, keyFor }) => {
+const createRateLimiter = ({ name = 'default', limit, windowMs, message, keyFor }) => {
     const clients = new Map();
     let lastCleanup = 0;
 
@@ -62,7 +62,7 @@ const createRateLimiter = ({ limit, windowMs, message, keyFor }) => {
 
         if (distributedStoreEnabled()) {
             try {
-                ({ count, resetAt } = await incrementDistributedBucket(key, now, windowMs));
+                ({ count, resetAt } = await incrementDistributedBucket(name, key, now, windowMs));
             } catch (error) {
                 return next(Object.assign(new Error('Rate limiting is temporarily unavailable.'), { statusCode: 503 }));
             }
@@ -101,18 +101,21 @@ const createRateLimiter = ({ limit, windowMs, message, keyFor }) => {
 };
 
 const apiRateLimit = createRateLimiter({
+    name: 'api',
     limit: 600,
     windowMs: 60_000,
     message: 'طلبات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const loginRateLimit = createRateLimiter({
+    name: 'login-ip',
     limit: 10,
     windowMs: 15 * 60_000,
     message: 'محاولات تسجيل الدخول كثيرة. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const loginAccountRateLimit = createRateLimiter({
+    name: 'login-account',
     limit: 20,
     windowMs: 15 * 60_000,
     keyFor: (req) => {
@@ -124,12 +127,14 @@ const loginAccountRateLimit = createRateLimiter({
 });
 
 const registrationRateLimit = createRateLimiter({
+    name: 'register',
     limit: 30,
     windowMs: 60 * 60_000,
     message: 'تم تجاوز عدد محاولات إنشاء الحساب. حاول مجدداً بعد قليل.',
 });
 
 const mediaUploadRateLimit = createRateLimiter({
+    name: 'media-upload',
     limit: 8,
     windowMs: 10 * 60_000,
     keyFor: (req) => `media:${req.user?._id || req.ip || req.socket.remoteAddress || 'unknown'}`,
@@ -137,6 +142,7 @@ const mediaUploadRateLimit = createRateLimiter({
 });
 
 const bulkWriteRateLimit = createRateLimiter({
+    name: 'bulk-write',
     limit: 30,
     windowMs: 60_000,
     keyFor: (req) => `bulk:${req.user?._id || req.ip || req.socket.remoteAddress || 'unknown'}`,

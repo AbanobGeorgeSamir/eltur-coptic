@@ -1,11 +1,31 @@
 import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 
+const safeWhatsAppUrl = (raw) => {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:') return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+};
+
 export default function FloatingWhatsApp() {
   const [url, setUrl] = useState('');
 
   useEffect(() => {
-    api.contact().then((contact) => setUrl(contact.whatsappUrl || '')).catch(() => setUrl(''));
+    let active = true;
+    api.contact()
+      .then((contact) => {
+        if (active) setUrl(safeWhatsAppUrl(contact?.whatsappUrl));
+      })
+      .catch(() => {
+        if (active) setUrl('');
+      });
+    return () => { active = false; };
   }, []);
 
   if (!url) return null;

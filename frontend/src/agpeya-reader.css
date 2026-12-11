@@ -24,7 +24,7 @@ body {
   position: relative;
   display: flex;
   width: 100%;
-  height: 100vh;
+  height: 100dvh;
   flex-direction: column;
   direction: ltr;
 }
@@ -32,7 +32,7 @@ body {
 .reader-toolbar {
   z-index: 2;
   display: flex;
-  min-height: 48px;
+  min-height: 56px;
   align-items: center;
   justify-content: center;
   gap: 8px;
@@ -44,11 +44,11 @@ body {
 .reader-toolbar button,
 .reader-download {
   display: inline-flex;
-  min-width: 34px;
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  padding: 4px 9px;
+  padding: 6px 10px;
   color: #f8fafc;
   background: #1e293b;
   border: 1px solid #475569;
@@ -63,6 +63,13 @@ body {
   border-color: #fbbf24;
 }
 
+.reader-toolbar button:focus-visible,
+.reader-download:focus-visible,
+.page-control input:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
 .page-control {
   display: inline-flex;
   align-items: center;
@@ -72,8 +79,8 @@ body {
 }
 
 .page-control input {
-  width: 54px;
-  height: 32px;
+  width: 56px;
+  height: 36px;
   padding: 3px 5px;
   color: #0f172a;
   border: 1px solid #94a3b8;
@@ -83,7 +90,7 @@ body {
 
 .viewer-container {
   position: absolute;
-  inset: 48px 0 0;
+  inset: 56px 0 0;
   overflow: auto;
   direction: ltr;
   background: #475569;
@@ -122,8 +129,18 @@ body {
 
   .reader-toolbar button,
   .reader-download {
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 38px;
+    min-height: 38px;
     padding-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

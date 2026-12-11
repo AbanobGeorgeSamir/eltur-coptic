@@ -1,4 +1,4 @@
-﻿# Environment variables and local secrets
+# Environment variables and local secrets
 .env
 .env.*
 !.env.example
@@ -10,6 +10,8 @@ backups/
 *.keystore
 *.p12
 *.pfx
+*.pem
+*.key
 *.mobileprovision
 *.provisionprofile
 .firebase/
@@ -24,6 +26,8 @@ web_modules/
 frontend/dist/
 frontend/dist-server/
 Mobile/build/
+Mobile/android/build/
+Mobile/android/.gradle/
 Mobile/android/.kotlin/
 Mobile/.dart_tool/
 coverage/
