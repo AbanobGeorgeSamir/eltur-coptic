@@ -52,6 +52,9 @@ const decryptField = (value) => {
     if (parts.length !== 3) return null;
 
     const [ivHex, tagHex, ciphertextHex] = parts;
+    if (!/^[0-9a-f]{24}$/i.test(ivHex) || !/^[0-9a-f]{32}$/i.test(tagHex) || !/^[0-9a-f]*$/i.test(ciphertextHex) || ciphertextHex.length % 2 !== 0) {
+        return null;
+    }
     const iv = Buffer.from(ivHex, 'hex');
     const tag = Buffer.from(tagHex, 'hex');
     const ciphertext = Buffer.from(ciphertextHex, 'hex');
@@ -67,7 +70,7 @@ const decryptField = (value) => {
         }
     };
     const key = resolveEncryptionKey();
-    if (!key) return value;
+    if (!key) return null;
     const decrypted = tryDecrypt(key);
     if (decrypted !== null) return decrypted;
     const previousRaw = String(process.env.FIELD_ENCRYPTION_KEY_PREVIOUS || '').trim();

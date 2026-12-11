@@ -39,7 +39,7 @@ const respondWithSession = (req, res, statusCode, message, user) => {
 
 const normalizeRegistration = (body = {}) => ({
     name: String(body.name || body.fullName || '').trim().replace(/\s+/g, ' '),
-    username: String(body.username || body.name || body.fullName || '').trim().toLowerCase(),
+    username: String(body.username || body.name || body.fullName || '').trim().replace(/\s+/g, ' ').toLowerCase(),
     email: typeof body.email === 'string' ? body.email.trim().toLowerCase() : body.email == null ? '' : String(body.email),
     phone: normalizePhone(body.phone),
     password: typeof body.password === 'string' ? body.password : '',
@@ -63,8 +63,8 @@ const normalizeRegistration = (body = {}) => ({
 });
 
 const checkRegistration = (input, { parent = false } = {}) => {
-    if (!input.name || input.name.length > 160 || (!parent && !hasFourPartName(input.name))) {
-        return parent ? 'Full name is required.' : 'Please enter your full four-part name.';
+    if (!input.name || input.name.length > 160 || (parent ? input.name.length < 7 : !hasFourPartName(input.name))) {
+        return parent ? 'Full name must be between 7 and 160 characters.' : 'Please enter your full four-part name.';
     }
     if (!input.username || input.username.length > 160) return 'A valid login name is required.';
     if (!validEmail(input.email)) return 'Please enter a valid email address.';
@@ -85,10 +85,16 @@ const checkRegistration = (input, { parent = false } = {}) => {
     if (!parent && (!input.fatherName || !input.confessionFather || !input.address || !input.guardianPhone)) {
         return 'Father name, confession father, guardian phone, and address are required.';
     }
+    if (!parent && (input.fatherName.length > 120 || input.confessionFather.length > 160 || input.address.length > 500)) {
+        return 'Father name, confession father, or address exceeds the maximum length.';
+    }
     if (!parent && !validPhone(input.guardianPhone)) return 'Guardian phone must use international format.';
+    if (!parent && input.whatsappNumber && !validPhone(input.whatsappNumber)) {
+        return 'WhatsApp number must use international format.';
+    }
     if (!parent && !/^\d{14}$/.test(input.nationalId)) return 'National ID must contain 14 digits.';
     if (!parent && !['male', 'female'].includes(input.gender)) return 'Gender must be male or female.';
-    if (!parent && (!input.birthDate || Number.isNaN(Date.parse(input.birthDate)) || new Date(input.birthDate) > new Date())) {
+    if (!parent && (typeof input.birthDate !== 'string' || !input.birthDate || Number.isNaN(Date.parse(input.birthDate)) || new Date(input.birthDate) > new Date())) {
         return 'A valid birth date in the past is required.';
     }
     if (!input.privacyAccepted) return 'You must accept the privacy policy.';
@@ -216,7 +222,7 @@ router.get(['/user', '/auth/me'], auth, async (req, res, next) => {
     }
 });
 
-router.patch('/users/me', auth, async (req, res, next) => {
+router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) => {
     try {
         if (req.body?.isDeacon !== undefined && typeof req.body.isDeacon !== 'boolean') {
             return res.status(422).json({ message: 'isDeacon must be a boolean.' });
@@ -247,6 +253,9 @@ router.patch('/users/me', auth, async (req, res, next) => {
                     return res.status(422).json({ message: `${field} must be text.` });
                 }
                 changes[field] = changes[field].trim();
+                if (req.user.role === 'student' && !changes[field]) {
+                    return res.status(422).json({ message: `${field} is required for student accounts.` });
+                }
                 if (changes[field].length > max) {
                     return res.status(422).json({ message: `${field} must be ${max} characters or fewer.` });
                 }
@@ -347,7 +356,7 @@ router.patch('/users/me', auth, async (req, res, next) => {
             changes.parentApprovedStudentIds = [];
         }
         if (changes.birthDate !== undefined) {
-            if (!changes.birthDate || Number.isNaN(Date.parse(changes.birthDate)) || new Date(changes.birthDate) > new Date()) {
+            if (typeof changes.birthDate !== 'string' || !changes.birthDate || Number.isNaN(Date.parse(changes.birthDate)) || new Date(changes.birthDate) > new Date()) {
                 return res.status(422).json({ message: 'A valid birth date in the past is required.' });
             }
             changes.birthDate = new Date(changes.birthDate);
@@ -440,7 +449,7 @@ router.delete('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) 
     }
 });
 
-router.patch('/users/me/phone', auth, async (req, res, next) => {
+router.patch('/users/me/phone', auth, sensitiveAuthRateLimit, async (req, res, next) => {
     try {
         const phone = normalizePhone(req.body?.phone);
         if (!validPhone(phone)) return res.status(422).json({ message: 'Phone number must use international format.' });

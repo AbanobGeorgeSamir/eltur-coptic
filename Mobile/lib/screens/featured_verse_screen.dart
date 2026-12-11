@@ -80,8 +80,14 @@ class _FeaturedVerseScreenState extends State<FeaturedVerseScreen> {
   @override
   Widget build(BuildContext context) {
     if (AuthService.currentUser?.role != 'admin') {
-      return const Scaffold(
-        body: Center(child: Text('هذه الصفحة متاحة للمسؤول فقط.')),
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('الآية المعروضة للجميع')),
+          body: const SafeArea(
+            child: Center(child: Text('هذه الصفحة متاحة للمسؤول فقط.')),
+          ),
+        ),
       );
     }
 

@@ -195,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
               : null;
           _isLoading = false;
         });
-        _showNotificationPopup();
+        unawaited(_showNotificationPopup());
       }
     } catch (error) {
       if (mounted) {
@@ -1028,7 +1028,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              'أهلاً بك: ${user?.fullNameArabic.isNotEmpty == true ? user!.fullNameArabic : user?.name}',
+                                              'أهلاً بك: ${user?.fullNameArabic.isNotEmpty == true ? user!.fullNameArabic : (user?.name ?? '')}',
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: const TextStyle(

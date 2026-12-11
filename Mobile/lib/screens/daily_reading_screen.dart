@@ -42,8 +42,10 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
     super.dispose();
   }
 
-  ({String id, String name, String testament}) get _book =>
-      bibleBooks.firstWhere((item) => item.id == _bookId);
+  ({String id, String name, String testament}) get _book => bibleBooks.firstWhere(
+        (item) => item.id == _bookId,
+        orElse: () => bibleBooks.first,
+      );
 
   List<dynamic> get _chapters =>
       _bookData?['chapters'] as List<dynamic>? ?? const [];
@@ -196,7 +198,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
         .whereType<Map<String, dynamic>>()
         .map((item) => Map<String, dynamic>.from(item))
         .firstWhere((item) => item['chapter'] == chapterNumber);
-    final verseCount = (chapter['verses'] as List<dynamic>).length;
+    final verseCount = (chapter['verses'] as List<dynamic>? ?? const []).length;
     setState(() {
       _chapterNumber = chapterNumber;
       _startVerse = 1;
@@ -282,8 +284,14 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
   @override
   Widget build(BuildContext context) {
     if (AuthService.currentUser?.role != 'admin') {
-      return const Scaffold(
-        body: Center(child: Text('هذه الصفحة متاحة للمسؤول فقط.')),
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('إدارة القراءة اليومية')),
+          body: const SafeArea(
+            child: Center(child: Text('هذه الصفحة متاحة للمسؤول فقط.')),
+          ),
+        ),
       );
     }
 

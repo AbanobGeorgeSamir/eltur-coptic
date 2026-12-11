@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, TOKEN_KEY } from '../services/api';
+import { invalidateMeetingGroupsCache } from '../hooks/useMeetingGroups';
 import { AuthContext } from './authContext';
 
 const USER_KEY = 'eltor_coptic_user';
@@ -75,6 +76,7 @@ export function AuthProvider({ children }) {
 
     const handleUnauthorized = () => {
       authVersion.current += 1;
+      invalidateMeetingGroupsCache();
       removeStorage(TOKEN_KEY);
       removeStorage(USER_KEY);
       setUser(null);
@@ -94,6 +96,7 @@ export function AuthProvider({ children }) {
 
   const saveSession = useCallback((session) => {
     authVersion.current += 1;
+    invalidateMeetingGroupsCache();
     // Browser authentication is carried by the HttpOnly session cookie.
     removeStorage(TOKEN_KEY);
     notifyAuthChange(Boolean(session?.user));
@@ -110,6 +113,7 @@ export function AuthProvider({ children }) {
   }, []);
   const logout = useCallback(async () => {
     authVersion.current += 1;
+    invalidateMeetingGroupsCache();
     // Clear the cookie before the next login so a late logout response cannot
     // remove the new session cookie.
     try {

@@ -12,6 +12,7 @@ const FOCUSABLE_SELECTOR = [
 ].join(',');
 
 let openModalCount = 0;
+const modalStack = [];
 let savedBodyOverflow = '';
 
 export default function Modal({
@@ -44,6 +45,10 @@ export default function Modal({
       document.body.style.overflow = 'hidden';
     }
 
+    const modalId = Symbol('modal');
+    modalStack.push(modalId);
+    const isTopModal = () => modalStack[modalStack.length - 1] === modalId;
+
     const rootEl = document.getElementById('root');
     openModalCount += 1;
     if (rootEl && openModalCount === 1) {
@@ -55,13 +60,18 @@ export default function Modal({
     (autofocusTarget || dialog)?.focus();
 
     const onKeyDown = (event) => {
+      if (!isTopModal()) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current?.();
         return;
       }
       if (event.key !== 'Tab' || !dialog) return;
-      const items = [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)].filter((item) => item.offsetParent !== null);
+      const items = [...dialog.querySelectorAll(FOCUSABLE_SELECTOR)].filter((item) => {
+        if (item.hasAttribute('disabled') || item.getAttribute('aria-hidden') === 'true') return false;
+        const style = window.getComputedStyle(item);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      });
       if (items.length === 0) {
         event.preventDefault();
         return;
@@ -80,14 +90,18 @@ export default function Modal({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      const stackIndex = modalStack.lastIndexOf(modalId);
+      if (stackIndex !== -1) modalStack.splice(stackIndex, 1);
       openModalCount = Math.max(0, openModalCount - 1);
       if (openModalCount === 0) document.body.style.overflow = savedBodyOverflow;
       if (rootEl && openModalCount === 0) {
         rootEl.removeAttribute('inert');
       }
       const returnTarget = requestedReturnTarget || triggerTarget || previousFocusRef.current;
-      if (returnTarget && typeof returnTarget.focus === 'function') {
+      if (returnTarget && returnTarget.isConnected && typeof returnTarget.focus === 'function') {
         returnTarget.focus();
+      } else {
+        document.getElementById('main-content')?.focus();
       }
     };
   }, [open, triggerRef, returnFocusRef]);

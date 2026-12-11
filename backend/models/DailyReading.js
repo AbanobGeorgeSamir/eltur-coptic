@@ -13,7 +13,9 @@ const dailyReadingSchema = new mongoose.Schema({
         max: 300,
         validate: {
             validator(value) {
-                return this.startVerse == null || value >= this.startVerse;
+                const update = typeof this.getUpdate === 'function' ? this.getUpdate() : null;
+                const startVerse = update ? (update.$set?.startVerse ?? update.startVerse) : this.startVerse;
+                return startVerse == null || value >= startVerse;
             },
             message: 'endVerse must be greater than or equal to startVerse.',
         },

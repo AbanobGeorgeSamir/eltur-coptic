@@ -400,8 +400,9 @@ class _BibleScreenState extends State<BibleScreen> {
                                         .whereType<Map<String, dynamic>>()
                                         .map(
                                           (chapter) =>
-                                              chapter['chapter'] as int,
+                                              (chapter['chapter'] as num?)?.toInt(),
                                         )
+                                        .whereType<int>()
                                         .map(
                                           (number) => DropdownMenuItem(
                                             value: number,
@@ -436,8 +437,9 @@ class _BibleScreenState extends State<BibleScreen> {
                                       ..._currentVerses
                                           .whereType<Map<String, dynamic>>()
                                           .map(
-                                            (verse) => verse['number'] as int,
+                                            (verse) => (verse['number'] as num?)?.toInt(),
                                           )
+                                          .whereType<int>()
                                           .map(
                                             (number) => DropdownMenuItem(
                                               value: '$number',

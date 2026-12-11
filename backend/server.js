@@ -55,10 +55,10 @@ app.use((req, res, next) => {
         'X-Permitted-Cross-Domain-Policies': 'none',
         'Origin-Agent-Cluster': '?1',
         'X-DNS-Prefetch-Control': 'off',
-        'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
+        'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=(), usb=(), browsing-topics=()',
     });
     if (req.secure) {
-        res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
     }
     next();
 });

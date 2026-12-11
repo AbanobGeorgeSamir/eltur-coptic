@@ -3,7 +3,7 @@ require('dotenv').config({ quiet: true });
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { execFileSync, spawnSync } = require('node:child_process');
 const { pipeline } = require('node:stream/promises');
 const { createDecipheriv, randomUUID } = require('node:crypto');
 const { createGunzip } = require('node:zlib');

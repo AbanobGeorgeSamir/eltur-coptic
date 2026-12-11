@@ -4,14 +4,25 @@ import { api } from '../services/api';
 
 export default function FeaturedVerseCard() {
   const [verse, setVerse] = useState(null);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    api.featuredVerse().then((value) => {
-      if (active) setVerse(value);
-    }).catch(() => {});
+    api.featuredVerse()
+      .then((value) => {
+        if (active) setVerse(value);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
+  if (loading) {
+    return (
+      <div aria-hidden="true" className="h-40 animate-pulse rounded-3xl border border-amber-400/20 bg-slate-900/70 p-5 md:p-7" />
+    );
+  }
   if (!verse?.text) return null;
 
   return (

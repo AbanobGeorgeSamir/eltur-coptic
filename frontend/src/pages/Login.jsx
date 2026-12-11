@@ -97,8 +97,8 @@ export default function Login() {
             </span>
           ) : 'تسجيل الدخول'}
         </button>
-        <p className="mt-5 text-center text-sm text-slate-400">ليس لديك حساب؟ <Link to="/register" className="font-bold text-amber-300 underline-offset-4 hover:underline">إنشاء حساب</Link></p>
-        <p className="mt-6 border-t border-white/[0.08] pt-4 text-center text-xs text-slate-400"><Link to="/privacy" className="underline decoration-white/20 underline-offset-4 hover:text-slate-300">سياسة الخصوصية</Link></p>
+        <p className="mt-4 text-center text-sm text-slate-400">ليس لديك حساب؟ <Link to="/register" className="inline-flex min-h-11 items-center px-1 font-bold text-amber-300 underline-offset-4 hover:underline">إنشاء حساب</Link></p>
+        <p className="mt-4 border-t border-white/[0.08] pt-2 text-center text-xs text-slate-400"><Link to="/privacy" className="inline-flex min-h-11 items-center px-2 underline decoration-white/20 underline-offset-4 hover:text-slate-300">سياسة الخصوصية</Link></p>
       </form>
     </main>
   );

@@ -36,9 +36,11 @@ const incrementDistributedBucket = async (name, key, now, windowMs) => {
         // Concurrent first requests can race to upsert the same bucket.
         if (error?.code !== 11000) throw error;
         const entry = await RateLimitBucket.findOneAndUpdate(
-            { _id: bucketKey }, { $inc: { count: 1 } }, { returnDocument: 'after' },
+            { _id: bucketKey },
+            update,
+            { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
         ).lean();
-        return { count: entry.count, resetAt: start + windowMs };
+        return { count: entry?.count ?? 1, resetAt: start + windowMs };
     }
 };
 

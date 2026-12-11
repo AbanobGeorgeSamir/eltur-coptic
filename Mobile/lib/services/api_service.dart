@@ -154,15 +154,16 @@ class ApiService {
     return first == 10 ||
         first == 127 ||
         (first == 192 && second == 168) ||
-        (first == 172 && second >= 16 && second <= 31) ||
-        (first == 169 && second == 254);
+        (first == 172 && second >= 16 && second <= 31);
   }
 
   static Future<Map<String, dynamic>> checkHealth() async {
     final candidates = <String>{baseUrl};
     final configured = _configuredBaseUrl.trim();
     if (configured.isNotEmpty) {
-      candidates.add(configured.replaceFirst(RegExp(r'/+$'), ''));
+      try {
+        candidates.add(normalizeBaseUrl(configured));
+      } catch (_) {}
     }
 
     Object? lastError;
@@ -224,10 +225,15 @@ class ApiService {
         ..headers.addAll(headers);
       if (body != null) request.body = jsonEncode(body);
       try {
+        final deadline = DateTime.now().add(timeout);
         final streamedResponse = await _client.send(request).timeout(timeout);
+        final remaining = deadline.difference(DateTime.now());
+        if (remaining <= Duration.zero) {
+          throw TimeoutException('Request body timed out');
+        }
         response = await http.Response.fromStream(
           streamedResponse,
-        ).timeout(timeout);
+        ).timeout(remaining);
         if (isRetryableGet &&
             attempt < maxAttempts &&
             (response.statusCode == 502 ||
@@ -265,11 +271,12 @@ class ApiService {
     }
 
     dynamic decoded;
+    var parseError = false;
     if (response.body.isNotEmpty) {
       try {
         decoded = jsonDecode(response.body);
       } on FormatException {
-        throw Exception('استجابة الخادم غير صالحة.');
+        parseError = true;
       }
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -287,6 +294,9 @@ class ApiService {
         response.statusCode,
         message?.toString() ?? 'تعذر إكمال الطلب (${response.statusCode}).',
       );
+    }
+    if (parseError) {
+      throw ApiResponseException(response.statusCode, 'استجابة الخادم غير صالحة.');
     }
     return decoded;
   }
@@ -435,6 +445,8 @@ class ApiService {
   }
 
   static Future<void> logout() async {
+    final previousSuppress = suppressUnauthorizedCallback;
+    suppressUnauthorizedCallback = true;
     try {
       final pushFid = await _readSecurePushKey(_pushFidKey);
       if (pushFid != null && pushFid.isNotEmpty) {
@@ -448,6 +460,7 @@ class ApiService {
     } catch (_) {
       // Clear the local session even if the server cannot be reached.
     } finally {
+      suppressUnauthorizedCallback = previousSuppress;
       await AuthService.logout();
     }
   }
@@ -731,10 +744,13 @@ class ApiService {
     return true;
   }
 
-  static Future<List<AttendanceModel>> getAttendanceRecords() async {
-    return _asMapList(await _request('GET', '/attendance'))
-        .map(AttendanceModel.fromJson)
-        .toList();
+  static Future<List<AttendanceModel>> getAttendanceRecords({
+    int page = 1,
+    int limit = 200,
+  }) async {
+    return _asMapList(
+      await _request('GET', '/attendance?page=$page&limit=$limit'),
+    ).map(AttendanceModel.fromJson).toList();
   }
 
   static Future<Map<String, dynamic>> getAttendanceSummary() async {
@@ -895,7 +911,7 @@ class ApiService {
     required List<int> bytes,
     required String filename,
   }) async {
-    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+    if (bytes.isEmpty || bytes.length > _legacyMediaFallbackLimit) {
       throw Exception('يجب ألا يتجاوز حجم الملف 5 ميجابايت.');
     }
     return uploadMediaStream(

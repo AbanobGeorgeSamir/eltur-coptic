@@ -21,7 +21,7 @@ export default function PostMedia({ mediaUrl, mediaKind = 'image', title = 'مر
     }
     return <div>
       {failed
-        ? <a href={parsedMediaUrl.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="text-sm text-amber-300 underline">فتح الصورة</a>
+        ? <a href={parsedMediaUrl.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-amber-300 underline">فتح الصورة</a>
         : <a href={parsedMediaUrl.href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="block">
           <img src={parsedMediaUrl.href} alt={title || 'مرفق'} width="1200" height="800" loading="lazy" decoding="async" onError={() => setFailedUrl(parsedMediaUrl.href)} className={className || 'mt-3 aspect-[3/2] max-h-96 w-full rounded-xl bg-slate-950/40 object-contain'} />
         </a>}

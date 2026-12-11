@@ -65,17 +65,17 @@ pageInput.addEventListener('change', () => {
   }
 });
 
-document.querySelector('#zoomOut').addEventListener('click', () => {
+document.querySelector('#zoomOut')?.addEventListener('click', () => {
   if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScale = Math.max(0.5, pdfViewer.currentScale / 1.15);
 });
 
-document.querySelector('#zoomIn').addEventListener('click', () => {
+document.querySelector('#zoomIn')?.addEventListener('click', () => {
   if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScale = Math.min(3, pdfViewer.currentScale * 1.15);
 });
 
-document.querySelector('#fitWidth').addEventListener('click', () => {
+document.querySelector('#fitWidth')?.addEventListener('click', () => {
   if (!pdfViewer.pagesCount) return;
   pdfViewer.currentScaleValue = 'page-width';
 });
@@ -84,13 +84,29 @@ const loadingTask = pdfjsLib.getDocument({ url: '/agpeya.pdf' });
 loadingTask.promise.then((pdfDocument) => {
   linkService.setDocument(pdfDocument);
   pdfViewer.setDocument(pdfDocument);
-  pageCountLabel.textContent = `/ ${pdfDocument.numPages}`;
-  pageCountLabel.setAttribute('aria-label', `الصفحة 1 من ${pdfDocument.numPages}`);
-  loadingStatus.hidden = true;
+  pageCountLabel?.replaceChildren(
+    Object.assign(document.createElement('span'), {
+      className: 'sr-only',
+      textContent: 'عدد صفحات الكتاب ',
+    }),
+    document.createTextNode(`/ ${pdfDocument.numPages}`),
+  );
+  pageCountLabel?.setAttribute('aria-label', `الصفحة 1 من ${pdfDocument.numPages}`);
+  if (loadingStatus) loadingStatus.hidden = true;
 }).catch(reportViewerError);
+
+const applyReaderTheme = (theme) => {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  document.documentElement.style.colorScheme = next;
+};
 
 window.addEventListener('message', (event) => {
   if (event.origin !== window.location.origin) return;
+  if (event.data?.type === 'setTheme') {
+    applyReaderTheme(event.data.theme);
+    return;
+  }
   if (event.data?.type === 'goToPage') {
     const requestedPage = Number(event.data.page);
     if (!Number.isInteger(requestedPage) || requestedPage <= 0) return;
@@ -102,6 +118,10 @@ window.addEventListener('message', (event) => {
       pdfViewer.currentPageNumber = requestedPage;
     }
   }
+});
+
+window.addEventListener('storage', (event) => {
+  if (event.key === 'eltor-coptic-theme') applyReaderTheme(event.newValue);
 });
 
 window.addEventListener('pagehide', () => loadingTask.destroy(), { once: true });

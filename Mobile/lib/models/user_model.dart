@@ -159,7 +159,9 @@ class UserModel {
   Map<String, dynamic> toSessionCacheJson() => {
     '_id': id,
     'name': name,
+    'fullNameArabic': fullNameArabic,
     'username': username,
+    'picture': picture,
     'role': role,
     'roleLabel': roleLabel,
     'grade': grade,

@@ -306,7 +306,7 @@
 }
 
 /* Raise dark-mode helper text contrast to meet WCAG 2.2 AA (>= 4.5:1) */
-html:not([data-theme="light"]) :where(.text-slate-500) {
+html:not([data-theme="light"]) :where(.text-slate-500, .text-slate-600) {
   color: #94a3b8;
 }
 
@@ -466,6 +466,20 @@ html[data-theme="light"] :is(
   .synaxarium-action, .keep-white
 ).text-white,
 html[data-theme="light"] :is(.synaxarium-action, .keep-white) {
+  color: #ffffff;
+}
+
+/* Enforce WCAG 2.2 AA >= 4.5:1 contrast for saturated light-mode buttons */
+html[data-theme="light"] :where(.bg-emerald-500, .bg-emerald-600).text-white {
+  background-color: #047857;
+  color: #ffffff;
+}
+html[data-theme="light"] :where(.bg-rose-500, .bg-rose-600).text-white {
+  background-color: #be123c;
+  color: #ffffff;
+}
+html[data-theme="light"] :where(.bg-blue-500).text-white {
+  background-color: #1d4ed8;
   color: #ffffff;
 }
 

@@ -79,6 +79,7 @@ class EltorCopticApp extends StatelessWidget {
           supportedLocales: const [Locale('ar', 'EG'), Locale('en', 'US')],
           localizationsDelegates: const [
             ...GlobalMaterialLocalizations.delegates,
+            GlobalCupertinoLocalizations.delegate,
           ],
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,

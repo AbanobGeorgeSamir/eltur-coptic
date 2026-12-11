@@ -236,7 +236,7 @@ export default function Register() {
             <label htmlFor="register-interests" className="block text-sm font-semibold text-slate-300">اهتماماتك *</label>
             <p id="register-interests-hint" className="mt-1 text-xs leading-5 text-slate-400">اكتب اهتمامًا أو أكثر بحرية. تُحفظ مع ملفك الشخصي.</p>
             <textarea id="register-interests" aria-describedby="register-interests-hint" required maxLength={500} rows={3} value={form.interests} onChange={(e) => setForm((old) => ({ ...old, interests: e.target.value }))} placeholder="اكتب اهتماماتك هنا..." className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white placeholder:text-slate-400 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
-            <p className="mt-1 text-left text-xs text-slate-400">{form.interests.length}/500</p>
+            <p className="mt-1 text-end text-xs text-slate-400">{form.interests.length}/500</p>
           </div>
         </div>
         <label className="mt-5 flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-slate-950/60 p-4 text-sm leading-6 text-slate-300">
@@ -247,7 +247,7 @@ export default function Register() {
         <button disabled={loading} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">
           {loading ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب'}
         </button>
-        <p className="mt-5 text-center text-sm text-slate-400">لديك حساب؟ <Link to="/login" className="font-bold text-amber-300 underline-offset-4 hover:underline">تسجيل الدخول</Link></p>
+        <p className="mt-4 text-center text-sm text-slate-400">لديك حساب؟ <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-bold text-amber-300 underline-offset-4 hover:underline">تسجيل الدخول</Link></p>
       </form>
     </main>
   );

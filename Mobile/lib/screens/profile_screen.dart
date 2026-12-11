@@ -121,14 +121,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = AuthService.currentUser;
     if (user == null || !_formKey.currentState!.validate()) return;
     final completingGrade = user.role == 'student' && user.grade.isEmpty;
-    if (completingGrade &&
-        (_grade.isEmpty ||
-            _groupsLoading ||
-            _groupsError != null ||
-            (_meetingGroups.isNotEmpty && _meetingGroup.isEmpty))) {
+    if (completingGrade && _grade.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('اختر المرحلة والاجتماع قبل حفظ البيانات.'),
+          content: Text('اختر المرحلة قبل حفظ البيانات.'),
         ),
       );
       return;
@@ -157,7 +153,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'city': _city,
       },
       if (completingGrade) 'grade': _grade,
-      if (completingGrade) 'meetingGroup': _meetingGroup,
     };
 
     try {

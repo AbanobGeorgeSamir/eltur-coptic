@@ -118,7 +118,7 @@ function RootPage({ showToast }) {
   return (
     <AppFrame userId={user.id} showToast={showToast}>
       <Seo title="الرئيسية | كنيسة موسى النبي ومارمرقس الرسول" description="الخدمات الروحية ومتابعة الأنشطة في كنيسة موسى النبي ومارمرقس الرسول." indexable={false} />
-      <Home showToast={showToast} />
+      <Home />
     </AppFrame>
   );
 }
@@ -132,7 +132,7 @@ export function AppRoutes({ showToast, serverPages = null }) {
   const adminOnly = (element) => isAdminRole(user?.role) ? element : <Navigate to="/" replace />;
   return (
     <>
-      <FloatingWhatsApp />
+      {!isAdminRole(user?.role) && <FloatingWhatsApp />}
       <Suspense fallback={<LoadingPage />}>
         <Routes>
           <Route path="/" element={<RootPage showToast={showToast} />} />

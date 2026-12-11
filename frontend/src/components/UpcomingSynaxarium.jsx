@@ -28,7 +28,13 @@ export default function UpcomingSynaxarium() {
           if (active) setLoadError(true);
         });
     }
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    const timer = window.setInterval(() => {
+      setNow((prev) => {
+        const next = new Date();
+        if (!prev) return next;
+        return getCairoDateLabels(prev).gregorian === getCairoDateLabels(next).gregorian ? prev : next;
+      });
+    }, 60_000);
     return () => {
       active = false;
       window.clearInterval(timer);

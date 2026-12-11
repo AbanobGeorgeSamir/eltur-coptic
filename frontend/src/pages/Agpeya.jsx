@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTheme } from '../contexts/useTheme';
 import { BookOpen, Download, Moon, Sun } from 'lucide-react';
 import MinistryPosts from '../components/MinistryPosts';
 
@@ -17,6 +18,7 @@ const prayers = [
 ];
 
 export default function Agpeya() {
+  const { theme } = useTheme();
   const [selectedPrayer, setSelectedPrayer] = useState(null);
   const [readerReady, setReaderReady] = useState(false);
   const iframeRef = useRef(null);
@@ -38,6 +40,14 @@ export default function Agpeya() {
       window.location.origin,
     );
   }, [selected, readerReady]);
+
+  useEffect(() => {
+    if (!readerReady) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'setTheme', theme },
+      window.location.origin,
+    );
+  }, [theme, readerReady]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6" dir="rtl">

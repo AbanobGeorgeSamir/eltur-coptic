@@ -59,10 +59,9 @@ export default function Navbar({ showToast, onRefresh }) {
     <header
       ref={headerRef}
       onFocusCapture={() => setVisible(true)}
-      className={`sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-amber-500/20 bg-slate-900/80 px-3 py-2.5 shadow-lg sm:px-4 sm:py-3 md:px-8 glass-header transition-[transform,opacity] duration-300 ease-out ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
-      style={{ borderImage: 'linear-gradient(to left, rgba(251,191,36,0.3), rgba(251,191,36,0.05), rgba(251,191,36,0.3)) 1' }}
+      className={`sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-amber-500/25 bg-slate-900/80 px-3 py-2.5 shadow-lg sm:px-4 sm:py-3 md:px-8 glass-header transition-[transform,opacity] duration-300 ease-out ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
     >
-      <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2 text-right sm:gap-3">
+      <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2 text-start sm:gap-3">
         <img src={kenesaIcon} alt="كنيسة موسى النبي ومارمرقس الرسول" width="40" height="40" loading="eager" fetchPriority="high" decoding="async" className="h-9 w-9 shrink-0 rounded-full border border-amber-500/40 bg-white object-cover sm:h-10 sm:w-10" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-bold text-white sm:text-base">بوابة الكنيسة</span>

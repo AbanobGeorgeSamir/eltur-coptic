@@ -245,10 +245,11 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   @override
   Widget build(BuildContext context) {
     if (!isAdminRole(AuthService.currentUser?.role)) {
-      return const Directionality(
+      return Directionality(
         textDirection: TextDirection.rtl,
         child: Scaffold(
-          body: SafeArea(
+          appBar: AppBar(title: const Text('إدارة الطلاب')),
+          body: const SafeArea(
             child: Center(child: Text('هذا القسم مخصص للمسؤولين فقط.')),
           ),
         ),

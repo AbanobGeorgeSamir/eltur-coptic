@@ -55,9 +55,11 @@ export default function BrowserNotificationWatcher({ userId }) {
         ]);
         if (!active || preferences.verseUpdates === false) return;
         latestId = notificationId(items[0]);
-        timer = window.setInterval(poll, 60_000);
       } catch {
-        // Retry on the next authenticated session.
+        // Retry on the next interval while keeping the current page available.
+      }
+      if (active) {
+        timer = window.setInterval(poll, 60_000);
       }
     };
 

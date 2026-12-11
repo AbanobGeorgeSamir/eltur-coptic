@@ -13,7 +13,9 @@ const tripRegistrationSchema = new mongoose.Schema({
         default: 0,
         validate: {
             validator(value) {
-                return this.amountDue == null || value <= this.amountDue;
+                const update = typeof this.getUpdate === 'function' ? this.getUpdate() : null;
+                const amountDue = update ? (update.$set?.amountDue ?? update.amountDue) : this.amountDue;
+                return amountDue == null || value <= amountDue;
             },
             message: 'amountPaid cannot exceed amountDue.',
         },

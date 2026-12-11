@@ -254,9 +254,9 @@ const cronAuthorized = (req) => {
     const secret = process.env.CRON_SECRET;
     const authorization = req.get('authorization') || '';
     if (!secret || !authorization.startsWith('Bearer ')) return false;
-    const provided = Buffer.from(authorization.slice(7));
-    const expected = Buffer.from(secret);
-    return provided.length === expected.length && crypto.timingSafeEqual(provided, expected);
+    const providedHash = crypto.createHash('sha256').update(authorization.slice(7)).digest();
+    const expectedHash = crypto.createHash('sha256').update(secret).digest();
+    return crypto.timingSafeEqual(providedHash, expectedHash);
 };
 
 const getChildren = (user) => User.find({
@@ -737,15 +737,16 @@ router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
     if (!cronAuthorized(req)) return res.status(401).json({ message: 'Unauthorized.' });
     try {
         const now = new Date();
-        const expired = await PhotoAsset.find({ pending: true, uploadExpiresAt: { $lte: now } })
+        const cutoff = new Date(now.getTime() - 60_000);
+        const expired = await PhotoAsset.find({ pending: true, uploadExpiresAt: { $lte: cutoff } })
             .select('_id blobPath blobUrl')
             .sort({ uploadExpiresAt: 1 })
-            .limit(200)
+            .limit(50)
             .lean();
         let cleaned = 0;
         let failed = 0;
-        for (const asset of expired) {
-            try {
+        for (let i = 0; i < expired.length; i += 10) {
+            const results = await Promise.allSettled(expired.slice(i, i + 10).map(async (asset) => {
                 const target = asset.blobUrl || asset.blobPath;
                 if (target) {
                     try {
@@ -757,9 +758,10 @@ router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
                     }
                 }
                 await PhotoAsset.deleteOne({ _id: asset._id, pending: true });
-                cleaned += 1;
-            } catch {
-                failed += 1;
+            }));
+            for (const outcome of results) {
+                if (outcome.status === 'fulfilled') cleaned += 1;
+                else failed += 1;
             }
         }
         return res.json({ cleaned, failed, checkedAt: now.toISOString() });
@@ -787,6 +789,10 @@ const hideQuizAnswers = (quiz) => ({
     id: String(quiz._id),
     title: quiz.title,
     description: quiz.description || '',
+    published: quiz.published !== false,
+    audienceMode: quiz.audienceMode || 'shared',
+    grade: quiz.grade || null,
+    meetingGroup: quiz.meetingGroup ? String(quiz.meetingGroup) : null,
     questions: quiz.questions.map(({ prompt, options }) => ({ prompt, options })),
     createdAt: quiz.createdAt,
 });
@@ -822,14 +828,18 @@ const sanitizeMediaFilename = (value, contentType) => {
         .slice(0, 100) || 'church-file';
     return `${stem}.${extension}`;
 };
+const expectedBlobHost = String(process.env.BLOB_STORE_HOST || '').trim().toLowerCase();
 const validBlobUrlForAsset = (value, asset) => {
     try {
         const parsed = new URL(value);
+        const hostAllowed = expectedBlobHost
+            ? parsed.hostname.toLowerCase() === expectedBlobHost
+            : parsed.hostname.endsWith('.public.blob.vercel-storage.com');
         return parsed.protocol === 'https:'
             && !parsed.username
             && !parsed.password
             && !parsed.port
-            && parsed.hostname.endsWith('.public.blob.vercel-storage.com')
+            && hostAllowed
             && parsed.pathname === `/${asset.blobPath}`
             && !parsed.search
             && !parsed.hash;
@@ -1130,7 +1140,9 @@ const canAccessMediaAsset = async (user, asset) => {
 router.get('/media/:id', auth, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'الصورة غير موجودة.' });
-        const asset = await PhotoAsset.findById(req.params.id).select('+data');
+        const asset = await PhotoAsset.findById(req.params.id)
+            .select('owner pending contentType filename blobPath blobUrl')
+            .lean();
         if (!asset || asset.pending) return res.status(404).json({ message: 'Media not found.' });
         const access = await canAccessMediaAsset(req.user, asset);
         if (!access.allowed) {
@@ -1165,18 +1177,21 @@ router.get('/media/:id', auth, async (req, res, next) => {
             }
             return undefined;
         }
-        if (!asset.data) return res.status(404).json({ message: 'Media not found.' });
+        const binaryAsset = await PhotoAsset.findById(req.params.id).select('+data').lean();
+        if (!binaryAsset?.data) return res.status(404).json({ message: 'Media not found.' });
+        const buffer = Buffer.isBuffer(binaryAsset.data) ? binaryAsset.data : Buffer.from(binaryAsset.data.buffer);
         const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf' }[asset.contentType] || 'bin';
-        const safeFilename = /\.[a-z\d]{1,8}$/i.test(asset.filename) ? asset.filename : `${asset.filename}.${extension}`;
+        const baseName = String(asset.filename || 'media').replace(/[\r\n"\\]/g, '_').slice(0, 110);
+        const safeFilename = /\.[a-z\d]{1,8}$/i.test(baseName) ? baseName : `${baseName}.${extension}`;
         const forceAttachment = req.query.download === '1' || asset.contentType === 'application/pdf';
         res.set({
             'Content-Type': asset.contentType,
-            'Content-Length': asset.data.length,
+            'Content-Length': buffer.length,
             'Cache-Control': 'private, max-age=3600',
             Vary: 'Cookie, Authorization',
             'Content-Disposition': `${forceAttachment ? 'attachment' : 'inline'}; filename="${safeFilename}"`,
         });
-        return res.send(asset.data);
+        return res.send(buffer);
     } catch (error) {
         return next(error);
     }
@@ -1633,7 +1648,8 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
                     .lean();
                 student.assignedAdmin = gradeAdmins.find((admin) => String(admin.meetingGroup || '') === groupId)?._id
                     || gradeAdmins.find((admin) => !admin.meetingGroup)?._id
-                    || null;
+                    || student.assignedAdmin
+                    || req.user._id;
             }
         }
         const studyDetailsTouched = ['academicYear', 'college', 'country', 'governorate', 'city'].some((field) => req.body?.[field] !== undefined);
@@ -1749,12 +1765,17 @@ router.post('/students/:id/assign', auth, adminOnly, async (req, res, next) => {
             return res.status(422).json({ message: 'Choose an active meeting group before accepting this student.' });
         }
 
-        student.meetingGroup = meetingGroup?._id || null;
-        student.assignedAdmin = req.user._id;
-        await student.save();
+        const updated = await User.findOneAndUpdate(
+            { _id: student._id, ...pendingStudentScope(req.user), assignedAdmin: null },
+            { $set: { grade, meetingGroup: meetingGroup?._id || null, assignedAdmin: req.user._id } },
+            { returnDocument: 'after', runValidators: true },
+        );
+        if (!updated) {
+            return res.status(409).json({ message: 'This student is already assigned or outside your management scope.' });
+        }
         return res.json({
             message: meetingGroup ? 'Student accepted into the selected group.' : 'Student registration accepted.',
-            user: sanitizeUser(student),
+            user: sanitizeUser(updated),
         });
     } catch (error) {
         return next(error);
@@ -1871,7 +1892,7 @@ router.get('/ministry/posts', auth, async (req, res, next) => {
         } else {
             const students = req.user.role === 'parent'
                 ? await getChildren(req.user).select('_id grade meetingGroup assignedAdmin').lean()
-                : [req.user];
+                : (req.user.assignedAdmin ? [req.user] : []);
             const studentIds = students.map((student) => student._id);
             if (type === 'trip') {
                 filter.$and ||= [];
@@ -2289,9 +2310,17 @@ router.get('/attendance', auth, async (req, res, next) => {
             || !Number.isInteger(limit) || limit < 1 || limit > 200) {
             return res.status(422).json({ message: 'Page must be 1–1000 and limit must be 1–200.' });
         }
-        const filter = isGlobalAdmin(req.user)
-            ? {}
-            : { student: { $in: await getAccessibleStudentIds(req.user) } };
+        const accessibleIds = isGlobalAdmin(req.user) ? null : await getAccessibleStudentIds(req.user);
+        const requestedStudentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
+        if (requestedStudentId && !objectId(requestedStudentId)) {
+            return res.status(422).json({ message: 'Invalid studentId.' });
+        }
+        if (requestedStudentId && accessibleIds && !accessibleIds.some((id) => String(id) === requestedStudentId)) {
+            return res.json({ data: [], pagination: { page, limit, hasMore: false } });
+        }
+        const filter = requestedStudentId
+            ? { student: requestedStudentId }
+            : (accessibleIds ? { student: { $in: accessibleIds } } : {});
         const records = await Attendance.find(filter)
             .select('student admin date service status note')
             .populate('student', 'name username')
@@ -2366,11 +2395,14 @@ router.post('/attendance', auth, adminOnly, bulkWriteRateLimit, async (req, res,
                 || !objectId(item.studentId) || !['present', 'absent', 'late', 'excused'].includes(item.status)) {
                 return res.status(422).json({ message: 'Each record needs a valid studentId and attendance status.' });
             }
-            const date = item.date ? new Date(item.date) : new Date();
-            if (Number.isNaN(date.getTime())) return res.status(422).json({ message: 'Attendance date is invalid.' });
+            if (item.date !== undefined && typeof item.date !== 'string') {
+                return res.status(422).json({ message: 'Attendance date is invalid.' });
+            }
+            const parsedDate = item.date ? new Date(item.date) : new Date();
+            if (Number.isNaN(parsedDate.getTime())) return res.status(422).json({ message: 'Attendance date is invalid.' });
             const service = typeof item.service === 'string' ? item.service.trim() : 'Sunday service';
             if (!service || service.length > 120) return res.status(422).json({ message: 'Service name must contain 1 to 120 characters.' });
-            date.setUTCHours(0, 0, 0, 0);
+            const date = dateFromKey(dateKeyFor(parsedDate));
             prepared.push({
                 student: item.studentId,
                 date,
@@ -2408,10 +2440,15 @@ router.get('/prayer-checklists', auth, async (req, res, next) => {
         const date = req.query.date || cairoDay(new Date());
         if (!validPrayerDate(date)) return res.status(422).json({ message: 'A valid prayer checklist date is required.' });
         const studentIds = isGlobalAdmin(req.user) ? [] : await getAccessibleStudentIds(req.user);
-        const [students, records] = await Promise.all([
-            User.find(isGlobalAdmin(req.user) ? studentScope(req.user) : { _id: { $in: studentIds }, role: 'student', isActive: { $ne: false } }).select('name').sort({ name: 1 }).limit(500).lean(),
-            PrayerChecklist.find({ ...(isGlobalAdmin(req.user) ? {} : { student: { $in: studentIds } }), date }).limit(500).lean(),
-        ]);
+        const students = await User.find(
+            isGlobalAdmin(req.user)
+                ? studentScope(req.user)
+                : { _id: { $in: studentIds }, role: 'student', isActive: { $ne: false } },
+        ).select('name').sort({ name: 1 }).limit(500).lean();
+        const fetchedStudentIds = students.map((student) => student._id);
+        const records = fetchedStudentIds.length
+            ? await PrayerChecklist.find({ student: { $in: fetchedStudentIds }, date }).lean()
+            : [];
         const recordsByStudent = new Map(records.map((record) => [String(record.student), record]));
         const data = students.map((student) => {
             const record = recordsByStudent.get(String(student._id));
@@ -2472,9 +2509,17 @@ router.patch('/prayer-checklists/:studentId', auth, adminOnly, async (req, res, 
 
 router.get('/confessions', auth, async (req, res, next) => {
     try {
-        const filter = isGlobalAdmin(req.user)
-            ? {}
-            : { student: { $in: await getAccessibleStudentIds(req.user) } };
+        const accessibleIds = isGlobalAdmin(req.user) ? null : await getAccessibleStudentIds(req.user);
+        const requestedStudentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
+        if (requestedStudentId && !objectId(requestedStudentId)) {
+            return res.status(422).json({ message: 'Invalid studentId.' });
+        }
+        if (requestedStudentId && accessibleIds && !accessibleIds.some((id) => String(id) === requestedStudentId)) {
+            return res.json({ data: [] });
+        }
+        const filter = requestedStudentId
+            ? { student: requestedStudentId }
+            : (accessibleIds ? { student: { $in: accessibleIds } } : {});
         const records = await Confession.find(filter).populate('student', 'name username').sort({ date: -1, createdAt: -1 }).limit(500).lean();
         const uniqueByStudentAndDay = new Map();
         for (const record of records) {

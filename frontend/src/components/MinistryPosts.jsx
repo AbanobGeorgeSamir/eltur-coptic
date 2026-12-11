@@ -14,7 +14,7 @@ const eventLabel = (value) => {
   }).format(date);
 };
 
-const newestFirst = (posts) => posts.sort((a, b) => (
+const newestFirst = (posts) => [...posts].sort((a, b) => (
   new Date(b.createdAt) - new Date(a.createdAt)
   || String(b._id).localeCompare(String(a._id))
 ));

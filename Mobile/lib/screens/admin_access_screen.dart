@@ -798,15 +798,17 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                         value: '',
                                         child: Text('كل اجتماعات المرحلة'),
                                       ),
-                                      ...activeGroups.map(
-                                        (group) => DropdownMenuItem(
-                                          value: group['id'].toString(),
-                                          child: Text(
-                                            group['name'].toString(),
-                                            overflow: TextOverflow.ellipsis,
+                                      ...activeGroups
+                                          .where((group) => (group['id']?.toString() ?? '').isNotEmpty)
+                                          .map(
+                                            (group) => DropdownMenuItem(
+                                              value: group['id']!.toString(),
+                                              child: Text(
+                                                group['name']?.toString() ?? '',
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
                                     ],
                                     onChanged: (value) => setState(
                                       () => _newAdminGroup = value ?? '',

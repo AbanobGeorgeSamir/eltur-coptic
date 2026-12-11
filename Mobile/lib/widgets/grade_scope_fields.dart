@@ -179,12 +179,14 @@ class _GradeScopeFieldsState extends State<GradeScopeFields> {
                     value: widget.meetingGroup,
                     child: const Text('الاجتماع المحفوظ غير متاح'),
                   ),
-                ..._groups.map(
-                  (group) => DropdownMenuItem(
-                    value: group['id']?.toString() ?? '',
-                    child: Text(group['name']?.toString() ?? ''),
-                  ),
-                ),
+                ..._groups
+                    .where((group) => (group['id']?.toString() ?? '').isNotEmpty)
+                    .map(
+                      (group) => DropdownMenuItem(
+                        value: group['id']!.toString(),
+                        child: Text(group['name']?.toString() ?? ''),
+                      ),
+                    ),
               ],
               onChanged: _loading
                   ? null

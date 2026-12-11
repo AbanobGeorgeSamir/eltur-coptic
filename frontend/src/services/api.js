@@ -161,7 +161,16 @@ export const api = {
   registerForTrip: (id) => request(`/trips/${encodeURIComponent(id)}/register`, { method: 'POST', body: {} }),
   updateTripPayment: (id, amountPaid) => request(`/trip-registrations/${encodeURIComponent(id)}/payment`, { method: 'PATCH', body: { amountPaid } }),
   deleteTripRegistration: (id) => request(`/trip-registrations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  attendance: (options = {}) => request('/attendance', options).then((res) => res.data || []),
+  attendance: (options = {}) => {
+    const params = new URLSearchParams();
+    if (options.page) params.set('page', String(options.page));
+    if (options.limit) params.set('limit', String(options.limit));
+    if (options.studentId) params.set('studentId', options.studentId);
+    const query = params.size ? `?${params}` : '';
+    return request(`/attendance${query}`, { signal: options.signal }).then((res) => res.data || []);
+  },
+  attendancePage: (page = 1, limit = 200, options = {}) =>
+    request(`/attendance?page=${page}&limit=${limit}`, options),
   attendanceSummary: (options = {}) => request('/attendance/summary', options).then((res) => res.data || { overall: null, students: [] }),
   saveAttendance: async (records) => {
     for (let index = 0; index < records.length; index += 200) {

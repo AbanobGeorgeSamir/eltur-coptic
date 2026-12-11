@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, master]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -20,8 +23,6 @@ jobs:
     defaults:
       run:
         working-directory: backend
-    env:
-      JWT_SECRET: ci-only-secret-at-least-32-characters-long-0123456789
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,9 +36,10 @@ jobs:
         working-directory: .
         run: node scripts/sync-registration-options.mjs --check
       - run: npm ci
-      - run: npm test
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Run backend tests
+        run: JWT_SECRET="$(openssl rand -hex 32)" npm test
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
   frontend:
     name: Frontend tests, lint and build
@@ -59,8 +61,8 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
   mobile:
     name: Flutter analyze & tests
@@ -75,8 +77,10 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
+          flutter-version: '3.29.3'
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze --fatal-infos --fatal-warnings
       - run: flutter test

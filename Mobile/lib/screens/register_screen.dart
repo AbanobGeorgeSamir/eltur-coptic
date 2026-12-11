@@ -194,8 +194,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     var routeReplaced = false;
     try {
       final response = await ApiService.register(userData);
+      final rawUser = response['user'];
+      if (rawUser is! Map) {
+        throw Exception('استجابة التسجيل غير مكتملة.');
+      }
       final user = UserModel.fromJson(
-        Map<String, dynamic>.from(response['user'] as Map),
+        Map<String, dynamic>.from(rawUser),
       );
       final token = response['token']?.toString();
       if (token == null || token.isEmpty) {
