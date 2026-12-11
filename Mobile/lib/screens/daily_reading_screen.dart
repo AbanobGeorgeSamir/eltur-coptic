@@ -50,7 +50,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
 
   Map<String, dynamic>? get _chapter {
     for (final item in _chapters) {
-      if (item is Map && item['chapter'] == _chapterNumber) {
+      if (item is Map<String, dynamic> && item['chapter'] == _chapterNumber) {
         return Map<String, dynamic>.from(item);
       }
     }
@@ -66,7 +66,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
   String _passageText(int start, int end, {Map<String, dynamic>? chapter}) {
     final verses = chapter?['verses'] as List<dynamic>? ?? _verses;
     return verses
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .where((verse) {
           final number = verse['number'] as int? ?? 0;
           return number >= start && number <= end;
@@ -77,7 +77,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
 
   Future<Map<String, dynamic>> _readBook(String bookId) async {
     final text = await rootBundle.loadString('resources/bible/$bookId.json');
-    return Map<String, dynamic>.from(jsonDecode(text) as Map);
+    return Map<String, dynamic>.from(jsonDecode(text) as Map<String, dynamic>);
   }
 
   Future<void> _loadSavedReading() async {
@@ -86,7 +86,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
       final bookId = saved?['bookId']?.toString() ?? 'Matt';
       final data = await _readBook(bookId);
       final chapters = (data['chapters'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
       if (chapters.isEmpty) {
@@ -156,7 +156,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
       final data = await _readBook(bookId);
       if (!mounted) return;
       final chapters = (data['chapters'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
       if (chapters.isEmpty) return;
@@ -193,7 +193,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
 
   void _selectChapter(int chapterNumber) {
     final chapter = _chapters
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((item) => Map<String, dynamic>.from(item))
         .firstWhere((item) => item['chapter'] == chapterNumber);
     final verseCount = (chapter['verses'] as List<dynamic>).length;
@@ -374,7 +374,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'الإصحاح'),
                     items: _chapters
-                        .whereType<Map>()
+                        .whereType<Map<String, dynamic>>()
                         .map((chapter) => chapter['chapter'] as int)
                         .map(
                           (number) => DropdownMenuItem(
@@ -416,7 +416,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                               labelText: 'من آية',
                             ),
                             items: _verses
-                                .whereType<Map>()
+                                .whereType<Map<String, dynamic>>()
                                 .map((verse) => verse['number'] as int)
                                 .map(
                                   (number) => DropdownMenuItem(
@@ -446,7 +446,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                               labelText: 'إلى آية',
                             ),
                             items: _verses
-                                .whereType<Map>()
+                                .whereType<Map<String, dynamic>>()
                                 .map((verse) => verse['number'] as int)
                                 .where((number) => number >= _startVerse)
                                 .map(

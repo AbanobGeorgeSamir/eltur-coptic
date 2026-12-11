@@ -76,7 +76,7 @@ class _BibleScreenState extends State<BibleScreen> {
 
   Map<String, dynamic>? get _currentChapter {
     for (final chapter in _chapters) {
-      if (chapter is Map && chapter['chapter'] == _chapterNumber) {
+      if (chapter is Map<String, dynamic> && chapter['chapter'] == _chapterNumber) {
         return Map<String, dynamic>.from(chapter);
       }
     }
@@ -108,7 +108,7 @@ class _BibleScreenState extends State<BibleScreen> {
     }
     try {
       final jsonText = await rootBundle.loadString('resources/bible/$id.json');
-      final data = Map<String, dynamic>.from(jsonDecode(jsonText) as Map);
+      final data = Map<String, dynamic>.from(jsonDecode(jsonText) as Map<String, dynamic>);
       _cache[id] = data;
       _preNormalizeBook(data);
       if (mounted && _bookId == id) {
@@ -191,10 +191,10 @@ class _BibleScreenState extends State<BibleScreen> {
   void _preNormalizeBook(Map<String, dynamic> data) {
     final chapters = data['chapters'] as List<dynamic>? ?? const [];
     for (final rawChapter in chapters) {
-      if (rawChapter is! Map) continue;
+      if (rawChapter is! Map<String, dynamic>) continue;
       final verses = rawChapter['verses'] as List<dynamic>? ?? const [];
       for (final rawVerse in verses) {
-        if (rawVerse is Map && rawVerse['_normalized'] == null) {
+        if (rawVerse is Map<String, dynamic> && rawVerse['_normalized'] == null) {
           rawVerse['_normalized'] = _normalizeArabic(
             rawVerse['text']?.toString() ?? '',
           );
@@ -229,12 +229,12 @@ class _BibleScreenState extends State<BibleScreen> {
       ).firstMatch(normalized);
       final matches = <Map<String, dynamic>>[];
       for (final rawChapter in _chapters) {
-        if (rawChapter is! Map) continue;
+        if (rawChapter is! Map<String, dynamic>) continue;
         final chapter = Map<String, dynamic>.from(rawChapter);
         final number = chapter['chapter'] as int? ?? 0;
         final verses = chapter['verses'] as List<dynamic>? ?? const [];
         for (final rawVerse in verses) {
-          if (rawVerse is! Map) continue;
+          if (rawVerse is! Map<String, dynamic>) continue;
           final verse = Map<String, dynamic>.from(rawVerse);
           final verseNumber = verse['number'] as int? ?? 0;
           final text = verse['text']?.toString() ?? '';
@@ -249,7 +249,7 @@ class _BibleScreenState extends State<BibleScreen> {
     }
 
     return _currentVerses
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((verse) => Map<String, dynamic>.from(verse))
         .where(
           (verse) =>
@@ -397,7 +397,7 @@ class _BibleScreenState extends State<BibleScreen> {
                                       labelText: 'الإصحاح',
                                     ),
                                     items: _chapters
-                                        .whereType<Map>()
+                                        .whereType<Map<String, dynamic>>()
                                         .map(
                                           (chapter) =>
                                               chapter['chapter'] as int,
@@ -434,7 +434,7 @@ class _BibleScreenState extends State<BibleScreen> {
                                         child: Text('الإصحاح كاملاً'),
                                       ),
                                       ..._currentVerses
-                                          .whereType<Map>()
+                                          .whereType<Map<String, dynamic>>()
                                           .map(
                                             (verse) => verse['number'] as int,
                                           )
@@ -479,7 +479,7 @@ class _BibleScreenState extends State<BibleScreen> {
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
                               onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute(
+                                MaterialPageRoute<void>(
                                   builder: (_) => const BiblePdfScreen(),
                                 ),
                               ),

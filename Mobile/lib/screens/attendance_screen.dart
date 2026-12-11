@@ -145,7 +145,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final entries = _summary['students'];
     if (entries is! List) return null;
     for (final entry in entries) {
-      if (entry is Map && entry['studentId']?.toString() == studentId) {
+      if (entry is Map<String, dynamic> && entry['studentId']?.toString() == studentId) {
         return Map<String, dynamic>.from(entry);
       }
     }
@@ -161,13 +161,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   Widget _buildSummaryCard() {
     final overallValue = _summary['overall'];
-    final overall = overallValue is Map
+    final overall = overallValue is Map<String, dynamic>
         ? Map<String, dynamic>.from(overallValue)
         : null;
     final attended = overall?['attended'] ?? 0;
     final total = overall?['total'] ?? 0;
     final studentsWithRecords = ((_summary['students'] as List?) ?? const [])
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .where((item) => (item['total'] as num? ?? 0) > 0)
         .length;
 

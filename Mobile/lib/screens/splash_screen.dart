@@ -84,13 +84,13 @@ class _SplashScreenState extends State<SplashScreen>
     if (AuthService.isLoggedIn && AuthService.token != null) {
       Navigator.of(
         context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
+      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const HomeScreen()));
       WidgetsBinding.instance.addPostFrameCallback((_) {
         PushNotificationService.openPendingNotification();
       });
     } else {
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const PublicHomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const PublicHomeScreen()),
       );
     }
   }

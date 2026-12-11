@@ -52,7 +52,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
     final students = _attendanceSummary['students'];
     if (students is! List) return null;
     for (final item in students) {
-      if (item is Map && item['studentId']?.toString() == studentId) {
+      if (item is Map<String, dynamic> && item['studentId']?.toString() == studentId) {
         return Map<String, dynamic>.from(item);
       }
     }
@@ -196,7 +196,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
 
   Widget _overallAttendanceCard() {
     final overall = _attendanceSummary['overall'];
-    final data = overall is Map ? Map<String, dynamic>.from(overall) : null;
+    final data = overall is Map<String, dynamic> ? Map<String, dynamic>.from(overall) : null;
     if (data == null) return const SizedBox.shrink();
     return Card(
       child: Padding(
@@ -239,7 +239,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
 
   Widget _childCard(Map<String, dynamic> entry) {
     final student = entry['student'];
-    final studentData = student is Map
+    final studentData = student is Map<String, dynamic>
         ? Map<String, dynamic>.from(student)
         : <String, dynamic>{};
     final studentId = (studentData['_id'] ?? studentData['id'] ?? '')
@@ -249,12 +249,12 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             .toString();
     final summary = _summaryFor(studentId);
     final confession = entry['latestConfession'];
-    final confessionData = confession is Map
+    final confessionData = confession is Map<String, dynamic>
         ? Map<String, dynamic>.from(confession)
         : null;
     final attendance = entry['attendance'] is List
-        ? (entry['attendance'] as List).whereType<Map>().toList()
-        : <Map>[];
+        ? (entry['attendance'] as List).whereType<Map<String, dynamic>>().toList()
+        : <Map<String, dynamic>>[];
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

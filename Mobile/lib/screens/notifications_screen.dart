@@ -139,7 +139,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void _openVerse() {
     Navigator.of(
       context,
-    ).push(MaterialPageRoute(builder: (_) => const UpdatedVerseScreen()));
+    ).push(MaterialPageRoute<void>(builder: (_) => const UpdatedVerseScreen()));
   }
 
   @override

@@ -218,8 +218,7 @@ class _TasksScreenState extends State<TasksScreen> {
         floatingActionButton: isServantOrAdmin
             ? FloatingActionButton.extended(
                 onPressed: () async {
-                  final res = await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const TaskAssignScreen()),
+                  final res = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => const TaskAssignScreen()),
                   );
                   if (!mounted) return;
                   if (res == true) await _loadTasks();

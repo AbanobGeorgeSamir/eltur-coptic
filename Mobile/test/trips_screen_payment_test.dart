@@ -35,10 +35,10 @@ void main() {
       MockClient((request) async {
         requests.add(request);
         if (request.url.path.endsWith('/trip-registrations')) {
-          return http.Response(jsonEncode({'data': [registration]}), 200);
+          return http.Response(jsonEncode({'data': <Map<String, dynamic>>[registration]}), 200);
         }
         if (request.url.path.endsWith('/ministry/posts')) {
-          return http.Response(jsonEncode({'data': []}), 200);
+          return http.Response(jsonEncode({'data': <dynamic>[]}), 200);
         }
         if (request.url.path.endsWith('/payment')) {
           registration['amountPaid'] =

@@ -60,7 +60,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
 
   Future<void> _editPost(MinistryPostModel post) async {
     final updated = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => PostCreatorScreen(postToEdit: post)),
+      MaterialPageRoute<bool>(builder: (_) => PostCreatorScreen(postToEdit: post)),
     );
     if (updated == true && mounted) _loadPosts();
   }
@@ -142,8 +142,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
         floatingActionButton: canPublish
             ? FloatingActionButton.extended(
                 onPressed: () async {
-                  final res = await Navigator.of(context).push(
-                    MaterialPageRoute(
+                  final res = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
                       builder: (_) => const PostCreatorScreen(),
                     ),
                   );

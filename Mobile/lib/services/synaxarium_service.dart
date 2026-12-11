@@ -120,7 +120,7 @@ class SynaxariumService {
 
       final rawObservances = dayRecord['observances'] as List? ?? const [];
       final names = rawObservances
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((record) => record['name_ar']?.toString().trim() ?? '')
           .where((name) => name.isNotEmpty)
           .toList();
@@ -201,13 +201,13 @@ class SynaxariumService {
 
 Map<String, Map<String, dynamic>> _parseSynaxariumDays(String contents) {
   final decoded = jsonDecode(contents);
-  if (decoded is! Map) {
+  if (decoded is! Map<String, dynamic>) {
     return <String, Map<String, dynamic>>{};
   }
   final rawDays = decoded['days'];
   final days = rawDays is List
       ? rawDays
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((record) => Map<String, dynamic>.from(record))
           .toList(growable: false)
       : const <Map<String, dynamic>>[];

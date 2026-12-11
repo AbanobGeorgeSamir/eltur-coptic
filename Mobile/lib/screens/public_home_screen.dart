@@ -14,7 +14,7 @@ class PublicHomeScreen extends StatelessWidget {
   const PublicHomeScreen({super.key});
 
   void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
   Future<void> _openWhatsApp(BuildContext context) async {

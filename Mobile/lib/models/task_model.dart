@@ -37,11 +37,11 @@ class TaskModel {
     final admin = json['admin'];
     final student = json['student'];
     final meetingGroupRaw = json['meetingGroup'];
-    final aName = admin is Map && admin['name'] != null
+    final aName = admin is Map<String, dynamic> && admin['name'] != null
         ? admin['name'].toString()
         : 'الخادم المسؤول';
     final completionsList = (json['completions'] as List? ?? const [])
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map(
           (completion) => TaskCompletionModel.fromJson(
             Map<String, dynamic>.from(completion),
@@ -52,10 +52,10 @@ class TaskModel {
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       title: (json['title'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
-      studentId: student is Map
+      studentId: student is Map<String, dynamic>
           ? (student['_id'] ?? student['id'] ?? '').toString()
           : (student?.toString() ?? ''),
-      studentName: student is Map ? (student['name'] ?? '').toString() : '',
+      studentName: student is Map<String, dynamic> ? (student['name'] ?? '').toString() : '',
       adminName: aName,
       dueAt: (json['dueAt'] ?? '').toString(),
       completionNote: (json['completionNote'] ?? '').toString(),
@@ -63,7 +63,7 @@ class TaskModel {
       isGroupTask: json['assignToGroup'] == true,
       audienceMode: (json['audienceMode'] ?? '').toString(),
       grade: (json['grade'] ?? '').toString(),
-      meetingGroup: meetingGroupRaw is Map
+      meetingGroup: meetingGroupRaw is Map<String, dynamic>
           ? (meetingGroupRaw['_id'] ?? meetingGroupRaw['id'] ?? '').toString()
           : (meetingGroupRaw ?? '').toString(),
       completedCount: completionsList.length,
@@ -84,8 +84,8 @@ class TaskCompletionModel {
   });
 
   factory TaskCompletionModel.fromJson(Map<String, dynamic> json) {
-    final student = json['student'] is Map
-        ? Map<String, dynamic>.from(json['student'] as Map)
+    final student = json['student'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(json['student'] as Map<String, dynamic>)
         : const <String, dynamic>{};
     return TaskCompletionModel(
       studentName: (student['name'] ?? student['username'] ?? 'طالب')

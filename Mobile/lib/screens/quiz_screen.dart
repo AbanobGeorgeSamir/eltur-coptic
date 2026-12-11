@@ -275,8 +275,7 @@ class _QuizScreenState extends State<QuizScreen> {
         floatingActionButton: isServantOrAdmin
             ? FloatingActionButton.extended(
                 onPressed: () async {
-                  final res = await Navigator.of(context).push(
-                    MaterialPageRoute(
+                  final res = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
                       builder: (_) => const QuizCreatorScreen(),
                     ),
                   );
@@ -563,8 +562,7 @@ class _QuizScreenState extends State<QuizScreen> {
                                                             final res =
                                                                 await Navigator.of(
                                                                   context,
-                                                                ).push(
-                                                                  MaterialPageRoute(
+                                                                 ).push<bool>(MaterialPageRoute<bool>(
                                                                     builder: (_) =>
                                                                         QuizSolverScreen(
                                                                           quiz:

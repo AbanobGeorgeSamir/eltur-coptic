@@ -108,7 +108,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
       );
       if (!mounted || version != _candidateSearchVersion) return;
       final candidates = (result['data'] as List? ?? const [])
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
       setState(() {
@@ -262,7 +262,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
     if (!_grades.any((item) => item.id == grade)) grade = _grades.first.id;
     var isActive = administrator['isActive'] != false;
     final currentGroup = administrator['meetingGroup'];
-    var groupId = currentGroup is Map
+    var groupId = currentGroup is Map<String, dynamic>
         ? (currentGroup['id'] ?? '').toString()
         : '';
     var groupOptions = <Map<String, dynamic>>[];
@@ -872,7 +872,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                             (administrator['grade'] ?? '')
                                                 .toString(),
                                           ),
-                                          if (group is Map &&
+                                          if (group is Map<String, dynamic> &&
                                               group['name'] != null)
                                             group['name'].toString(),
                                           administrator['isActive'] == false

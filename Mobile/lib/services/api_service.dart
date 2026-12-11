@@ -282,7 +282,7 @@ class ApiService {
           unawaited(handler());
         }
       }
-      final message = decoded is Map ? decoded['message'] : null;
+      final message = decoded is Map<String, dynamic> ? decoded['message'] : null;
       throw ApiResponseException(
         response.statusCode,
         message?.toString() ?? 'تعذر إكمال الطلب (${response.statusCode}).',
@@ -292,18 +292,18 @@ class ApiService {
   }
 
   static Map<String, dynamic> _asMap(dynamic value) {
-    if (value is Map) return Map<String, dynamic>.from(value);
+    if (value is Map<String, dynamic>) return Map<String, dynamic>.from(value);
     throw const FormatException('استجابة الخادم غير صالحة.');
   }
 
   static List<Map<String, dynamic>> _asMapList(dynamic value) {
     return _dataList(
       value,
-    ).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   static List<dynamic> _dataList(dynamic response) {
-    if (response is Map && response['data'] is List) {
+    if (response is Map<String, dynamic> && response['data'] is List) {
       return response['data'] as List<dynamic>;
     }
     if (response is List) return response;
@@ -316,16 +316,16 @@ class ApiService {
       '/featured-verse',
       authenticated: false,
     );
-    if (response is Map && response['data'] is Map) {
-      return Map<String, dynamic>.from(response['data'] as Map);
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(response['data'] as Map<String, dynamic>);
     }
     return null;
   }
 
   static Future<Map<String, dynamic>?> getDailyReading() async {
     final response = await _request('GET', '/daily-reading');
-    if (response is Map && response['data'] is Map) {
-      return Map<String, dynamic>.from(response['data'] as Map);
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(response['data'] as Map<String, dynamic>);
     }
     return null;
   }
@@ -374,8 +374,8 @@ class ApiService {
 
   static Future<bool> getVerseUpdatePreference() async {
     final response = await _request('GET', '/notification-preferences');
-    if (response is Map && response['data'] is Map) {
-      return (response['data'] as Map)['verseUpdates'] != false;
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return (response['data'] as Map<String, dynamic>)['verseUpdates'] != false;
     }
     return true;
   }
@@ -386,8 +386,8 @@ class ApiService {
       '/notification-preferences',
       body: {'verseUpdates': enabled},
     );
-    if (response is Map && response['data'] is Map) {
-      return (response['data'] as Map)['verseUpdates'] != false;
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return (response['data'] as Map<String, dynamic>)['verseUpdates'] != false;
     }
     return enabled;
   }
@@ -469,10 +469,10 @@ class ApiService {
     Duration timeout = const Duration(seconds: 5),
   }) async {
     final result = await _request('GET', '/auth/me', timeout: timeout);
-    if (result is! Map || result['user'] is! Map) {
+    if (result is! Map<String, dynamic> || result['user'] is! Map<String, dynamic>) {
       throw Exception('لم يرجع الخادم بيانات الحساب بصورة صحيحة.');
     }
-    return Map<String, dynamic>.from(result['user'] as Map);
+    return Map<String, dynamic>.from(result['user'] as Map<String, dynamic>);
   }
 
   static Future<Map<String, dynamic>> register(
@@ -498,7 +498,7 @@ class ApiService {
     );
     return _dataList(
       response,
-    ).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   static Future<List<Map<String, dynamic>>> getAdminMeetingGroups(
@@ -512,7 +512,7 @@ class ApiService {
     );
     return _dataList(
       response,
-    ).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   static Future<void> createMeetingGroup({
@@ -550,14 +550,14 @@ class ApiService {
       '/admin/meeting-groups/${Uri.encodeComponent(sourceId)}/merge',
       body: {'targetId': targetId},
     );
-    return response is Map
+    return response is Map<String, dynamic>
         ? Map<String, dynamic>.from(response)
         : <String, dynamic>{};
   }
 
   static Future<List<Map<String, dynamic>>> getAdministrators() async =>
       _dataList(await _request('GET', '/administrators'))
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
@@ -569,12 +569,12 @@ class ApiService {
       'GET',
       '/administrator-candidates?q=${Uri.encodeQueryComponent(query)}&offset=$offset',
     );
-    if (response is! Map) {
+    if (response is! Map<String, dynamic>) {
       return {'data': <Map<String, dynamic>>[], 'hasMore': false};
     }
     return {
       'data': _dataList(response)
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList(),
       'hasMore': response['hasMore'] == true,
@@ -610,9 +610,9 @@ class ApiService {
     final currentUser = AuthService.currentUser;
     if (currentUser?.role == 'parent') {
       final children = (await getParentDashboard())
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => item['student'])
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => UserModel.fromJson(Map<String, dynamic>.from(item)))
           .toList();
       return _uniqueUsers(
@@ -652,7 +652,7 @@ class ApiService {
 
   static Future<List<Map<String, dynamic>>> getPendingParentApprovals() async =>
       _dataList(await _request('GET', '/parents/pending'))
-          .whereType<Map>()
+          .whereType<Map<String, dynamic>>()
           .map((item) => Map<String, dynamic>.from(item))
           .toList();
 
@@ -668,7 +668,7 @@ class ApiService {
     final response = await _request('GET', '/parents/dashboard');
     return _dataList(
       response,
-    ).whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
+    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   static Future<UserModel?> updateUser(
@@ -682,8 +682,8 @@ class ApiService {
       throw Exception('لا يمكن تعديل بيانات حساب آخر.');
     }
     final response = await _request('PATCH', endpoint, body: updates);
-    if (response is! Map || response['user'] is! Map) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map));
+    if (response is! Map<String, dynamic> || response['user'] is! Map<String, dynamic>) return null;
+    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map<String, dynamic>));
   }
 
   static Future<UserModel?> assignStudent(
@@ -698,8 +698,8 @@ class ApiService {
           'meetingGroup': meetingGroup,
       },
     );
-    if (response is! Map || response['user'] is! Map) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map));
+    if (response is! Map<String, dynamic> || response['user'] is! Map<String, dynamic>) return null;
+    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map<String, dynamic>));
   }
 
   static Future<void> rejectStudent(String id) async {
@@ -739,8 +739,8 @@ class ApiService {
 
   static Future<Map<String, dynamic>> getAttendanceSummary() async {
     final response = await _request('GET', '/attendance/summary');
-    if (response is Map && response['data'] is Map) {
-      return Map<String, dynamic>.from(response['data'] as Map);
+    if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(response['data'] as Map<String, dynamic>);
     }
     return {'overall': null, 'students': <dynamic>[]};
   }
@@ -963,10 +963,10 @@ class ApiService {
       }
       return _uploadMediaToDatabase(fileBytes, filename);
     }
-    if (sessionResponse is! Map || sessionResponse['data'] is! Map) {
+    if (sessionResponse is! Map<String, dynamic> || sessionResponse['data'] is! Map<String, dynamic>) {
       throw Exception('تعذر بدء رفع الملف.');
     }
-    final session = Map<String, dynamic>.from(sessionResponse['data'] as Map);
+    final session = Map<String, dynamic>.from(sessionResponse['data'] as Map<String, dynamic>);
     final sessionId = session['id']?.toString() ?? '';
     final uploadUri = Uri.tryParse(session['uploadUrl']?.toString() ?? '');
     if (sessionId.isEmpty ||
@@ -1007,7 +1007,7 @@ class ApiService {
     } on FormatException {
       throw Exception('تعذر التحقق من الملف المرفوع.');
     }
-    final blobUrl = uploaded is Map ? uploaded['url']?.toString() ?? '' : '';
+    final blobUrl = uploaded is Map<String, dynamic> ? uploaded['url']?.toString() ?? '' : '';
     if (blobUrl.isEmpty) {
       throw Exception('تعذر التحقق من الملف المرفوع.');
     }
@@ -1018,9 +1018,9 @@ class ApiService {
       body: {'blobUrl': blobUrl},
       timeout: const Duration(seconds: 60),
     );
-    if (completedResponse is Map && completedResponse['data'] is Map) {
+    if (completedResponse is Map<String, dynamic> && completedResponse['data'] is Map<String, dynamic>) {
       return _uploadedMediaUrl(
-        Map<String, dynamic>.from(completedResponse['data'] as Map),
+        Map<String, dynamic>.from(completedResponse['data'] as Map<String, dynamic>),
       );
     }
     throw Exception('تعذر إكمال رفع الملف.');
@@ -1036,17 +1036,17 @@ class ApiService {
       body: {'data': base64Encode(bytes), 'filename': filename},
       timeout: const Duration(seconds: 60),
     );
-    if (response is Map &&
-        response['data'] is Map &&
+    if (response is Map<String, dynamic> &&
+        response['data'] is Map<String, dynamic> &&
         response['data']['id'] != null) {
       return _uploadedMediaUrl(
-        Map<String, dynamic>.from(response['data'] as Map),
+        Map<String, dynamic>.from(response['data'] as Map<String, dynamic>),
       );
     }
     throw Exception('تعذر رفع الملف المحدد.');
   }
 
-  static String _uploadedMediaUrl(Map data) {
+  static String _uploadedMediaUrl(Map<String, dynamic> data) {
     final storedUrl = data['url']?.toString().trim() ?? '';
     if (storedUrl.isNotEmpty) {
       final uri = Uri.tryParse(storedUrl);
@@ -1074,10 +1074,10 @@ class ApiService {
       '/quizzes/${Uri.encodeComponent(quizId)}/submit',
       body: {'answers': answers},
     );
-    final result = response is Map && response['result'] is Map
-        ? Map<String, dynamic>.from(response['result'] as Map)
+    final result = response is Map<String, dynamic> && response['result'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(response['result'] as Map<String, dynamic>)
         : <String, dynamic>{};
-    return {...result, 'message': response is Map ? response['message'] : null};
+    return {...result, 'message': response is Map<String, dynamic> ? response['message'] : null};
   }
 
   static Future<List<QuizAttemptModel>> getStudentQuizAttempts(
@@ -1106,7 +1106,7 @@ class ApiService {
   static Future<bool> createQuiz(Map<String, dynamic> quizData) async {
     final payload = Map<String, dynamic>.from(quizData)..remove('admin');
     payload['questions'] = (payload['questions'] as List? ?? [])
-        .whereType<Map>()
+        .whereType<Map<String, dynamic>>()
         .map((question) {
       final item = Map<String, dynamic>.from(question);
       return {

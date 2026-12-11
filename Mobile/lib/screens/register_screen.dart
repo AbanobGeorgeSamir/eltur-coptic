@@ -208,7 +208,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       routeReplaced = true;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
         (_) => false,
       );
     } catch (e) {
@@ -752,7 +752,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: TextButton.icon(
                         onPressed: () {
                           Navigator.of(context).push(
-                            MaterialPageRoute(
+                            MaterialPageRoute<void>(
                               builder: (_) => const PrivacyPolicyScreen(),
                             ),
                           );

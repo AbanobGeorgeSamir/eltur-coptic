@@ -144,12 +144,12 @@ class _HomeScreenState extends State<HomeScreen> {
           return <Map<String, dynamic>>[];
         });
         final validParentRecords = parentRecords
-            .where((record) => record['student'] is Map)
+            .where((record) => record['student'] is Map<String, dynamic>)
             .toList();
         children = validParentRecords
             .map(
               (record) => UserModel.fromJson(
-                Map<String, dynamic>.from(record['student'] as Map),
+                Map<String, dynamic>.from(record['student'] as Map<String, dynamic>),
               ),
             )
             .toList();
@@ -157,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child = children.first;
           final childRecord = validParentRecords.first;
           final latestConfession = childRecord['latestConfession'];
-          if (latestConfession is Map) {
+          if (latestConfession is Map<String, dynamic>) {
             confession = ConfessionModel.fromJson(
               Map<String, dynamic>.from(latestConfession),
             );
@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final attendance = childRecord['attendance'];
           if (attendance is List) {
             attendances = attendance
-                .whereType<Map>()
+                .whereType<Map<String, dynamic>>()
                 .map(
                   (record) => AttendanceModel.fromJson(
                     Map<String, dynamic>.from(record),
@@ -228,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () {
               if (!mounted) return;
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
               );
             },
           ),
@@ -392,7 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
         trailing: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
         onTap: () => Navigator.of(
           context,
-        ).push(MaterialPageRoute(builder: (_) => const TasksScreen())),
+        ).push(MaterialPageRoute<void>(builder: (_) => const TasksScreen())),
       ),
     );
   }
@@ -423,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
             TextButton(
               onPressed: () => Navigator.of(
                 context,
-              ).push(MaterialPageRoute(builder: (_) => const LiturgyScreen())),
+              ).push(MaterialPageRoute<void>(builder: (_) => const LiturgyScreen())),
               child: const Text('عرض الكل'),
             ),
           ],
@@ -492,7 +492,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NewslettersScreen()),
+                MaterialPageRoute<void>(builder: (_) => const NewslettersScreen()),
               ),
               child: const Text('عرض الكل'),
             ),
@@ -548,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final entries = _attendanceSummary['students'];
     if (entries is! List) return null;
     for (final entry in entries) {
-      if (entry is Map && entry['studentId']?.toString() == studentId) {
+      if (entry is Map<String, dynamic> && entry['studentId']?.toString() == studentId) {
         return Map<String, dynamic>.from(entry);
       }
     }
@@ -563,7 +563,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAttendanceOverview(UserModel? user) {
     final rawOverall = _attendanceSummary['overall'];
-    final overall = rawOverall is Map
+    final overall = rawOverall is Map<String, dynamic>
         ? Map<String, dynamic>.from(rawOverall)
         : null;
     final roleLabel = user?.role == 'student'
@@ -821,7 +821,7 @@ class _HomeScreenState extends State<HomeScreen> {
       default:
         return;
     }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => destination!));
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => destination!));
   }
 
   @override
@@ -856,14 +856,14 @@ class _HomeScreenState extends State<HomeScreen> {
               onSelected: (value) async {
                 if (value == 'profile') {
                   await Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                    MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
                   );
                   if (mounted) setState(() {});
                 } else if (value == 'logout') {
                   await ApiService.logout();
                   if (!context.mounted) return;
                   Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (_) => const PublicHomeScreen(),
                     ),
                     (_) => false,
@@ -1374,7 +1374,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'الأجبية',
                                         color: AppTheme.primaryBurgundy,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const AgpeyaScreen(),
                                           ),
@@ -1385,7 +1385,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'الإنجيل',
                                         color: AppTheme.darkBurgundy,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) => const BibleScreen(),
                                           ),
                                         ),
@@ -1395,7 +1395,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'صلوات اليوم',
                                         color: Colors.deepOrange.shade700,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const PrayerChecklistScreen(),
                                           ),
@@ -1406,7 +1406,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'مدارس الأحد',
                                         color: Colors.blue.shade800,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const SundaySchoolScreen(),
                                           ),
@@ -1417,7 +1417,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'القداس الإلهي',
                                         color: Colors.purple.shade800,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const LiturgyScreen(),
                                           ),
@@ -1428,7 +1428,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'المهام',
                                         color: Colors.teal.shade800,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) => const TasksScreen(),
                                           ),
                                         ),
@@ -1441,7 +1441,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           color: Colors.amber.shade900,
                                           onTap: () =>
                                               Navigator.of(context).push(
-                                                MaterialPageRoute(
+                                                MaterialPageRoute<void>(
                                                   builder: (_) =>
                                                       const QuizScreen(),
                                                 ),
@@ -1452,7 +1452,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'الرحلات والإعلانات',
                                         color: Colors.indigo.shade800,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const NewslettersScreen(),
                                           ),
@@ -1463,7 +1463,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         title: 'معرض الصور',
                                         color: Colors.brown.shade700,
                                         onTap: () => Navigator.of(context).push(
-                                          MaterialPageRoute(
+                                          MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const GalleryScreen(),
                                           ),
@@ -1481,7 +1481,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         color: AppTheme.darkBurgundy,
                                         onTap: () async {
                                           await Navigator.of(context).push(
-                                            MaterialPageRoute(
+                                            MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   const ProfileScreen(),
                                             ),
@@ -1502,7 +1502,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           title: 'الآية للجميع',
                                           color: AppTheme.primaryBurgundy,
                                           onTap: () => Navigator.of(context).push(
-                                            MaterialPageRoute(
+                                            MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   const FeaturedVerseScreen(),
                                             ),
@@ -1583,7 +1583,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openDailyReadingEditor() async {
     await Navigator.of(
       context,
-    ).push<void>(MaterialPageRoute(builder: (_) => const DailyReadingScreen()));
+    ).push<void>(MaterialPageRoute<void>(builder: (_) => const DailyReadingScreen()));
     if (mounted) await _loadDashboardData();
   }
 
@@ -1608,7 +1608,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onTap ??
             () => Navigator.of(
               context,
-            ).push(MaterialPageRoute(builder: (_) => page)),
+            ).push(MaterialPageRoute<void>(builder: (_) => page)),
       ));
     }
 
@@ -2037,7 +2037,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             ListTile(
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ConfessionScreen()),
+                MaterialPageRoute<void>(builder: (_) => const ConfessionScreen()),
               ),
               trailing: const Icon(Icons.chevron_left),
               leading: Icon(
@@ -2095,7 +2095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (_) => const AttendanceScreen(),
                       ),
                     );
@@ -2106,7 +2106,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.of(context).push(
-                      MaterialPageRoute(
+                      MaterialPageRoute<void>(
                         builder: (_) => const ConfessionScreen(),
                       ),
                     );

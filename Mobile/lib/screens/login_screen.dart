@@ -79,7 +79,7 @@ class _LoginScreenState extends State<LoginScreen>
           );
           if (!mounted) return;
           Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HomeScreen()),
+            MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
           );
           return;
         } on ApiResponseException catch (error) {
@@ -127,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen>
       routeReplaced = true;
       Navigator.of(
         context,
-      ).pushReplacement(MaterialPageRoute(builder: (_) => const HomeScreen()));
+      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const HomeScreen()));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -313,7 +313,7 @@ class _LoginScreenState extends State<LoginScreen>
                                   TextButton(
                                     onPressed: () {
                                       Navigator.of(context).push(
-                                        MaterialPageRoute(
+                                        MaterialPageRoute<void>(
                                           builder: (_) =>
                                               const RegisterScreen(),
                                         ),
