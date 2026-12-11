@@ -40,3 +40,19 @@ flutter build apk `
 For iOS, pass `FIREBASE_IOS_APP_ID=<ios-app-id>` and set `FIREBASE_IOS_BUNDLE_ID` to the exact bundle ID registered in Firebase (currently `com.example.project`).
 
 For immediate push in production, set `FIREBASE_PROJECT_ID` and the sensitive `FIREBASE_SERVICE_ACCOUNT_JSON` backend environment variable, then redeploy the API. The service account JSON must be stored on one line. In the app, open Notifications and enable phone notifications; Android 13 and newer and iOS will ask for notification permission. Tapping an alert opens the latest featured ayah. Without Firebase, the Android background check is best effort and may be delayed by Android battery management; iOS background alerts still require Firebase push configuration.
+
+## GitHub Android release builds
+
+The `Eltur Coptic Mobile Release` workflow builds a signed APK and Android App Bundle when the `v1.0.0` tag is pushed, or when started manually with the matching release tag. It reads the app version and build number from `Mobile/pubspec.yaml` (`1.0.0+1`), verifies that the tag is `v1.0.0`, and uses those values for both Android builds.
+
+Before running the workflow, configure the GitHub `production` environment with these secrets:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+- `ANDROID_STORE_PASSWORD`
+- `FIREBASE_API_KEY`
+- `FIREBASE_ANDROID_APP_ID`
+- `FIREBASE_MESSAGING_SENDER_ID`
+
+Also add the `FIREBASE_PROJECT_ID` environment variable. `API_BASE_URL` is optional and defaults to the production API URL. The workflow publishes `eltur-coptic-v1.0.0.apk`, the matching `.aab`, and SHA-256 checksums to a GitHub release.
