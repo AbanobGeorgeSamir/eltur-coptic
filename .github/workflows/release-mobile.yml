@@ -1,0 +1,97 @@
+name: Build & Release Mobile App
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+      title:
+        description: 'Release title'
+        required: true
+        default: 'v1.0.0 — Mobile App'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build Android APK & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Tune Gradle memory for CI runner
+        run: |
+          sed -i 's/-Xmx8G -XX:MaxMetaspaceSize=4G/-Xmx4G -XX:MaxMetaspaceSize=1G/' Mobile/android/gradle.properties
+
+      - name: Configure Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > Mobile/android/app/upload-keystore.jks
+            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" \
+              "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > Mobile/android/key.properties
+          else
+            keytool -genkeypair -v \
+              -keystore Mobile/android/app/ci-release.jks \
+              -storetype PKCS12 \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias release \
+              -storepass changeit -keypass changeit \
+              -dname "CN=Eltur Coptic, OU=Mobile, O=Eltur Coptic, L=El-Tor, S=South Sinai, C=EG"
+            printf "storePassword=changeit\nkeyPassword=changeit\nkeyAlias=release\nstoreFile=ci-release.jks\n" > Mobile/android/key.properties
+          fi
+
+      - name: Install Flutter dependencies
+        working-directory: Mobile
+        run: flutter pub get
+
+      - name: Build Android release APK
+        working-directory: Mobile
+        run: flutter build apk --release --dart-define=API_BASE_URL=https://eltur-coptic-api-server.vercel.app/api
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ github.event.inputs.tag }}"
+            TITLE="${{ github.event.inputs.title }}"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="${GITHUB_REF_NAME} — Mobile App"
+          fi
+
+          APK_NAME="eltur-coptic-${TAG}.apk"
+          cp Mobile/build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_NAME" --clobber
+          else
+            gh release create "$TAG" "$APK_NAME" \
+              --target "${{ github.sha }}" \
+              --title "$TITLE" \
+              --notes "Eltur Coptic Flutter mobile app release (${TAG})."
+          fi
