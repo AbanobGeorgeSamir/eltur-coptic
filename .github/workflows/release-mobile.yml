@@ -18,6 +18,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-and-release:
     name: Build Android APK & Publish Release
@@ -26,17 +30,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Flutter (stable)
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Tune Gradle memory for CI runner
         run: |
@@ -72,9 +79,8 @@ jobs:
         working-directory: Mobile
         run: flutter build apk --release --dart-define=API_BASE_URL=https://eltur-coptic-api-server.vercel.app/api
 
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Prepare release assets
+        id: assets
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             TAG="${{ github.event.inputs.tag }}"
@@ -85,13 +91,43 @@ jobs:
           fi
 
           APK_NAME="eltur-coptic-${TAG}.apk"
-          cp Mobile/build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
+          mkdir -p release-assets
+          cp Mobile/build/app/outputs/flutter-apk/app-release.apk "release-assets/${APK_NAME}"
+          (cd release-assets && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: eltur-coptic-${{ steps.assets.outputs.tag }}-apk
+          path: release-assets/*
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.assets.outputs.tag }}
+          TITLE: ${{ steps.assets.outputs.title }}
+          APK_NAME: ${{ steps.assets.outputs.apk_name }}
+        run: |
+          NOTES=$(cat <<EOF
+          ## Eltur Coptic Mobile App (${TAG})
+
+          ### Android Installation
+          1. Download \`${APK_NAME}\` from the assets below.
+          2. Open the APK on your Android device (enable **Install unknown apps** if prompted).
+          3. Optionally verify the download against \`SHA256SUMS.txt\`.
+          EOF
+          )
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_NAME" --clobber
+            gh release upload "$TAG" "release-assets/${APK_NAME}" "release-assets/SHA256SUMS.txt" --clobber
           else
-            gh release create "$TAG" "$APK_NAME" \
+            gh release create "$TAG" "release-assets/${APK_NAME}" "release-assets/SHA256SUMS.txt" \
               --target "${{ github.sha }}" \
               --title "$TITLE" \
-              --notes "Eltur Coptic Flutter mobile app release (${TAG})."
+              --notes "$NOTES" \
+              --generate-notes
           fi
