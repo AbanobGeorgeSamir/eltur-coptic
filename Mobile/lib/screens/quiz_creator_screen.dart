@@ -215,7 +215,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                           const SizedBox(height: 8),
 
                           TextFormField(
-                            controller: q['questionText'],
+                            controller: q['questionText'] as TextEditingController?,
                             decoration: const InputDecoration(
                               labelText: 'نص السؤال *',
                             ),
@@ -225,7 +225,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                           const SizedBox(height: 12),
 
                           TextFormField(
-                            controller: q['opt0'],
+                            controller: q['opt0'] as TextEditingController?,
                             decoration: const InputDecoration(
                               labelText: 'الخيار الأول (أ) *',
                             ),
@@ -235,7 +235,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                           const SizedBox(height: 8),
 
                           TextFormField(
-                            controller: q['opt1'],
+                            controller: q['opt1'] as TextEditingController?,
                             decoration: const InputDecoration(
                               labelText: 'الخيار الثاني (ب) *',
                             ),
@@ -245,7 +245,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                           const SizedBox(height: 8),
 
                           TextFormField(
-                            controller: q['opt2'],
+                            controller: q['opt2'] as TextEditingController?,
                             decoration: const InputDecoration(
                               labelText: 'الخيار الثالث (ج) *',
                             ),
@@ -255,7 +255,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                           const SizedBox(height: 8),
 
                           TextFormField(
-                            controller: q['opt3'],
+                            controller: q['opt3'] as TextEditingController?,
                             decoration: const InputDecoration(
                               labelText: 'الخيار الرابع (د) *',
                             ),
@@ -268,7 +268,7 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                             key: ValueKey(
                               'quiz-correct-${identityHashCode(q)}-${q['correct']}',
                             ),
-                            initialValue: q['correct'],
+                            initialValue: q['correct'] as int?,
                             isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'حدد الاختيار الصحيح *',
