@@ -16,9 +16,10 @@ import {
   MapPin,
   Heart,
   ChevronDown,
-  X,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
+import Modal from './Modal';
 import { isGradeAdminRole } from '../data/grades';
 
 export default function Sidebar() {
@@ -139,8 +140,8 @@ export default function Sidebar() {
         end={path === '/'}
         onClick={onClick}
         className={({ isActive }) =>
-          `group flex items-center gap-2.5 rounded-xl text-xs font-bold transition-all duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
-            compact ? 'min-h-9 px-3 py-1.5' : 'min-h-11 px-3 py-2.5'
+          `group flex items-center gap-2.5 rounded-xl text-xs font-bold transition-colors duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+            compact ? 'min-h-11 px-3 py-2' : 'min-h-11 px-3 py-2.5'
           } ${
             isActive
               ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-950/20'
@@ -177,7 +178,7 @@ export default function Sidebar() {
         <nav aria-label="التنقل الرئيسي" className="flex flex-1 flex-col gap-1 overflow-y-auto scrollbar-none">
           {links.map((item) => <LinkItem key={item[0]} item={item} />)}
         </nav>
-        <p className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5 text-xs leading-5 text-slate-500">
+        <p className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2.5 text-xs leading-5 text-slate-400">
           معاً في حياة روحية وخدمة يومية.
         </p>
       </aside>
@@ -193,23 +194,56 @@ export default function Sidebar() {
         )}
       </nav>
 
-      {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end bg-black/60 backdrop-blur-sm sm:items-center sm:justify-center p-3 animate-fade-in" onClick={() => setMoreOpen(false)}>
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-slate-900 p-4 shadow-2xl animate-scale-in" onClick={(e) => e.stopPropagation()}>
-            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
-              <span className="text-xs font-bold text-amber-300">{sectionLabel} - المزيد</span>
-              <button onClick={() => setMoreOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-white/5 hover:text-white">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-1.5 max-h-[60vh] overflow-y-auto">
-              {secondaryLinks.map((item) => (
-                <LinkItem key={item[0]} item={item} compact onClick={() => setMoreOpen(false)} />
-              ))}
-            </div>
-          </div>
+      <nav
+        aria-label="التنقل السفلي"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-center gap-1 border-t border-white/10 bg-slate-950/95 px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] backdrop-blur-xl sm:hidden"
+      >
+        {primaryLinks.map(([path, label, Icon]) => (
+          <NavLink
+            key={path}
+            to={path}
+            end={path === '/'}
+            className={({ isActive }) =>
+              `flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+                isActive ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-amber-400/90'}`} />
+                <span className="max-w-full truncate">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+        {secondaryLinks.length > 0 && (
+          <button
+            type="button"
+            onClick={openMore}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[11px] font-bold text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+          >
+            <MoreHorizontal aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-400/90" />
+            <span>المزيد</span>
+          </button>
+        )}
+      </nav>
+
+      <Modal
+        open={moreOpen}
+        onClose={() => setMoreOpen(false)}
+        title={`${sectionLabel} - المزيد`}
+        triggerRef={moreTriggerRef}
+        maxWidthClass="max-w-sm"
+      >
+        <div className="grid max-h-[60vh] grid-cols-2 gap-1.5 overflow-y-auto">
+          {secondaryLinks.map((item) => (
+            <LinkItem key={item[0]} item={item} compact onClick={() => setMoreOpen(false)} />
+          ))}
         </div>
-      )}
+      </Modal>
     </>
   );
 }

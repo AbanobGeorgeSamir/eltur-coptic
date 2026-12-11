@@ -298,7 +298,7 @@ export default function AdminPostManager({ type, title, description, showToast }
           <h1 className="text-2xl font-bold text-white">{title}</h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">{description}</p>
         </div>
-        <a href={isGallery ? '/gallery' : '/liturgy'} target="_blank" rel="noreferrer" className="rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-amber-400">
+        <a href={isGallery ? '/gallery' : '/liturgy'} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-amber-400">
           معاينة صفحة المستخدم
         </a>
       </header>
