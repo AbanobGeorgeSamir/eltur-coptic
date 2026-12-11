@@ -1,0 +1,20 @@
+{
+  "version": "0.2",
+  "ignorePaths": [
+    "**/package-lock.json",
+    "**/pubspec.lock",
+    "**/synaxarium_coptic_calendar.json",
+    "Mobile/android/build/**"
+  ],
+  "words": [
+    "nosniff",
+    "SAMEORIGIN",
+    "noopen",
+    "geolocation",
+    "dpapi",
+    "mobileprovision",
+    "provisionprofile",
+    "jspm",
+    "vite"
+  ]
+}

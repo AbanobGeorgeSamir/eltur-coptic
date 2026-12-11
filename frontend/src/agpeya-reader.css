@@ -1,0 +1,236 @@
+@import 'pdfjs-dist/web/pdf_viewer.css';
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#agpeya-reader {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  color: #e2e8f0;
+  background: #334155;
+  font-family: "Cairo", "Noto Sans Arabic", system-ui, sans-serif;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  transform: translateY(-160%);
+  border-radius: 0.75rem;
+  background: #fbbf24;
+  padding: 0.75rem 1rem;
+  color: #0f172a;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.35);
+  transition: transform 160ms ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.reader-shell {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  flex-direction: column;
+}
+
+.reader-toolbar {
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  direction: rtl;
+  padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  background: #0f172a;
+  border-bottom: 1px solid #334155;
+}
+
+.reader-toolbar button,
+.reader-download {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  color: #f8fafc;
+  background: #1e293b;
+  border: 1px solid #475569;
+  border-radius: 7px;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.reader-toolbar button:hover,
+.reader-download:hover {
+  border-color: #fbbf24;
+}
+
+.reader-toolbar button:focus-visible,
+.reader-download:focus-visible,
+.page-control input:focus-visible,
+.viewer-container:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.page-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.page-control input {
+  width: 60px;
+  min-height: 44px;
+  font-size: 16px;
+  padding: 4px 6px;
+  color: #0f172a;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.viewer-stage,
+.reader-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  direction: ltr;
+}
+
+.viewer-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  direction: ltr;
+  background: #475569;
+}
+
+.viewer-container .pdfViewer {
+  padding: 12px 0;
+}
+
+.reader-status {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: #fef3c7;
+  background: #0f172acc;
+  font-size: 14px;
+  text-align: center;
+}
+
+.reader-error {
+  color: #fecaca;
+}
+
+.reader-status[hidden] {
+  display: none;
+}
+
+/* ── Light theme support ── */
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  color: #0f172a;
+  background: #eef2f8;
+}
+
+html[data-theme="light"] .reader-toolbar {
+  background: #ffffff;
+  border-bottom-color: #cbd5e1;
+}
+
+html[data-theme="light"] .reader-toolbar button,
+html[data-theme="light"] .reader-download {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+html[data-theme="light"] .reader-toolbar button:hover,
+html[data-theme="light"] .reader-download:hover {
+  border-color: #92400e;
+  background: #e2e8f0;
+}
+
+html[data-theme="light"] .reader-toolbar button:focus-visible,
+html[data-theme="light"] .reader-download:focus-visible,
+html[data-theme="light"] .page-control input:focus-visible,
+html[data-theme="light"] .viewer-container:focus-visible {
+  outline-color: #92400e;
+}
+
+html[data-theme="light"] .page-control {
+  color: #334155;
+}
+
+html[data-theme="light"] .page-control input {
+  color: #0f172a;
+  background: #ffffff;
+  border-color: #94a3b8;
+}
+
+html[data-theme="light"] .viewer-container {
+  background: #e2e8f0;
+}
+
+html[data-theme="light"] .reader-status {
+  color: #0f172a;
+  background: rgb(255 255 255 / 0.88);
+}
+
+html[data-theme="light"] .reader-error {
+  color: #be123c;
+}
+
+@media (max-width: 480px) {
+  .reader-toolbar {
+    gap: 6px;
+    padding-inline: max(6px, env(safe-area-inset-left));
+  }
+
+  .reader-toolbar button,
+  .reader-download {
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

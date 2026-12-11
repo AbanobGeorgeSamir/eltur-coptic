@@ -1,0 +1,178 @@
+name: Build & Release Mobile App
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+      title:
+        description: 'Release title'
+        required: true
+        default: 'v1.0.0 — Mobile App'
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-mobile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Android APK & App Bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.assets.outputs.tag }}
+      title: ${{ steps.assets.outputs.title }}
+      apk_name: ${{ steps.assets.outputs.apk_name }}
+      aab_name: ${{ steps.assets.outputs.aab_name }}
+      artifact_name: eltur-coptic-${{ steps.assets.outputs.tag }}-apk
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Tune Gradle memory for CI runner
+        run: |
+          sed -i 's/-Xmx8G -XX:MaxMetaspaceSize=4G/-Xmx4G -XX:MaxMetaspaceSize=1G/' Mobile/android/gradle.properties
+
+      - name: Configure Android signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ] || [ -z "$STORE_PASSWORD" ]; then
+            echo "Missing required Android signing secrets." >&2
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > Mobile/android/app/upload-keystore.jks
+          chmod 600 Mobile/android/app/upload-keystore.jks
+          printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" \
+            "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > Mobile/android/key.properties
+          chmod 600 Mobile/android/key.properties
+
+      - name: Install Flutter dependencies
+        working-directory: Mobile
+        run: flutter pub get
+
+      - name: Run Flutter static analysis and unit tests
+        working-directory: Mobile
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+
+      - name: Build Android release APK & App Bundle
+        working-directory: Mobile
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL || 'https://eltur-coptic-api-server.vercel.app/api' }}
+        run: |
+          flutter build apk --release --dart-define="API_BASE_URL=${API_BASE_URL}"
+          flutter build appbundle --release --dart-define="API_BASE_URL=${API_BASE_URL}"
+
+      - name: Clean up Android signing credentials
+        if: always()
+        run: rm -f Mobile/android/app/upload-keystore.jks Mobile/android/key.properties
+
+      - name: Prepare release assets
+        id: assets
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          INPUT_TITLE: ${{ github.event.inputs.title }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            TITLE="$INPUT_TITLE"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="${GITHUB_REF_NAME} — Mobile App"
+          fi
+
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
+
+          APK_NAME="eltur-coptic-${TAG}.apk"
+          AAB_NAME="eltur-coptic-${TAG}.aab"
+          mkdir -p release-assets
+          cp Mobile/build/app/outputs/flutter-apk/app-release.apk "release-assets/${APK_NAME}"
+          cp Mobile/build/app/outputs/bundle/release/app-release.aab "release-assets/${AAB_NAME}"
+          (cd release-assets && sha256sum "${APK_NAME}" "${AAB_NAME}" > SHA256SUMS.txt)
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "aab_name=${AAB_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release build artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: eltur-coptic-${{ steps.assets.outputs.tag }}-apk
+          path: release-assets/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Download release build artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          path: release-assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+          TITLE: ${{ needs.build.outputs.title }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          AAB_NAME: ${{ needs.build.outputs.aab_name }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          NOTES=$(cat <<EOF
+          ## Eltur Coptic Mobile App (${TAG})
+
+          ### Android Installation
+          1. Download \`${APK_NAME}\` from the assets below (or use \`${AAB_NAME}\` for Google Play).
+          2. Open the APK on your Android device (enable **Install unknown apps** if prompted).
+          3. Optionally verify the download against \`SHA256SUMS.txt\`.
+          EOF
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "release-assets/${APK_NAME}" "release-assets/${AAB_NAME}" "release-assets/SHA256SUMS.txt" --clobber
+          else
+            gh release create "$TAG" "release-assets/${APK_NAME}" "release-assets/${AAB_NAME}" "release-assets/SHA256SUMS.txt" \
+              --target "$TARGET_SHA" \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --generate-notes
+          fi

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <title>عارض كتاب الأجبية</title>
+    <script src="/theme-init.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#viewerContainer">تخطي إلى محتوى الكتاب</a>
+    <main id="agpeya-reader" class="reader-shell" aria-label="عارض كتاب الأجبية">
+      <div class="reader-toolbar" role="toolbar" aria-label="أدوات التحكم في الكتاب">
+        <button id="zoomOut" type="button" aria-label="تصغير" title="تصغير">−</button>
+        <button id="zoomIn" type="button" aria-label="تكبير" title="تكبير">+</button>
+        <button id="fitWidth" type="button" aria-label="ملاءمة العرض" title="ملاءمة العرض">↔</button>
+        <span class="page-control" aria-live="polite">
+          <input id="pageNumber" type="number" min="1" value="1" aria-label="رقم الصفحة" />
+          <span id="pageCount" aria-live="polite">/ …</span>
+        </span>
+        <a class="reader-download" href="/agpeya.pdf" download="agpeya.pdf" aria-label="تنزيل كتاب الأجبية">تنزيل</a>
+      </div>
+      <div class="viewer-stage reader-stage">
+        <div id="viewerContainer" class="viewer-container" tabindex="-1">
+          <div id="loadingStatus" class="reader-status" role="status">جارٍ تحميل الكتاب…</div>
+          <div id="errorStatus" class="reader-status reader-error" role="alert" hidden>تعذر عرض الكتاب. استخدم زر التنزيل.</div>
+          <div id="viewer" class="pdfViewer"></div>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/agpeya-reader.jsx"></script>
+  </body>
+</html>

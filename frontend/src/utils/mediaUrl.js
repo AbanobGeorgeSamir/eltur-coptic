@@ -1,0 +1,56 @@
+const ALLOWED_BLOB_SUFFIX = '.blob.vercel-storage.com';
+
+function isAllowedMediaHost(hostname, trustedHosts) {
+  const normalized = String(hostname || '').toLowerCase();
+  if (!normalized) return false;
+  if (trustedHosts.has(normalized)) return true;
+  return normalized.length > ALLOWED_BLOB_SUFFIX.length
+    && normalized.endsWith(ALLOWED_BLOB_SUFFIX);
+}
+
+export function resolveSafeMediaUrl(value, apiBaseUrl, pageOrigin) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+
+  const currentOrigin = pageOrigin
+    || (typeof window !== 'undefined' ? window.location.origin : 'https://eltur-coptic.vercel.app');
+
+  try {
+    const pageUrl = new URL(currentOrigin);
+    const mediaUrl = new URL(value, pageUrl);
+    const apiOrigin = new URL(apiBaseUrl || '/api', pageUrl).origin;
+    const trustedHttpOrigins = new Set([pageUrl.origin, apiOrigin]);
+    const trustedApiHosts = new Set([
+      new URL(apiOrigin).hostname.toLowerCase(),
+      'eltur-coptic-api-server.vercel.app',
+    ]);
+    const trustedHosts = new Set([
+      pageUrl.hostname.toLowerCase(),
+      ...trustedApiHosts,
+    ]);
+
+    if (mediaUrl.protocol === 'blob:' && mediaUrl.origin === pageUrl.origin) return mediaUrl;
+
+    // Older uploads could have been stored with an HTTP API URL behind a
+    // reverse proxy. Upgrade only the known API host when viewed on HTTPS.
+    if (mediaUrl.protocol === 'http:'
+      && pageUrl.protocol === 'https:'
+      && trustedApiHosts.has(mediaUrl.hostname.toLowerCase())) {
+      mediaUrl.protocol = 'https:';
+    }
+
+    const localDevelopment = pageUrl.protocol === 'http:'
+      && ['localhost', '127.0.0.1'].includes(pageUrl.hostname)
+      && trustedHttpOrigins.has(mediaUrl.origin);
+    if (mediaUrl.protocol !== 'https:' && !localDevelopment) {
+      return null;
+    }
+
+    if (mediaUrl.protocol === 'https:' && !isAllowedMediaHost(mediaUrl.hostname, trustedHosts)) {
+      return null;
+    }
+
+    return mediaUrl;
+  } catch {
+    return null;
+  }
+}
