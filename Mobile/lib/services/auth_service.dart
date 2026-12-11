@@ -31,6 +31,8 @@ class AuthService {
         await _secureStorage.delete(key: key);
       } catch (_) {}
       return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -89,11 +91,13 @@ class AuthService {
     _currentUser = user;
     _token = token;
     final prefs = await SharedPreferences.getInstance();
-    await _secureStorage.write(key: _tokenKey, value: token);
-    await _secureStorage.write(
-      key: _userKey,
-      value: jsonEncode(user.toSessionCacheJson()),
-    );
+    try {
+      await _secureStorage.write(key: _tokenKey, value: token);
+      await _secureStorage.write(
+        key: _userKey,
+        value: jsonEncode(user.toSessionCacheJson()),
+      );
+    } catch (_) {}
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
   }
@@ -101,10 +105,12 @@ class AuthService {
   static Future<void> updateUser(UserModel updatedUser) async {
     _currentUser = updatedUser;
     final prefs = await SharedPreferences.getInstance();
-    await _secureStorage.write(
-      key: _userKey,
-      value: jsonEncode(updatedUser.toSessionCacheJson()),
-    );
+    try {
+      await _secureStorage.write(
+        key: _userKey,
+        value: jsonEncode(updatedUser.toSessionCacheJson()),
+      );
+    } catch (_) {}
     await prefs.remove(_userKey);
   }
 

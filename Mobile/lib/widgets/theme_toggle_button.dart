@@ -19,7 +19,10 @@ class ThemeToggleButton extends StatelessWidget {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeController.themeMode,
       builder: (context, mode, _) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final isDark =
+            mode == ThemeMode.dark ||
+            (mode == ThemeMode.system &&
+                Theme.of(context).brightness == Brightness.dark);
         final resolvedColor =
             color ??
             IconTheme.of(context).color ??
