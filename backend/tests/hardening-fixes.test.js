@@ -155,7 +155,7 @@ test('GET /api/media/:id blocks pending or out-of-scope students', async (t) => 
     const origUserFindById = User.findById;
     const origAssetFindById = PhotoAsset.findById;
     const origPostExists = MinistryPost.exists;
-    PhotoAsset.findById = () => ({ select: async () => ({ _id: assetId, owner: ownerId, contentType: 'image/png', filename: 'x.png', data: Buffer.from('x') }) });
+    PhotoAsset.findById = () => ({ select: () => ({ lean: async () => ({ _id: assetId, owner: ownerId, contentType: 'image/png', filename: 'x.png', data: Buffer.from('x') }) }) });
     MinistryPost.exists = async () => null;
     t.after(() => {
         User.findById = origUserFindById;
