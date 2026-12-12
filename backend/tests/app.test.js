@@ -472,7 +472,7 @@ test('uploaded PDFs require authentication, cache privately, and serve as attach
     const originalFindById = PhotoAsset.findById;
     const originalPostExists = MinistryPost.exists;
     User.findById = async () => user;
-    PhotoAsset.findById = () => ({ select: async () => asset });
+    PhotoAsset.findById = () => ({ select: () => ({ lean: async () => asset }) });
     MinistryPost.exists = async () => ({ _id: new mongoose.Types.ObjectId() });
     t.after(() => {
         User.findById = originalUserFindById;
