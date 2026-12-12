@@ -38,8 +38,8 @@ void main() {
 
     const churchName = ChurchNameTitle.value;
     final title = tester.widget<Text>(find.text(churchName));
-    expect(title.maxLines, isNull);
-    expect(title.overflow, TextOverflow.visible);
+    expect(title.maxLines, 2);
+    expect(title.overflow, TextOverflow.ellipsis);
     expect(find.byTooltip('خيارات الحساب'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
