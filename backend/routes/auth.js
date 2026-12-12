@@ -1,12 +1,11 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
-const { del: deleteBlob } = require('@vercel/blob');
 const User = require('../models/User');
 const { activeGradeIds, gradeIds, isGradeAdminRole } = require('../config/grades');
 const { hashPassword, verifyPassword, needsRehash } = require('../utils/passwords');
 const { sanitizeUser } = require('../utils/responses');
-const { deleteUserCascade } = require('../utils/userCascade');
+const { deleteUserCascade, cleanupCascadeBlobs } = require('../utils/userCascade');
 const { egyptGovernorates, egyptPlacesByGovernorate, egyptCountryName, isHigherEducationGrade } = require('../utils/registrationOptions');
 const auth = require('../middleware/authMiddleware');
 const { JWT_ISSUER, JWT_AUDIENCE } = auth;
@@ -369,7 +368,42 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
         }
         const update = { $set: changes };
         if (req.body?.email !== undefined && !changes.email) update.$unset = { email: 1 };
+        if (Object.keys(changes).length === 0 && !update.$unset) {
+            return res.status(200).json({ message: 'Profile updated.', user: sanitizeUser(req.user) });
+        }
+
+        const nameChanged = changes.name !== undefined
+            && (changes.name !== req.user.name || changes.username !== req.user.username);
+        const emailChanged = (changes.email !== undefined && changes.email !== (req.user.email || ''))
+            || (Boolean(update.$unset?.email) && Boolean(req.user.email));
+        const phoneChanged = changes.phone !== undefined && changes.phone !== req.user.phone;
+        const sensitiveIdentityChanged = nameChanged || emailChanged || phoneChanged;
+        if (sensitiveIdentityChanged) {
+            const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+            if (!currentPassword || currentPassword.length > 256) {
+                return res.status(422).json({ message: 'Current password is required to update your name, email, or phone number.' });
+            }
+            const authUser = await User.findById(req.user._id).select('+password');
+            if (!authUser) return res.status(404).json({ message: 'Account not found.' });
+            if (!await verifyPassword(currentPassword, authUser.password)) {
+                return res.status(401).json({ message: 'The current password is incorrect.' });
+            }
+            update.$inc = { sessionVersion: 1 };
+        }
+
+        const guardianPhoneChanged = req.user.role === 'student'
+            && changes.guardianPhone !== undefined
+            && changes.guardianPhone !== (req.user.guardianPhone || '');
         const user = await User.findByIdAndUpdate(req.user._id, update, { returnDocument: 'after', runValidators: true });
+        if (guardianPhoneChanged) {
+            await User.updateMany(
+                { role: 'parent', parentApprovedStudentIds: req.user._id },
+                { $pull: { parentApprovedStudentIds: req.user._id } },
+            );
+        }
+        if (sensitiveIdentityChanged) {
+            return respondWithSession(req, res, 200, 'Profile updated.', user);
+        }
         return res.json({ message: 'Profile updated.', user: sanitizeUser(user) });
     } catch (error) {
         if (error?.code === 11000) {
@@ -434,7 +468,7 @@ router.delete('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) 
             ({ blobUrls = [] } = await deleteUserCascade(userId, user.role) || {});
         }
         if (blobUrls.length) {
-            await Promise.allSettled(blobUrls.map((url) => deleteBlob(url)));
+            await cleanupCascadeBlobs(blobUrls);
         }
 
         clearSessionCookie(res);
@@ -448,12 +482,25 @@ router.patch('/users/me/phone', auth, sensitiveAuthRateLimit, async (req, res, n
     try {
         const phone = normalizePhone(req.body?.phone);
         if (!validPhone(phone)) return res.status(422).json({ message: 'Phone number must use international format.' });
+        if (phone === req.user.phone) {
+            return res.json({ message: 'Phone number updated.', user: sanitizeUser(req.user) });
+        }
+        const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+        if (!currentPassword || currentPassword.length > 256) {
+            return res.status(422).json({ message: 'Current password is required to update your phone number.' });
+        }
+        const authUser = await User.findById(req.user._id).select('+password');
+        if (!authUser) return res.status(404).json({ message: 'Account not found.' });
+        if (!await verifyPassword(currentPassword, authUser.password)) {
+            return res.status(401).json({ message: 'The current password is incorrect.' });
+        }
         const changes = { phone };
-        if (req.user.role === 'parent' && phone !== req.user.phone) changes.parentApprovedStudentIds = [];
+        if (req.user.role === 'parent') changes.parentApprovedStudentIds = [];
         const user = await User.findByIdAndUpdate(req.user._id, {
             $set: changes,
+            $inc: { sessionVersion: 1 },
         }, { returnDocument: 'after', runValidators: true });
-        return res.json({ message: 'Phone number updated.', user: sanitizeUser(user) });
+        return respondWithSession(req, res, 200, 'Phone number updated.', user);
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: 'Phone number is already in use.' });
         return next(error);

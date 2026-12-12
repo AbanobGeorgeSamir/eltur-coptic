@@ -162,7 +162,7 @@ export default function Confession({ showToast }) {
           })}
         </div>
         <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
-        <table className="w-full min-w-[600px] text-right text-sm">
+        <table className="w-full min-w-[600px] text-start text-sm">
           <caption className="sr-only">سجلات الاعتراف للطلاب</caption>
           <thead className="bg-slate-800 text-amber-300"><tr><th scope="col" className="p-3">الطالب</th><th scope="col" className="p-3">آخر موعد اعتراف</th><th scope="col" className="p-3">ملاحظة</th><th scope="col" className="p-3">إجراء</th></tr></thead>
           <tbody>{students.map((student) => {

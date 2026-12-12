@@ -61,7 +61,7 @@ class ApiService {
   static Future<void> Function()? onUnauthorized;
   static bool suppressUnauthorizedCallback = false;
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(),
+    aOptions: AndroidOptions(resetOnError: true),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
@@ -208,6 +208,7 @@ class ApiService {
     bool authenticated = true,
     String? baseUrlOverride,
     Duration timeout = const Duration(seconds: 20),
+    bool allowRetry = true,
   }) async {
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
@@ -218,7 +219,7 @@ class ApiService {
 
     final requestBaseUrl = baseUrlOverride ?? baseUrl;
     final uri = Uri.parse('$requestBaseUrl$endpoint');
-    final isRetryableGet = method.toUpperCase() == 'GET';
+    final isRetryableGet = allowRetry && method.toUpperCase() == 'GET';
     final maxAttempts = isRetryableGet ? 3 : 1;
     late http.Response response;
     for (var attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -231,6 +232,7 @@ class ApiService {
         final streamedResponse = await _client.send(request).timeout(timeout);
         final remaining = deadline.difference(DateTime.now());
         if (remaining <= Duration.zero) {
+          unawaited(streamedResponse.stream.drain<void>().catchError((_) {}));
           throw TimeoutException('Request body timed out');
         }
         response = await http.Response.fromStream(
@@ -462,7 +464,13 @@ class ApiService {
           // Continue logout even when the notification API is unreachable.
         }
       }
-      await _request('POST', '/auth/logout', body: {});
+      await _request(
+        'POST',
+        '/auth/logout',
+        body: {},
+        timeout: const Duration(seconds: 4),
+        allowRetry: false,
+      );
     } catch (_) {
       // Clear the local session even if the server cannot be reached.
     } finally {

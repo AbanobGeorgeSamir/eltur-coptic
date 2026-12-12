@@ -24,7 +24,7 @@ const MeetingGroup = require('../models/MeetingGroup');
 const auth = require('../middleware/authMiddleware');
 const adminOnly = require('../middleware/adminMiddleware');
 const { sanitizeUser } = require('../utils/responses');
-const { deleteUserCascade } = require('../utils/userCascade');
+const { deleteUserCascade, cleanupCascadeBlobs } = require('../utils/userCascade');
 const { egyptGovernorates, egyptPlacesByGovernorate, egyptCountryName, isHigherEducationGrade } = require('../utils/registrationOptions');
 const { validEmail, validPhone, normalizePhone, hasFourPartName } = require('../utils/validation');
 const { hashPassword } = require('../utils/passwords');
@@ -545,7 +545,7 @@ router.post('/administrators', auth, async (req, res, next) => {
                 _id: userId,
                 role: { $in: ['student', 'parent'] },
                 isActive: { $ne: false },
-            }).select('+password');
+            });
             if (!admin) return res.status(404).json({ message: 'That active registered account could not be found.' });
             admin.role = role;
             admin.grade = grade;
@@ -842,16 +842,12 @@ const validBlobUrlForAsset = (value, asset) => {
     try {
         const parsed = new URL(value);
         const configuredBlobHost = String(process.env.BLOB_STORE_HOST || '').trim().toLowerCase();
-        const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
-        if (isProduction && !configuredBlobHost) return false;
-        const hostAllowed = configuredBlobHost
-            ? parsed.hostname.toLowerCase() === configuredBlobHost
-            : parsed.hostname.endsWith('.public.blob.vercel-storage.com');
+        if (!configuredBlobHost) return false;
         return parsed.protocol === 'https:'
             && !parsed.username
             && !parsed.password
             && !parsed.port
-            && hostAllowed
+            && parsed.hostname.toLowerCase() === configuredBlobHost
             && parsed.pathname === `/${asset.blobPath}`
             && !parsed.search
             && !parsed.hash;
@@ -920,7 +916,7 @@ router.post('/media/upload-session', auth, adminOnly, mediaUploadRateLimit, asyn
     const validUntil = Date.now() + 10 * 60_000;
     const id = new mongoose.Types.ObjectId();
     const filename = sanitizeMediaFilename(req.body?.filename, contentType);
-    const blobPath = `ministry/${id}/${filename}`;
+    const blobPath = `ministry/${id}/${crypto.randomBytes(16).toString('hex')}/${filename}`;
     const asset = new PhotoAsset({
         _id: id,
         filename,
@@ -1029,7 +1025,15 @@ router.post('/media/:id/complete', auth, adminOnly, mediaUploadRateLimit, async 
             return res.status(422).json({ message: 'The uploaded file could not be verified.' });
         }
 
-        const blob = await headBlob(blobUrl);
+        let blob;
+        try {
+            blob = await headBlob(blobUrl);
+        } catch (blobError) {
+            if (blobError?.name === 'BlobNotFoundError' || blobError?.status === 404) {
+                return res.status(422).json({ message: 'The uploaded file could not be found in storage.' });
+            }
+            throw blobError;
+        }
         if (!blob.size || blob.size > MAX_MEDIA_BYTES) {
             await deleteBlob(blobUrl).catch(() => {});
             return res.status(413).json({ message: 'Choose a valid file smaller than 5 MB.' });
@@ -1091,7 +1095,7 @@ router.post('/media', auth, adminOnly, mediaUploadRateLimit, express.json({ limi
         }
         const contentType = supportedMediaFromBuffer(data);
         if (!contentType) {
-            return res.status(422).json({ message: 'صيغة الصورة غير مدعومة. استخدم JPEG أو PNG أو WebP أو GIF.' });
+            return res.status(422).json({ message: 'صيغة الملف غير مدعومة. استخدم JPEG أو PNG أو WebP أو GIF أو PDF.' });
         }
         const filename = sanitizeMediaFilename(filenameInput, contentType);
         if (!requestOrigin(req)) {
@@ -1112,26 +1116,34 @@ const canAccessMediaAsset = async (user, asset) => {
     if (asset.owner && String(asset.owner) === String(user._id)) return { allowed: true };
 
     const mediaUrlRegex = new RegExp(`(?:^|/)media/${String(asset._id)}/?$`, 'i');
-    if (isGradeAdminRole(user.role)) {
-        const accessible = await MinistryPost.exists({
+    const hasAccessiblePost = async (scopeFilter) => {
+        if (await MinistryPost.exists({ mediaAssetId: asset._id, ...scopeFilter })) {
+            return true;
+        }
+        return Boolean(await MinistryPost.exists({
+            mediaAssetId: null,
             mediaUrl: mediaUrlRegex,
+            ...scopeFilter,
+        }));
+    };
+    if (isGradeAdminRole(user.role)) {
+        const accessible = await hasAccessiblePost({
             $or: [adminScope(user), { audienceMode: 'shared' }, { grade: null }],
         });
-        return { allowed: Boolean(accessible), status: 403 };
+        return { allowed: accessible, status: 403 };
     }
     if (user.role === 'student') {
         if (!user.assignedAdmin) {
             return { allowed: false, status: 403, message: 'Account pending administrator approval.' };
         }
-        const accessible = await MinistryPost.exists({
-            mediaUrl: mediaUrlRegex,
+        const accessible = await hasAccessiblePost({
             published: true,
             $and: [
                 audienceForStudents([user]),
                 { $or: [{ type: { $ne: 'trip' } }, { assignToGroup: { $ne: false } }, { assignedStudents: user._id }] },
             ],
         });
-        return { allowed: Boolean(accessible), status: 403 };
+        return { allowed: accessible, status: 403 };
     }
     if (user.role === 'parent') {
         const children = await getChildren(user).select('_id grade meetingGroup assignedAdmin').lean();
@@ -1139,15 +1151,14 @@ const canAccessMediaAsset = async (user, asset) => {
             return { allowed: false, status: 403, message: 'Parent access requires an approved student link.' };
         }
         const childIds = children.map((child) => child._id);
-        const accessible = await MinistryPost.exists({
-            mediaUrl: mediaUrlRegex,
+        const accessible = await hasAccessiblePost({
             published: true,
             $and: [
                 audienceForStudents(children),
                 { $or: [{ type: { $ne: 'trip' } }, { assignToGroup: { $ne: false } }, { assignedStudents: { $in: childIds } }] },
             ],
         });
-        return { allowed: Boolean(accessible), status: 403 };
+        return { allowed: accessible, status: 403 };
     }
     return { allowed: false, status: 403 };
 };
@@ -1394,8 +1405,11 @@ router.patch('/notification-preferences', auth, async (req, res, next) => {
 });
 
 router.post('/push-token', auth, async (req, res, next) => {
+    if (req.user.role === 'student' && !req.user.assignedAdmin) {
+        return res.status(403).json({ message: 'Account pending administrator approval.' });
+    }
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
-    if (token.length < 20 || token.length > 4096) {
+    if (!/^[\w:-]{20,512}$/.test(token)) {
         return res.status(422).json({ message: 'A valid phone notification token is required.' });
     }
     try {
@@ -1421,8 +1435,11 @@ router.delete('/push-token', auth, async (req, res, next) => {
 });
 
 router.post('/push-fid', auth, async (req, res, next) => {
+    if (req.user.role === 'student' && !req.user.assignedAdmin) {
+        return res.status(403).json({ message: 'Account pending administrator approval.' });
+    }
     const fid = typeof req.body?.fid === 'string' ? req.body.fid.trim() : '';
-    if (fid.length < 20 || fid.length > 4096) {
+    if (!/^[\w:-]{20,512}$/.test(fid)) {
         return res.status(422).json({ message: 'A valid phone notification installation ID is required.' });
     }
     try {
@@ -1451,7 +1468,6 @@ router.get('/students', auth, adminOnly, async (req, res, next) => {
     try {
         const students = await User.find(studentScope(req.user))
             .populate('meetingGroup', 'name')
-            .select('+nationalId')
             .sort({ name: 1 })
             .limit(500)
             .lean();
@@ -1465,7 +1481,6 @@ router.get('/students/unassigned', auth, adminOnly, async (req, res, next) => {
     try {
         const students = await User.find({ ...pendingStudentScope(req.user), assignedAdmin: null })
             .populate('meetingGroup', 'name')
-            .select('+nationalId')
             .sort({ createdAt: -1 })
             .limit(200)
             .lean();
@@ -1522,7 +1537,7 @@ router.post('/students/:id/reject', auth, adminOnly, async (req, res, next) => {
             return res.status(409).json({ message: 'This student is already assigned, rejected, or outside your management scope.' });
         }
         if (blobUrls.length) {
-            await Promise.allSettled(blobUrls.map((url) => deleteBlob(url)));
+            await cleanupCascadeBlobs(blobUrls);
         }
         return res.json({ message: 'Student registration rejected and the account with its personal records was deleted.', id: deletedStudentId });
     } catch (error) {
@@ -1568,7 +1583,7 @@ const deleteStudentHandler = async (req, res, next) => {
             return res.status(404).json({ message: 'User not found or outside your management scope.' });
         }
         if (blobUrls.length) {
-            await Promise.allSettled(blobUrls.map((url) => deleteBlob(url)));
+            await cleanupCascadeBlobs(blobUrls);
         }
         return res.json({ message: 'User and associated personal records were deleted.', id: deletedStudentId });
     } catch (error) {
@@ -1592,6 +1607,7 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Student not found.' });
         const student = await User.findOne({ _id: req.params.id, ...studentScope(req.user) }).select('+nationalId');
         if (!student) return res.status(404).json({ message: 'Student not found.' });
+        const previousGuardianPhone = student.guardianPhone || '';
 
         for (const [field, max] of [['fatherName', 120], ['confessionFather', 160], ['address', 500]]) {
             if (req.body?.[field] !== undefined) {
@@ -1740,6 +1756,12 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
             student.sessionVersion = Number(student.sessionVersion || 0) + 1;
         }
         await student.save();
+        if ((student.guardianPhone || '') !== previousGuardianPhone) {
+            await User.updateMany(
+                { role: 'parent', parentApprovedStudentIds: student._id },
+                { $pull: { parentApprovedStudentIds: student._id } },
+            );
+        }
         return res.json({ message: 'Student profile updated.', user: sanitizeUser(student) });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: 'Email, phone, or login name is already in use.' });
@@ -1952,9 +1974,14 @@ router.get('/ministry/posts', auth, async (req, res, next) => {
         }) : results;
         if (!paginationRequested) return res.json({ data: normalizedResults });
 
-        const orderedResults = upcomingOnly
-            ? normalizedResults.sort((a, b) => nextLiturgyOffsetMinutes(a, new Date()) - nextLiturgyOffsetMinutes(b, new Date()))
-            : normalizedResults;
+        let orderedResults = normalizedResults;
+        if (upcomingOnly) {
+            const now = new Date();
+            orderedResults = normalizedResults
+                .map((post) => ({ post, offset: nextLiturgyOffsetMinutes(post, now) }))
+                .sort((a, b) => a.offset - b.offset)
+                .map(({ post }) => post);
+        }
         const startIndex = upcomingOnly ? (page - 1) * limit : 0;
         const hasMore = orderedResults.length > startIndex + limit;
         return res.json({
@@ -1990,7 +2017,7 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
             return res.status(422).json({ message: 'Trip fee must be a non-negative amount.' });
         }
         const assignToGroup = req.body?.assignToGroup !== false;
-        const assignedStudents = Array.isArray(req.body?.studentIds)
+        const assignedStudents = !assignToGroup && Array.isArray(req.body?.studentIds)
             ? [...new Set(req.body.studentIds.map(String))]
             : [];
         if (type === 'trip' && !assignToGroup && (!assignedStudents.length || assignedStudents.length > 200)) {
@@ -2012,11 +2039,13 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
                 }
             }
         }
+        const normalizedMediaUrl = typeof mediaUrl === 'string' ? mediaUrl.trim() : '';
         const post = await MinistryPost.create({
             type,
             title: title.trim(),
             body: typeof body === 'string' ? body : '',
-            mediaUrl: typeof mediaUrl === 'string' ? mediaUrl.trim() : '',
+            mediaUrl: normalizedMediaUrl,
+            mediaAssetId: extractOwnedMediaAssetId(normalizedMediaUrl, req) || null,
             mediaKind,
             audienceMode: audience.grade ? 'grade' : 'shared',
             grade: audience.grade,
@@ -2161,11 +2190,19 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
         if (req.body?.mediaUrl !== undefined && post.mediaUrl !== previousMediaUrl && !await validMediaUrl(post.mediaUrl, req)) {
             return res.status(422).json({ message: 'Media URL must use HTTPS.' });
         }
+        if (req.body?.mediaUrl !== undefined) {
+            post.mediaAssetId = extractOwnedMediaAssetId(post.mediaUrl, req) || null;
+        }
         await post.save();
         if (previousMediaUrl && post.mediaUrl !== previousMediaUrl) {
             const previousAssetId = extractOwnedMediaAssetId(previousMediaUrl, req);
             if (previousAssetId) {
-                const stillReferenced = await MinistryPost.exists({ mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, previousAssetId))}/?$`, 'i') });
+                const stillReferenced = await MinistryPost.exists({
+                    $or: [
+                        { mediaAssetId: previousAssetId },
+                        { mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, previousAssetId))}/?$`, 'i') },
+                    ],
+                });
                 if (!stillReferenced) {
                     const ownerFilter = isGlobalAdmin(req.user) ? {} : { owner: req.user._id };
                     const oldAsset = await PhotoAsset.findOneAndDelete({ _id: previousAssetId, ...ownerFilter }).lean();
@@ -2196,9 +2233,14 @@ router.delete('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => 
             await session.endSession();
         }
         if (!post) return res.status(404).json({ message: 'Content not found.' });
-        const assetId = extractOwnedMediaAssetId(post.mediaUrl, req);
+        const assetId = post.mediaAssetId ? String(post.mediaAssetId) : extractOwnedMediaAssetId(post.mediaUrl, req);
         if (assetId) {
-            const stillReferenced = await MinistryPost.exists({ mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, assetId))}/?$`, 'i') });
+            const stillReferenced = await MinistryPost.exists({
+                $or: [
+                    { mediaAssetId: assetId },
+                    { mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, assetId))}/?$`, 'i') },
+                ],
+            });
             if (!stillReferenced) {
                 const ownerFilter = isGlobalAdmin(req.user) ? {} : { owner: req.user._id };
                 const asset = await PhotoAsset.findOneAndDelete({ _id: assetId, ...ownerFilter }).lean();
@@ -2455,7 +2497,7 @@ router.post('/attendance', auth, adminOnly, bulkWriteRateLimit, async (req, res,
         })));
         const records = await Attendance.find({
             $or: prepared.map(({ student, date, service }) => ({ student, date, service })),
-        }).populate('student', 'name username');
+        }).populate('student', 'name username').lean();
         return res.status(201).json({ message: 'Attendance saved.', data: records });
     } catch (error) {
         return next(error);
@@ -3164,10 +3206,18 @@ router.get('/contact', (req, res) => {
 
 router.get('/mobile-app/download', (req, res) => {
     const downloadUrl = String(process.env.MOBILE_APP_DOWNLOAD_URL || '').trim();
-    if (!downloadUrl || !/^https:\/\/\S+$/.test(downloadUrl)) {
+    if (!downloadUrl) {
         return res.status(404).json({ message: 'Mobile app download is not configured.' });
     }
-    return res.redirect(302, downloadUrl);
+    try {
+        const parsed = new URL(downloadUrl);
+        if (parsed.protocol !== 'https:' || !parsed.hostname) {
+            return res.status(404).json({ message: 'Mobile app download is not configured.' });
+        }
+        return res.redirect(302, parsed.toString());
+    } catch {
+        return res.status(404).json({ message: 'Mobile app download is not configured.' });
+    }
 });
 
 router.get('/privacy-policy', (req, res) => res.json({

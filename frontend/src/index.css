@@ -19,6 +19,9 @@
     --surface-base: #020617;
     --surface-elevated: #0f172a;
     --surface-subtle: #1e293b;
+    --surface-input: #020617;
+    --accent-cta: #fbbf24;
+    --accent-cta-hover: #fcd34d;
     --border-subtle: rgb(148 163 184 / 0.14);
     --border-strong: rgb(148 163 184 / 0.28);
     --text-primary: #f1f5f9;
@@ -210,10 +213,6 @@
   50% { opacity: 0.75; }
 }
 
-@keyframes spinnerRotate {
-  to { transform: rotate(360deg); }
-}
-
 @layer components {
   .skip-link {
     position: fixed;
@@ -285,34 +284,12 @@
     transition: color 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out, transform 0.2s ease-out, opacity 0.2s ease-out;
   }
 
-  /* Toast animation */
-  .toast-enter {
-    animation: slideInDown 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .toast-exit {
-    animation: slideOutUp 0.3s ease-in both;
-  }
-
-  /* Active link glow */
-  .active-link-glow {
-    box-shadow: 0 0 12px rgb(251 191 36 / 0.2), 0 2px 8px rgb(251 191 36 / 0.1);
-  }
-
   /* Glassmorphic header */
   .glass-header {
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
   }
 
-  /* Scroll snap for public home sections */
-  .scroll-snap-container {
-    scroll-snap-type: y proximity;
-  }
-
-  .scroll-snap-section {
-    scroll-snap-align: start;
-  }
 }
 
 /* Raise dark-mode helper text contrast to meet WCAG 2.2 AA (>= 4.5:1) */
@@ -337,6 +314,9 @@ html[data-theme="light"] {
   --surface-base: #f5f7fb;
   --surface-elevated: #ffffff;
   --surface-subtle: #f1f5f9;
+  --surface-input: #ffffff;
+  --accent-cta: #f59e0b;
+  --accent-cta-hover: #d97706;
   --border-subtle: rgb(15 23 42 / 0.10);
   --border-strong: rgb(15 23 42 / 0.20);
   --text-primary: #0f172a;

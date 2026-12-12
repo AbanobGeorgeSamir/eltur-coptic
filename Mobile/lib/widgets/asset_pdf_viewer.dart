@@ -50,8 +50,8 @@ class _AssetPdfViewerState extends State<AssetPdfViewer> {
           '_',
         );
         final file = File('${dir.path}/$safeName');
-        if (!file.existsSync() || file.lengthSync() == 0) {
-          final data = await rootBundle.load(widget.assetPath);
+        final data = await rootBundle.load(widget.assetPath);
+        if (!file.existsSync() || file.lengthSync() != data.lengthInBytes) {
           final bytes = data.buffer.asUint8List(
             data.offsetInBytes,
             data.lengthInBytes,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
@@ -69,7 +70,11 @@ class EltorCopticApp extends StatelessWidget {
           ),
           locale: const Locale('ar', 'EG'),
           supportedLocales: const [Locale('ar', 'EG'), Locale('en', 'US')],
-          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,

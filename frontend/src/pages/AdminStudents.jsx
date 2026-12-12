@@ -15,7 +15,7 @@ import { useMeetingGroups } from '../hooks/useMeetingGroups';
 const PAGE_SIZE = 24;
 const VISIBILITY_THROTTLE_MS = 30_000;
 
-export default function AdminStudents() {
+export default function AdminStudents({ showToast }) {
   const { user } = useAuth();
   const [students, setStudents] = useState([]);
   const [pendingParents, setPendingParents] = useState([]);
@@ -38,6 +38,7 @@ export default function AdminStudents() {
   const [draft, setDraft] = useState(null);
   const [savingId, setSavingId] = useState('');
   const [loading, setLoading] = useState(true);
+  const [failedAvatars, setFailedAvatars] = useState({});
   const mountedRef = useRef(true);
   const loadRequestIdRef = useRef(0);
   const lastLoadedAtRef = useRef(0);
@@ -138,7 +139,9 @@ export default function AdminStudents() {
     setAssigningId(id);
     try {
       await api.assignStudent(id, meetingGroup);
-      setNotice(meetingGroup ? 'تم ضم الطالب إلى المجموعة.' : 'تم قبول طلب الطالب.');
+      const message = meetingGroup ? 'تم ضم الطالب إلى المجموعة.' : 'تم قبول طلب الطالب.';
+      setNotice(message);
+      showToast?.(message);
       await refresh();
     } catch (requestError) {
       setError(requestError.message);
@@ -177,7 +180,9 @@ export default function AdminStudents() {
       try {
         await api.rejectStudent(student.id);
         setConfirmAction(null);
-        setNotice('تم رفض تسجيل الطالب وحذف الحساب وسجلاته المرتبطة.');
+        const message = 'تم رفض تسجيل الطالب وحذف الحساب وسجلاته المرتبطة.';
+        setNotice(message);
+        showToast?.(message);
         await refresh();
       } catch (requestError) {
         setError(requestError.message);
@@ -191,7 +196,9 @@ export default function AdminStudents() {
     try {
       await api.deleteStudent(student.id);
       setConfirmAction(null);
-      setNotice('تم حذف حساب الطالب وجميع سجلاته بنجاح.');
+      const message = 'تم حذف حساب الطالب وجميع سجلاته بنجاح.';
+      setNotice(message);
+      showToast?.(message);
       await refresh();
     } catch (requestError) {
       setError(requestError.message);
@@ -205,6 +212,7 @@ export default function AdminStudents() {
     setApprovingParent(`${parentId}:${studentId}`);
     try {
       await api.approveParent(parentId, studentId);
+      showToast?.('تم اعتماد ربط ولي الأمر بنجاح.');
       await refresh();
     } catch (requestError) {
       setError(requestError.message);
@@ -226,7 +234,7 @@ export default function AdminStudents() {
       address: student.address || '',
       birthDate: student.birthDate ? new Date(student.birthDate).toISOString().slice(0, 10) : '',
       gender: student.gender || 'male',
-      nationalId: student.nationalId || '',
+      nationalId: '',
       whatsappNumber: student.whatsappNumber || '',
       isDeacon: Boolean(student.isDeacon),
       grade: student.grade || '',
@@ -249,7 +257,8 @@ export default function AdminStudents() {
   const saveStudent = async (event) => {
     event.preventDefault();
     if (!draft || !editingId) return;
-    if (!isValidEgyptianNationalId(draft.nationalId)) {
+    const trimmedNationalId = draft.nationalId.trim();
+    if (trimmedNationalId && !isValidEgyptianNationalId(trimmedNationalId)) {
       setError('أدخل رقماً قومياً مصرياً صحيحاً مكوّناً من 14 رقماً.');
       return;
     }
@@ -262,6 +271,11 @@ export default function AdminStudents() {
         birthDate: draft.birthDate ? new Date(`${draft.birthDate}T12:00:00`).toISOString() : undefined,
         ...(isHigherEducationGrade(draft.grade) ? { country: EGYPT_COUNTRY_NAME } : {}),
       };
+      if (trimmedNationalId) {
+        studentPayload.nationalId = trimmedNationalId;
+      } else {
+        delete studentPayload.nationalId;
+      }
       delete studentPayload.collegeChoice;
       if (draft.grade === (originalStudent?.grade || '')
         && draft.meetingGroup === (originalStudent?.meetingGroup || '')) {
@@ -271,6 +285,7 @@ export default function AdminStudents() {
       await api.updateStudent(editingId, studentPayload);
       setEditingId('');
       setDraft(null);
+      showToast?.('تم حفظ بيانات الطالب بنجاح.');
       await refresh();
     } catch (requestError) {
       setError(requestError.message);
@@ -461,6 +476,7 @@ export default function AdminStudents() {
         </section>
       )}
 
+      <h2 className="sr-only">قائمة الطلاب</h2>
       <div className="grid sm:grid-cols-2 gap-4">
         {paginatedStudents.map((student) => {
           const safeAvatarUrl = resolveSafeMediaUrl(student.picture, API_URL)?.href || '';
@@ -468,8 +484,8 @@ export default function AdminStudents() {
           <article key={student.id} className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700 transition">
             <div>
               <div className="flex items-center gap-3">
-                {safeAvatarUrl ? (
-                  <img src={safeAvatarUrl} alt={`صورة ${student.name}`} width={56} height={56} loading="lazy" className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
+                {safeAvatarUrl && !failedAvatars[student.id] ? (
+                  <img src={safeAvatarUrl} alt={`صورة ${student.name}`} width={56} height={56} loading="lazy" onError={() => setFailedAvatars((current) => ({ ...current, [student.id]: true }))} className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
                 ) : (
                   <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-amber-500/10 text-xl font-bold text-amber-300">
                     {student.name?.slice(0, 1)}
@@ -577,7 +593,9 @@ export default function AdminStudents() {
                     ].map(([key, label, type]) => (
                       <label key={key} className="block text-xs text-slate-400">{label}
                         <input
-                          required={key !== 'whatsappNumber' && key !== 'email'}
+                          required={key !== 'whatsappNumber' && key !== 'email' && key !== 'nationalId'}
+                          dir={key === 'phone' || key === 'guardianPhone' || key === 'whatsappNumber' || key === 'email' || key === 'nationalId' ? 'ltr' : undefined}
+                          placeholder={key === 'nationalId' ? (student.nationalId || undefined) : undefined}
                           autoComplete={key === 'nationalId' ? 'off' : undefined}
                           spellCheck={key === 'nationalId' ? false : undefined}
                           maxLength={key === 'nationalId' ? 14 : undefined}
@@ -589,7 +607,7 @@ export default function AdminStudents() {
                         />
                       </label>
                     ))}
-                    <label className="block text-xs text-slate-400 sm:col-span-2">اهتماماتك
+                    <label className="block text-xs text-slate-400 sm:col-span-2">اهتمامات الطالب
                       <textarea
                         maxLength={500}
                         rows={3}

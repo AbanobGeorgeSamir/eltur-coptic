@@ -352,5 +352,5 @@ const Map<String, List<String>> egyptPlacesByGovernorate = {
   ],
 };
 
-const Set<String> higherEducationGrades = {'university', 'expatriates'};
+const Set<String> higherEducationGrades = {"university", "expatriates"};
 bool isHigherEducationGrade(String grade) => higherEducationGrades.contains(grade);

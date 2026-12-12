@@ -24,6 +24,7 @@ export default function Agpeya() {
   const [readerSlow, setReaderSlow] = useState(false);
   const iframeRef = useRef(null);
   const selected = prayers.find((prayer) => prayer.id === selectedPrayer);
+  const standaloneReaderUrl = selected ? `${agpeyaReaderUrl}#page=${selected.page}` : agpeyaReaderUrl;
 
   useEffect(() => {
     const handleMessage = (event) => {
@@ -106,7 +107,7 @@ export default function Agpeya() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {selected && <button type="button" onClick={() => setSelectedPrayer(null)} className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400">عرض الكتاب كاملاً</button>}
-            <a href={agpeyaReaderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400">
+            <a href={standaloneReaderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400">
               <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
               فتح في صفحة مستقلة
             </a>
@@ -118,7 +119,7 @@ export default function Agpeya() {
               <p>{readerSlow ? 'يستغرق تحميل العارض وقتاً أطول من المعتاد. يمكنك فتح الكتاب في صفحة مستقلة أو تنزيله مباشرة.' : 'جارٍ تحميل كتاب الأجبية...'}</p>
               {readerSlow && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <a href={agpeyaReaderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400">
+                  <a href={standaloneReaderUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400">
                     <ExternalLink aria-hidden="true" className="h-4 w-4" />
                     فتح العارض في صفحة مستقلة
                   </a>
@@ -134,7 +135,6 @@ export default function Agpeya() {
             ref={iframeRef}
             title={selected ? `${selected.name} في الأجبية` : 'كتاب الأجبية'}
             src={agpeyaReaderUrl}
-            sandbox="allow-scripts allow-same-origin"
             onLoad={handleIframeLoad}
             loading="lazy"
             className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-slate-950"

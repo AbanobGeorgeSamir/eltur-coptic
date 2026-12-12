@@ -54,15 +54,15 @@ class _FeaturedVerseScreenState extends State<FeaturedVerseScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
       await ApiService.updateFeaturedVerse(
-        text: _textController.text,
-        reference: _referenceController.text,
+        text: _textController.text.trim(),
+        reference: _referenceController.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

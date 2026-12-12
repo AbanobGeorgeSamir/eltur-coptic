@@ -71,7 +71,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
     return verses
         .whereType<Map<String, dynamic>>()
         .where((verse) {
-          final number = verse['number'] as int? ?? 0;
+          final number = (verse['number'] as num?)?.toInt() ?? 0;
           return number >= start && number <= end;
         })
         .map((verse) => '${verse['number']} ${verse['text']}')
@@ -132,7 +132,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
         _bookId = bookId;
         _testament = _book.testament;
         _bookData = data;
-        _chapterNumber = chapter['chapter'] as int? ?? 1;
+        _chapterNumber = (chapter['chapter'] as num?)?.toInt() ?? 1;
         _startVerse = start;
         _endVerse = end;
         _wholeChapter = start == 1 && end == verseCount;
@@ -173,7 +173,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
             .firstWhere((item) => item.id == bookId)
             .testament;
         _bookData = data;
-        _chapterNumber = firstChapter['chapter'] as int? ?? 1;
+        _chapterNumber = (firstChapter['chapter'] as num?)?.toInt() ?? 1;
         _startVerse = 1;
         _endVerse = verseCount;
         _wholeChapter = true;
@@ -384,7 +384,8 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                     decoration: const InputDecoration(labelText: 'الإصحاح'),
                     items: _chapters
                         .whereType<Map<String, dynamic>>()
-                        .map((chapter) => chapter['chapter'] as int)
+                        .map((chapter) => (chapter['chapter'] as num?)?.toInt())
+                        .whereType<int>()
                         .map(
                           (number) => DropdownMenuItem(
                             value: number,
@@ -426,7 +427,8 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                             ),
                             items: _verses
                                 .whereType<Map<String, dynamic>>()
-                                .map((verse) => verse['number'] as int)
+                                .map((verse) => (verse['number'] as num?)?.toInt())
+                                .whereType<int>()
                                 .map(
                                   (number) => DropdownMenuItem(
                                     value: number,
@@ -456,7 +458,8 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                             ),
                             items: _verses
                                 .whereType<Map<String, dynamic>>()
-                                .map((verse) => verse['number'] as int)
+                                .map((verse) => (verse['number'] as num?)?.toInt())
+                                .whereType<int>()
                                 .where((number) => number >= _startVerse)
                                 .map(
                                   (number) => DropdownMenuItem(
@@ -482,7 +485,6 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                     controller: _textController,
                     maxLength: 20000,
                     maxLines: 8,
-                    onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       labelText: 'النص المنشور — يمكنك اختصار جزء من الآية',
                       alignLabelWithHint: true,
@@ -513,39 +515,52 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                         : const Icon(Icons.publish),
                     label: Text(_saving ? 'جارٍ النشر…' : 'حفظ ونشر القراءة'),
                   ),
-                  if (_textController.text.trim().isNotEmpty) ...[
-                    const SizedBox(height: 20),
-                    Card(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppTheme.darkCardSurface
-                          : const Color(0xFFFFFAF0),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'معاينة القراءة اليومية',
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _textController,
+                    builder: (context, value, _) {
+                      if (value.text.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: Card(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? AppTheme.darkCardSurface
+                              : const Color(0xFFFFFAF0),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'معاينة القراءة اليومية',
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  _reference,
+                                  style: TextStyle(
+                                    color: AppTheme.textSecondary(context),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  value.text,
+                                  style: const TextStyle(
+                                    fontSize: 19,
+                                    height: 1.8,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              _reference,
-                              style: TextStyle(color: AppTheme.textSecondary(context)),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _textController.text,
-                              style: const TextStyle(fontSize: 19, height: 1.8),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

@@ -88,11 +88,16 @@ const userSchema = new mongoose.Schema({
 });
 
 userSchema.index({ role: 1, assignedAdmin: 1 });
+userSchema.index({ role: 1, assignedAdmin: 1, grade: 1, createdAt: -1 });
 userSchema.index({ role: 1, grade: 1, meetingGroup: 1 });
 userSchema.index({ guardianPhone: 1 });
 userSchema.index({ pushTokens: 1 });
 userSchema.index({ pushFids: 1 });
 userSchema.index({ parentApprovedStudentIds: 1 });
+userSchema.index(
+    { isActive: 1, 'notificationPreferences.verseUpdates': 1 },
+    { partialFilterExpression: { 'pushTokens.0': { $exists: true } } },
+);
 userSchema.index(
     { grade: 1 },
     {

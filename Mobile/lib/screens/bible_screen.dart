@@ -265,9 +265,7 @@ class _BibleScreenState extends State<BibleScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: Theme.of(context).brightness == Brightness.dark
-            ? AppTheme.darkBackground
-            : Colors.white,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: Text(
             '${book.name} · ${_arabicizeDigits(_chapterNumber)}',
@@ -316,9 +314,14 @@ class _BibleScreenState extends State<BibleScreen> {
                   ),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
-                children: [
+            : CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                   if (_showControls)
                     Card(
                       child: Padding(
@@ -387,35 +390,48 @@ class _BibleScreenState extends State<BibleScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: DropdownButtonFormField<int>(
-                                    key: ValueKey(
-                                      'bible-chapter-$_bookId-$_chapterNumber',
-                                    ),
-                                    initialValue: _chapterNumber,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'الإصحاح',
-                                    ),
-                                    items: _chapters
-                                        .whereType<Map<String, dynamic>>()
-                                        .map(
-                                          (chapter) =>
-                                              (chapter['chapter'] as num?)?.toInt(),
-                                        )
-                                        .whereType<int>()
-                                        .map(
-                                          (number) => DropdownMenuItem(
-                                            value: number,
-                                            child: Text('$number'),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) => setState(() {
-                                      _chapterNumber = value ?? 1;
-                                      _selectedVerse = 'all';
-                                      _searchController.clear();
-                                      _filteredVerses = _computeVisibleVerses();
-                                    }),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final chapterNumbers = _chapters
+                                          .whereType<Map<String, dynamic>>()
+                                          .map(
+                                            (chapter) =>
+                                                (chapter['chapter'] as num?)
+                                                    ?.toInt(),
+                                          )
+                                          .whereType<int>()
+                                          .toList();
+                                      return DropdownButtonFormField<int>(
+                                        key: ValueKey(
+                                          'bible-chapter-$_bookId-$_chapterNumber',
+                                        ),
+                                        initialValue:
+                                            chapterNumbers.contains(
+                                              _chapterNumber,
+                                            )
+                                            ? _chapterNumber
+                                            : null,
+                                        isExpanded: true,
+                                        decoration: const InputDecoration(
+                                          labelText: 'الإصحاح',
+                                        ),
+                                        items: chapterNumbers
+                                            .map(
+                                              (number) => DropdownMenuItem(
+                                                value: number,
+                                                child: Text('$number'),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (value) => setState(() {
+                                          _chapterNumber = value ?? 1;
+                                          _selectedVerse = 'all';
+                                          _searchController.clear();
+                                          _filteredVerses =
+                                              _computeVisibleVerses();
+                                        }),
+                                      );
+                                    },
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -496,9 +512,7 @@ class _BibleScreenState extends State<BibleScreen> {
                     ),
                   if (_showDailyReading)
                     Card(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppTheme.darkCardSurface
-                          : const Color(0xFFFFFAF0),
+                      color: LiturgicalThemeExtension.of(context).paper,
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -662,76 +676,103 @@ class _BibleScreenState extends State<BibleScreen> {
                       ),
                     ),
                   ],
+                        ],
+                      ),
+                    ),
+                  ),
                   if (_filteredVerses.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('لا توجد آيات مطابقة.'),
+                    const SliverPadding(
+                      padding: EdgeInsets.fromLTRB(8, 0, 8, 24),
+                      sliver: SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Text('لا توجد آيات مطابقة.'),
+                        ),
+                      ),
                     )
                   else if (_searchController.text.trim().isNotEmpty)
-                    ..._filteredVerses.map((verse) {
-                      final chapter = verse['chapter'] ?? _chapterNumber;
-                      final number = verse['number'] ?? '';
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${book.name} $chapter:$number',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                      sliver: SliverList.builder(
+                        itemCount: _filteredVerses.length,
+                        itemBuilder: (context, index) {
+                          final verse = _filteredVerses[index];
+                          final chapter = verse['chapter'] ?? _chapterNumber;
+                          final number = verse['number'] ?? '';
+                          return Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${book.name} $chapter:$number',
+                                    style: TextStyle(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SelectableText(
+                                    verse['text']?.toString() ?? '',
+                                    textAlign: TextAlign.justify,
+                                    scrollPhysics:
+                                        const NeverScrollableScrollPhysics(),
+                                    style: GoogleFonts.amiri(
+                                      fontSize: 24,
+                                      height: 1.8,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurface,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(height: 6),
-                              SelectableText(
-                                verse['text']?.toString() ?? '',
-                                textAlign: TextAlign.justify,
-                                scrollPhysics:
-                                    const NeverScrollableScrollPhysics(),
-                                style: GoogleFonts.amiri(
-                                  fontSize: 24,
-                                  height: 1.8,
-                                  color: Theme.of(context).colorScheme.onSurface,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    })
+                            ),
+                          );
+                        },
+                      ),
+                    )
                   else
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
-                      child: SelectableText.rich(
-                        TextSpan(
-                          style: GoogleFonts.amiri(
-                            fontSize: 29,
-                            height: 1.9,
-                            color: Theme.of(context).colorScheme.onSurface,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 24),
+                      sliver: SliverToBoxAdapter(
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 20),
+                          child: SelectableText.rich(
+                            TextSpan(
+                              style: GoogleFonts.amiri(
+                                fontSize: 29,
+                                height: 1.9,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                              children: _filteredVerses.indexed.expand((entry) {
+                                final (index, verse) = entry;
+                                final number = verse['number'] ?? '';
+                                return [
+                                  TextSpan(
+                                    text: '$number\u00a0',
+                                    style: GoogleFonts.amiri(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        '${verse['text']?.toString() ?? ''}${index == _filteredVerses.length - 1 ? '' : '\n'}',
+                                  ),
+                                ];
+                              }).toList(),
+                            ),
+                            textAlign: TextAlign.justify,
+                            scrollPhysics: const NeverScrollableScrollPhysics(),
                           ),
-                          children: _filteredVerses.indexed.expand((entry) {
-                            final (index, verse) = entry;
-                            final number = verse['number'] ?? '';
-                            return [
-                              TextSpan(
-                                text: '$number\u00a0',
-                                style: GoogleFonts.amiri(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                              TextSpan(
-                                text:
-                                    '${verse['text']?.toString() ?? ''}${index == _filteredVerses.length - 1 ? '' : '\n'}',
-                              ),
-                            ];
-                          }).toList(),
                         ),
-                        textAlign: TextAlign.justify,
-                        scrollPhysics: const NeverScrollableScrollPhysics(),
                       ),
                     ),
                 ],

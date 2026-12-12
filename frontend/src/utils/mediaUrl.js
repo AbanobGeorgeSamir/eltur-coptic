@@ -1,9 +1,25 @@
 const ALLOWED_BLOB_SUFFIX = '.blob.vercel-storage.com';
 
+function getConfiguredBlobHost() {
+  const configured = typeof import.meta !== 'undefined' && import.meta.env?.VITE_BLOB_HOST
+    ? String(import.meta.env.VITE_BLOB_HOST).trim().toLowerCase()
+    : '';
+  if (!configured) return '';
+  try {
+    return configured.includes('://') ? new URL(configured).hostname.toLowerCase() : configured.replace(/\/.*$/, '');
+  } catch {
+    return '';
+  }
+}
+
 function isAllowedMediaHost(hostname, trustedHosts) {
   const normalized = String(hostname || '').toLowerCase();
   if (!normalized) return false;
   if (trustedHosts.has(normalized)) return true;
+  const configuredBlobHost = getConfiguredBlobHost();
+  if (configuredBlobHost) {
+    return normalized === configuredBlobHost;
+  }
   return normalized.length > ALLOWED_BLOB_SUFFIX.length
     && normalized.endsWith(ALLOWED_BLOB_SUFFIX);
 }

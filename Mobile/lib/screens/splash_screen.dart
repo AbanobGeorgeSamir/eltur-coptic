@@ -59,7 +59,8 @@ class _SplashScreenState extends State<SplashScreen>
     final minimumSplashDuration = Future<void>.delayed(
       const Duration(milliseconds: 700),
     );
-    if (AuthService.token != null && AuthService.token!.isNotEmpty) {
+    final token = AuthService.token;
+    if (token != null && token.isNotEmpty) {
       try {
         ApiService.suppressUnauthorizedCallback = true;
         final user = await ApiService.getCurrentUser(
@@ -67,7 +68,7 @@ class _SplashScreenState extends State<SplashScreen>
         );
         await AuthService.saveSession(
           UserModel.fromJson(user),
-          AuthService.token!,
+          token,
         );
       } on ApiResponseException catch (error) {
         if (error.statusCode == 401 || error.statusCode == 403) {

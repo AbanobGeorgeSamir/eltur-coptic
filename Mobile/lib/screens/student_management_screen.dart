@@ -79,9 +79,89 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       error.toString().replaceFirst('Exception: ', '');
 
   Future<void> _assign(UserModel student) async {
+    String? selectedGroupId;
+    final adminMeetingGroup = AuthService.currentUser?.meetingGroup ?? '';
+    if (adminMeetingGroup.isEmpty && student.grade.isNotEmpty) {
+      try {
+        final groups = await ApiService.getAdminMeetingGroups(
+          student.grade,
+          includeInactive: false,
+        );
+        if (!mounted) return;
+        final activeGroups = groups
+            .where((group) => (group['id']?.toString() ?? '').isNotEmpty)
+            .toList();
+        if (activeGroups.isNotEmpty) {
+          var chosenId = activeGroups.first['id']?.toString() ?? '';
+          final confirmedGroupId = await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => StatefulBuilder(
+              builder: (dialogContext, setDialogState) => AlertDialog(
+                scrollable: true,
+                title: const Text('اختيار الاجتماع الفرعي'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('اختر الاجتماع الفرعي لضم ${student.name}:'),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: chosenId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'الاجتماع الفرعي',
+                        prefixIcon: Icon(Icons.groups_outlined),
+                      ),
+                      items: activeGroups
+                          .map(
+                            (group) => DropdownMenuItem<String>(
+                              value: group['id']?.toString() ?? '',
+                              child: Text(
+                                group['name']?.toString() ?? '',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => chosenId = value);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('إلغاء'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, chosenId),
+                    child: const Text('قبول وضم'),
+                  ),
+                ],
+              ),
+            ),
+          );
+          if (confirmedGroupId == null || !mounted) return;
+          selectedGroupId = confirmedGroupId;
+        }
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(_message(error))));
+        }
+        return;
+      }
+    }
     setState(() => _assigningStudentId = student.id);
     try {
-      await ApiService.assignStudent(student.id);
+      await ApiService.assignStudent(
+        student.id,
+        meetingGroup: selectedGroupId,
+      );
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -106,7 +186,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
         scrollable: true,
         title: const Text('رفض طلب التسجيل؟'),
         content: Text(
-          'سيُعطّل حساب ${student.name} ويُؤرشف طلبه. ستظل بياناته محفوظة ويمكن مراجعتها لاحقًا.',
+          'سيُحذف حساب ${student.name} وجميع سجلاته نهائيًا. لا يمكن التراجع عن ذلك.',
         ),
         actions: [
           TextButton(
@@ -128,7 +208,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم رفض الطلب وأرشفة الحساب.')),
+          const SnackBar(content: Text('تم رفض الطلب وحذف الحساب والسجلات نهائيًا.')),
         );
       }
     } catch (error) {
@@ -410,39 +490,49 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                       ),
                       SizedBox(
                         width: fieldWidth,
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey('filter-college-$_filterCollege'),
-                          initialValue: _filterCollege,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'تصفية حسب الكلية',
-                            prefixIcon: Icon(Icons.account_balance_outlined),
-                          ),
-                          items: [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('كل الكليات'),
-                            ),
-                            ...{
+                        child: Builder(
+                          builder: (context) {
+                            final collegeOptions = {
                               ...colleges.where(
                                 (college) => college != otherCollegeLabel,
                               ),
                               ..._students
                                   .map((student) => student.college)
                                   .where((college) => college.isNotEmpty),
-                            }.map(
-                              (college) => DropdownMenuItem(
-                                value: college,
-                                child: Text(
-                                  college,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                            };
+                            return DropdownButtonFormField<String>(
+                              key: ValueKey('filter-college-$_filterCollege'),
+                              initialValue:
+                                  collegeOptions.contains(_filterCollege)
+                                  ? _filterCollege
+                                  : '',
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'تصفية حسب الكلية',
+                                prefixIcon: Icon(
+                                  Icons.account_balance_outlined,
                                 ),
                               ),
-                            ),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _filterCollege = value ?? ''),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('كل الكليات'),
+                                ),
+                                ...collegeOptions.map(
+                                  (college) => DropdownMenuItem(
+                                    value: college,
+                                    child: Text(
+                                      college,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _filterCollege = value ?? ''),
+                            );
+                          },
                         ),
                       ),
                       SizedBox(
@@ -484,7 +574,9 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                           key: ValueKey(
                             'filter-city-$_filterGovernorate-$_filterCity',
                           ),
-                          initialValue: _filterCity,
+                          initialValue: filterCityOptions.contains(_filterCity)
+                              ? _filterCity
+                              : '',
                           isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'المدينة أو الحي أو المركز',
@@ -1060,7 +1152,7 @@ class _StudentEditorState extends State<_StudentEditor> {
       'guardianPhone': TextEditingController(text: student.parentPhone),
       'whatsappNumber': TextEditingController(text: student.whatsappNumber),
       'address': TextEditingController(text: student.address),
-      'nationalId': TextEditingController(text: student.nationalId),
+      'nationalId': TextEditingController(),
     });
     _gender = student.gender == 'female' ? 'female' : 'male';
     _isDeacon = student.isDeacon;
@@ -1113,7 +1205,8 @@ class _StudentEditorState extends State<_StudentEditor> {
     try {
       final result = await ApiService.updateUser(widget.student.id, {
         for (final entry in _controllers.entries)
-          entry.key: entry.value.text.trim(),
+          if (entry.key != 'nationalId' || entry.value.text.trim().isNotEmpty)
+            entry.key: entry.value.text.trim(),
         'gender': _gender,
         'isDeacon': _isDeacon,
         'birthDate': DateTime(
@@ -1172,7 +1265,12 @@ class _StudentEditorState extends State<_StudentEditor> {
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    8,
+                    16,
+                    24 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
                   children: [
                     _field('name', 'الاسم رباعي', required: true),
                     _field(
@@ -1209,9 +1307,12 @@ class _StudentEditorState extends State<_StudentEditor> {
                     _field(
                       'nationalId',
                       'الرقم القومي (14 رقمًا)',
-                      required: true,
+                      required: false,
                       keyboardType: TextInputType.number,
                       maxLength: 14,
+                      hintText: widget.student.nationalId.isNotEmpty
+                          ? widget.student.nationalId
+                          : null,
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
@@ -1362,6 +1463,7 @@ class _StudentEditorState extends State<_StudentEditor> {
     TextInputType? keyboardType,
     int? maxLength,
     int maxLines = 1,
+    String? hintText,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextFormField(
@@ -1378,11 +1480,13 @@ class _StudentEditorState extends State<_StudentEditor> {
               key == 'nationalId'
           ? TextDirection.ltr
           : TextDirection.rtl,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: label, hintText: hintText),
       validator: (value) {
         final text = value?.trim() ?? '';
         if (required && text.isEmpty) return 'هذا الحقل مطلوب.';
-        if (key == 'nationalId' && !RegExp(r'^\d{14}$').hasMatch(text)) {
+        if (key == 'nationalId' &&
+            text.isNotEmpty &&
+            !RegExp(r'^\d{14}$').hasMatch(text)) {
           return 'يجب أن يتكون الرقم القومي من 14 رقمًا.';
         }
         if (key == 'email' &&

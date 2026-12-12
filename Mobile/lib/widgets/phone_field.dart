@@ -103,6 +103,7 @@ class _PhoneFieldState extends State<PhoneField> {
             Flexible(
               flex: 5,
               child: DropdownButtonFormField<String>(
+                key: ValueKey('phone-country-$_countryName'),
                 initialValue: _countryName,
                 isExpanded: true,
                 decoration: const InputDecoration(

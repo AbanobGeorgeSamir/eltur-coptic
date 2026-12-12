@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL, api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
@@ -41,7 +41,18 @@ export default function Profile({ showToast }) {
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const savingRef = useRef(false);
   const safePictureUrl = resolveSafeMediaUrl(user?.picture, API_URL)?.href || '';
+
+  useEffect(() => {
+    savingRef.current = saving;
+  }, [saving]);
+
+  useEffect(() => {
+    if (!savingRef.current && user) {
+      setForm(initialForm(user));
+    }
+  }, [user?.id, user?.updatedAt]);
 
   useEffect(() => {
     setPictureFailed(false);

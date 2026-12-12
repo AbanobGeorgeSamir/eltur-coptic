@@ -130,35 +130,37 @@ class _MinistryFeedState extends State<MinistryFeed> {
     }
   }
 
+  static const List<String> _weekdays = [
+    'الاثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  static const List<String> _months = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ];
+
   String _eventLabel(String value) {
     final date = DateTime.tryParse(value);
     if (date == null) return 'التاريخ غير محدد';
     final local = date.toLocal();
-    const weekdays = [
-      'الاثنين',
-      'الثلاثاء',
-      'الأربعاء',
-      'الخميس',
-      'الجمعة',
-      'السبت',
-      'الأحد',
-    ];
-    const months = [
-      'يناير',
-      'فبراير',
-      'مارس',
-      'أبريل',
-      'مايو',
-      'يونيو',
-      'يوليو',
-      'أغسطس',
-      'سبتمبر',
-      'أكتوبر',
-      'نوفمبر',
-      'ديسمبر',
-    ];
     final dayLabel =
-        '${weekdays[local.weekday - 1]}، ${local.day} ${months[local.month - 1]} ${local.year}';
+        '${_weekdays[local.weekday - 1]}، ${local.day} ${_months[local.month - 1]} ${local.year}';
     if (!value.contains('T')) return dayLabel;
     final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final minute = local.minute.toString().padLeft(2, '0');
@@ -190,30 +192,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
   }
 
   String _scheduleDateLabel(DateTime date) {
-    const weekdays = [
-      'الاثنين',
-      'الثلاثاء',
-      'الأربعاء',
-      'الخميس',
-      'الجمعة',
-      'السبت',
-      'الأحد',
-    ];
-    const months = [
-      'يناير',
-      'فبراير',
-      'مارس',
-      'أبريل',
-      'مايو',
-      'يونيو',
-      'يوليو',
-      'أغسطس',
-      'سبتمبر',
-      'أكتوبر',
-      'نوفمبر',
-      'ديسمبر',
-    ];
-    return '${weekdays[date.weekday - 1]}، ${date.day} ${months[date.month - 1]} ${date.year}';
+    return '${_weekdays[date.weekday - 1]}، ${date.day} ${_months[date.month - 1]} ${date.year}';
   }
 
   Future<void> _downloadImage(String value) async {
@@ -529,108 +508,117 @@ class _MinistryFeedState extends State<MinistryFeed> {
               )
             : RefreshIndicator(
                 onRefresh: _load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    if (widget.header != null) widget.header!,
-                    if (_isSchedule) ...[
-                      Container(
-                        width: double.infinity,
+                child: _isSchedule
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(
-                            alpha: 0.08,
-                          ),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.primary.withValues(
-                              alpha: 0.2,
+                        children: [
+                          if (widget.header != null) widget.header!,
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: 0.08),
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.primary
+                                    .withValues(alpha: 0.2),
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                const Expanded(
+                                  child: Text(
+                                    'المواعيد القادمة تظهر أولاً. اسحب الصفحة للأسفل لتحديث القائمة.',
+                                    style: TextStyle(height: 1.5),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            const Expanded(
-                              child: Text(
-                                'المواعيد القادمة تظهر أولاً. اسحب الصفحة للأسفل لتحديث القائمة.',
-                                style: TextStyle(height: 1.5),
+                          const SizedBox(height: 16),
+                          if (permanentSchedules.isNotEmpty) ...[
+                            Text(
+                              'القداسات الدائمة (${permanentSchedules.length})',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
+                            const SizedBox(height: 8),
+                            ...permanentSchedules.map(_postCard),
+                            const SizedBox(height: 12),
                           ],
-                        ),
+                          Text(
+                            'المواعيد القادمة',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (upcomingSchedules.isEmpty)
+                            const Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Text('لا توجد مواعيد قادمة حالياً.'),
+                              ),
+                            ),
+                          ...upcomingSchedules.map(_postCard),
+                          if (previousSchedules.isNotEmpty)
+                            ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              childrenPadding: const EdgeInsets.only(bottom: 8),
+                              title: Text(
+                                'المواعيد السابقة (${previousSchedules.length})',
+                              ),
+                              children: previousSchedules.map(_postCard).toList(),
+                            ),
+                          if (undatedSchedules.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              'مواعيد تحتاج إلى تحديد التاريخ (${undatedSchedules.length})',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textSecondary(context),
+                              ),
+                            ),
+                            ...undatedSchedules.map(_postCard),
+                          ],
+                        ],
+                      )
+                    : ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        itemCount:
+                            (widget.header != null ? 1 : 0) +
+                            (_posts.isEmpty ? 1 : _posts.length),
+                        itemBuilder: (context, index) {
+                          final headerOffset = widget.header != null ? 1 : 0;
+                          if (widget.header != null && index == 0) {
+                            return widget.header!;
+                          }
+                          if (_posts.isEmpty) {
+                            return const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 40),
+                              child: Center(
+                                child: Text('لا يوجد محتوى منشور حالياً.'),
+                              ),
+                            );
+                          }
+                          return _postCard(_posts[index - headerOffset]);
+                        },
                       ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (!_isSchedule && _posts.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: Text('لا يوجد محتوى منشور حالياً.'),
-                        ),
-                      ),
-                    if (_isSchedule) ...[
-                      if (permanentSchedules.isNotEmpty) ...[
-                        Text(
-                          'القداسات الدائمة (${permanentSchedules.length})',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        ...permanentSchedules.map(_postCard),
-                        const SizedBox(height: 12),
-                      ],
-                      Text(
-                        'المواعيد القادمة',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      if (upcomingSchedules.isEmpty)
-                        const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('لا توجد مواعيد قادمة حالياً.'),
-                          ),
-                        ),
-                      ...upcomingSchedules.map(_postCard),
-                      if (previousSchedules.isNotEmpty)
-                        ExpansionTile(
-                          tilePadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                          ),
-                          childrenPadding: const EdgeInsets.only(bottom: 8),
-                          title: Text(
-                            'المواعيد السابقة (${previousSchedules.length})',
-                          ),
-                          children: previousSchedules.map(_postCard).toList(),
-                        ),
-                      if (undatedSchedules.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          'مواعيد تحتاج إلى تحديد التاريخ (${undatedSchedules.length})',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textSecondary(context),
-                          ),
-                        ),
-                        ...undatedSchedules.map(_postCard),
-                      ],
-                    ] else
-                      ..._posts.map(_postCard),
-                  ],
-                ),
               ),
         ),
       ),

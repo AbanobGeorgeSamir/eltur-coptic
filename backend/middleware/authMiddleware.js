@@ -46,6 +46,10 @@ const authMiddleware = async (req, res, next) => {
         });
     }
 
+    if (typeof payload.userId !== 'string' || !/^[a-f\d]{24}$/i.test(payload.userId)) {
+        return res.status(401).json({ message: 'Unauthorized. Please login again.' });
+    }
+
     try {
         const userQuery = User.findById(payload.userId);
         const user = userQuery && typeof userQuery.select === 'function'

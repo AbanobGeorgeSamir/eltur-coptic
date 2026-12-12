@@ -29,17 +29,21 @@ export default function Modal({
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const triggerRefRef = useRef(triggerRef);
+  const returnFocusRefRef = useRef(returnFocusRef);
   const pointerDownOnScrimRef = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    triggerRefRef.current = triggerRef;
+    returnFocusRefRef.current = returnFocusRef;
+  }, [onClose, triggerRef, returnFocusRef]);
 
   useEffect(() => {
     if (!open) return undefined;
 
-    const requestedReturnTarget = returnFocusRef?.current;
-    const triggerTarget = triggerRef?.current;
+    const requestedReturnTarget = returnFocusRefRef.current?.current;
+    const triggerTarget = triggerRefRef.current?.current;
     previousFocusRef.current = requestedReturnTarget || triggerTarget || document.activeElement;
     if (openModalCount === 0) {
       savedBodyOverflow = document.body.style.overflow;
@@ -110,7 +114,7 @@ export default function Modal({
         document.getElementById('main-content')?.focus();
       }
     };
-  }, [open, triggerRef, returnFocusRef]);
+  }, [open]);
 
   if (!open) return null;
 

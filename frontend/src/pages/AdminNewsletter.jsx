@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../services/api';
+import { API_URL as API_BASE_URL, api } from '../services/api';
+import { resolveSafeMediaUrl } from '../utils/mediaUrl';
 import PostMedia from '../components/PostMedia';
 import { uploadMediaFile } from '../utils/uploadMediaFile';
 import { useAuth } from '../contexts/useAuth';
@@ -59,7 +60,20 @@ export default function AdminNewsletter({ showToast }) {
       if (editingId && audienceNeedsReview && !audienceReviewed) {
         throw new Error('يُرجى مراجعة نطاق المرحلة لهذا المحتوى القديم وتأكيده قبل الحفظ.');
       }
-      const uploadedUrl = attachmentFile ? await uploadMediaFile(attachmentFile) : mediaUrl;
+      const trimmedMediaUrl = mediaUrl.trim();
+      let uploadedUrl = '';
+      if (attachmentFile) {
+        uploadedUrl = await uploadMediaFile(attachmentFile);
+      } else if (trimmedMediaUrl) {
+        if (trimmedMediaUrl.toLowerCase().startsWith('blob:')) {
+          throw new Error('لا يمكن استخدام رابط blob مباشرة. يرجى رفع الملف من جهازك أو إدخال رابط HTTPS موثوق.');
+        }
+        const safeUrl = resolveSafeMediaUrl(trimmedMediaUrl, API_BASE_URL);
+        if (!safeUrl || safeUrl.protocol === 'blob:') {
+          throw new Error('رابط المرفق غير صالح أو من نطاق غير موثوق. استخدم رابط HTTPS موثوق أو ارفع الملف من جهازك.');
+        }
+        uploadedUrl = safeUrl.href;
+      }
       const payload = { type, title, body, eventAt: eventAt || undefined, mediaUrl: uploadedUrl, mediaKind };
       const audienceChanged = !editingId || !originalAudience
         || audience.grade !== originalAudience.grade
@@ -124,8 +138,8 @@ export default function AdminNewsletter({ showToast }) {
       <div><h1 className="text-2xl font-bold text-white">إدارة الإعلانات ودروس مدارس الأحد</h1><p className="text-sm text-slate-400 mt-1">الإعلانات ودروس مدارس الأحد المنشورة من حسابك.</p></div>
       <form onSubmit={submit} className="bg-slate-900 border border-slate-800 p-5 md:p-6 rounded-2xl space-y-4">
         <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="post-audience" />
-        {audienceNeedsReview && <label className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm leading-6 text-amber-100">
-          <input type="checkbox" checked={audienceReviewed} onChange={(event) => setAudienceReviewed(event.target.checked)} className="mt-1 accent-amber-400" />
+        {audienceNeedsReview && <label className="flex min-h-11 items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm leading-6 text-amber-100">
+          <input type="checkbox" checked={audienceReviewed} onChange={(event) => setAudienceReviewed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
           <span>هذا محتوى قديم بلا نطاق مرحلة محفوظ. راجع المرحلة والاجتماع أعلاه، ثم أكد النطاق قبل حفظه. اختيار كل المراحل يجعله محتوى مشتركًا.</span>
         </label>}
         <label className="block text-sm text-slate-300">نوع المحتوى

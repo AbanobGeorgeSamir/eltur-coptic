@@ -47,6 +47,7 @@ class AppTheme {
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
     statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: warmBackground,
     systemNavigationBarIconBrightness: Brightness.dark,
   );
 
@@ -169,6 +170,24 @@ class AppTheme {
           disabledForegroundColor: const Color(0xFF7B8493),
           elevation: 0,
           shadowColor: primaryBurgundy.withValues(alpha: 0.12),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: TextStyle(
+            fontFamily: cairoFont,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryBurgundy,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFFD7DCE4),
+          disabledForegroundColor: const Color(0xFF7B8493),
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
@@ -411,6 +430,24 @@ class AppTheme {
           disabledForegroundColor: const Color(0xFF64748B),
           elevation: 0,
           shadowColor: Colors.black.withValues(alpha: 0.3),
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          textStyle: TextStyle(
+            fontFamily: cairoFont,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accentGold,
+          foregroundColor: darkBurgundy,
+          disabledBackgroundColor: const Color(0xFF27354D),
+          disabledForegroundColor: const Color(0xFF64748B),
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(

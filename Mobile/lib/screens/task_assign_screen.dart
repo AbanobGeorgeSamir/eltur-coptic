@@ -122,7 +122,11 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذر إسناد المهمة: ${error.toString()}')),
+          SnackBar(
+            content: Text(
+              'تعذر إسناد المهمة: ${error.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
         );
       }
     } finally {

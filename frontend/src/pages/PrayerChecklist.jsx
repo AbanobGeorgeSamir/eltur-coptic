@@ -147,7 +147,7 @@ export default function PrayerChecklist({ showToast }) {
             })}
           </div>
           <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
-            <table className="w-full min-w-[850px] text-right text-sm">
+            <table className="w-full min-w-[850px] text-start text-sm">
               <caption className="sr-only">جدول متابعة صلوات الطلاب</caption>
               <thead className="bg-slate-800 text-amber-300"><tr><th scope="col" className="p-3">الطالب</th>{prayerOptions.map(([, label]) => <th scope="col" key={label} className="p-3">{label}</th>)}<th scope="col" className="p-3">إجراء</th></tr></thead>
               <tbody>{entries.map((entry) => {

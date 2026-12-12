@@ -270,6 +270,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 // 1. Full Arabic Name (الاسم رباعي)
                 TextFormField(
                   controller: _fullNameArabicController,
+                  autofillHints: const [AutofillHints.name],
                   onChanged: _updateFatherNameFromFullName,
                   decoration: InputDecoration(
                     labelText: 'الاسم رباعي باللغة العربية *',
@@ -290,6 +291,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     TextFormField(
                       controller: _usernameController,
+                      autofillHints: const [AutofillHints.newUsername],
                       onChanged: (_) => _usernameManuallyEdited = true,
                       decoration: InputDecoration(
                         labelText: 'اسم المستخدم *',
@@ -304,6 +306,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _passwordController,
+                      autofillHints: const [AutofillHints.newPassword],
                       obscureText: _obscurePassword,
                       maxLength: 256,
                       decoration: InputDecoration(
@@ -583,6 +586,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     TextFormField(
                       controller: _emailController,
+                      autofillHints: const [AutofillHints.email],
                       keyboardType: TextInputType.emailAddress,
                       autocorrect: false,
                       textDirection: TextDirection.ltr,

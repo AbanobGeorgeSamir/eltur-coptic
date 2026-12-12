@@ -49,7 +49,7 @@ export default function UpcomingSynaxarium() {
 
   return (
     <section aria-labelledby={titleId} className="synaxarium-card relative isolate overflow-hidden rounded-3xl border shadow-xl shadow-black/10" dir="rtl">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 -z-10 h-64 w-64 rounded-full blur-3xl" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-accent) 7%, transparent)' }} />
+      <div aria-hidden="true" className="pointer-events-none absolute -end-20 -top-24 -z-10 h-64 w-64 rounded-full blur-3xl" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-accent) 7%, transparent)' }} />
       <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-8 lg:p-7">
         <header className="flex flex-col justify-between gap-5 border-b pb-5 synaxarium-rule lg:border-b-0 lg:border-e lg:pb-0 lg:pe-7">
           <div>

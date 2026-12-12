@@ -195,7 +195,7 @@ export default function AdminAttendance({ showToast }) {
                   <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">{formatAttendancePercentage(studentSummary?.percentage)}</span>
                 </header>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[330px] text-right text-sm">
+                  <table className="w-full min-w-[330px] text-start text-sm">
                     <caption className="sr-only">سجل حضور {student.fullNameArabic || student.name}</caption>
                     <thead className="bg-slate-950/70 text-xs text-slate-400"><tr><th scope="col" className="px-4 py-2.5">تاريخ الخدمة</th><th scope="col" className="px-4 py-2.5">الحضور</th></tr></thead>
                     <tbody>
@@ -220,7 +220,7 @@ export default function AdminAttendance({ showToast }) {
         </div>
 
         <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
-          <table className="w-full text-right text-sm" style={{ minWidth: `${260 + visibleDates.length * 126}px` }}>
+          <table className="w-full text-start text-sm" style={{ minWidth: `${260 + visibleDates.length * 126}px` }}>
             <caption className="sr-only">سجل الحضور والغياب لجميع الطلاب</caption>
             <thead className="sticky top-0 z-20 bg-slate-800 text-amber-300">
               <tr>

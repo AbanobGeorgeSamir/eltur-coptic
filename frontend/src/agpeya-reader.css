@@ -223,10 +223,11 @@ html[data-theme="light"] .reader-error {
   color: #be123c;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 640px) {
   .reader-toolbar {
     gap: 6px;
-    padding-inline: max(6px, env(safe-area-inset-left));
+    padding-inline-start: max(6px, env(safe-area-inset-right));
+    padding-inline-end: max(6px, env(safe-area-inset-left));
   }
 
   .reader-toolbar button,

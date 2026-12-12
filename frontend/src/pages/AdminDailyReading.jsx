@@ -131,18 +131,20 @@ export default function AdminDailyReading({ showToast }) {
   };
 
   const selectRange = (key, value) => {
-    let startVerse = key === 'startVerse' ? value : form.startVerse;
-    let endVerse = key === 'endVerse' ? value : form.endVerse;
-    if (startVerse > endVerse) {
-      if (key === 'startVerse') endVerse = startVerse;
-      else startVerse = endVerse;
-    }
-    setForm((current) => ({
-      ...current,
-      startVerse,
-      endVerse,
-      text: passageText(chapterData, startVerse, endVerse),
-    }));
+    setForm((current) => {
+      let startVerse = key === 'startVerse' ? value : current.startVerse;
+      let endVerse = key === 'endVerse' ? value : current.endVerse;
+      if (startVerse > endVerse) {
+        if (key === 'startVerse') endVerse = startVerse;
+        else startVerse = endVerse;
+      }
+      return {
+        ...current,
+        startVerse,
+        endVerse,
+        text: passageText(chapterData, startVerse, endVerse),
+      };
+    });
   };
 
   const save = async (event) => {

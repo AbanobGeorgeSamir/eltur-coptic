@@ -47,27 +47,34 @@ function getMessagingClient() {
 async function sendToTokens(messaging, tokens, message, invalidCodes) {
     const invalidTargets = [];
     let sent = 0;
-
+    const batches = [];
     for (let index = 0; index < tokens.length; index += 500) {
-        const batch = tokens.slice(index, index + 500);
-        try {
-            const response = await messaging.sendEachForMulticast({
-                ...message,
-                tokens: batch,
-            });
+        batches.push(tokens.slice(index, index + 500));
+    }
 
-            response.responses.forEach((result, responseIndex) => {
-                if (result.success) {
-                    sent += 1;
-                    return;
-                }
-                if (invalidCodes.includes(result.error?.code)) {
-                    invalidTargets.push(batch[responseIndex]);
-                }
-            });
-        } catch (error) {
-            console.error('Firebase multicast batch failed:', error?.message || 'Unknown error');
-        }
+    const concurrency = 4;
+    for (let start = 0; start < batches.length; start += concurrency) {
+        const wave = batches.slice(start, start + concurrency);
+        await Promise.all(wave.map(async (batch) => {
+            try {
+                const response = await messaging.sendEachForMulticast({
+                    ...message,
+                    tokens: batch,
+                });
+
+                response.responses.forEach((result, responseIndex) => {
+                    if (result.success) {
+                        sent += 1;
+                        return;
+                    }
+                    if (invalidCodes.includes(result.error?.code)) {
+                        invalidTargets.push(batch[responseIndex]);
+                    }
+                });
+            } catch (error) {
+                console.error('Firebase multicast batch failed:', error?.message || 'Unknown error');
+            }
+        }));
     }
 
     return { sent, invalidTargets };
@@ -81,7 +88,7 @@ async function sendFeaturedVerseUpdate(verse) {
     const cursor = User.find({
         isActive: { $ne: false },
         'notificationPreferences.verseUpdates': { $ne: false },
-        pushTokens: { $exists: true, $ne: [] },
+        'pushTokens.0': { $exists: true },
     }).select('+pushTokens').lean().cursor();
 
     for await (const user of cursor) {

@@ -10,6 +10,7 @@ const postSchema = new mongoose.Schema({
     title: { type: String, required: true, trim: true, maxlength: 200 },
     body: { type: String, trim: true, maxlength: 20000 },
     mediaUrl: { type: String, trim: true, maxlength: 2048 },
+    mediaAssetId: { type: mongoose.Schema.Types.ObjectId, ref: 'PhotoAsset', default: null, index: true },
     mediaKind: { type: String, enum: ['image', 'pdf', 'link'], default: 'image' },
     eventAt: { type: Date },
     audienceMode: { type: String, enum: ['shared', 'grade'] },

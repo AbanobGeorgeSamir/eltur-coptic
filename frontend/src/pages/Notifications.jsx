@@ -25,29 +25,36 @@ export default function Notifications({ showToast }) {
   const latestEventId = useRef('');
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
+  const loadControllerRef = useRef(null);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      loadControllerRef.current?.abort();
+    };
   }, []);
 
   const load = useCallback(async () => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     const reqId = ++requestIdRef.current;
     try {
       const [notifications, preferences] = await Promise.all([
-        api.notifications(),
-        api.notificationPreferences(),
+        api.notifications({ signal: controller.signal }),
+        api.notificationPreferences({ signal: controller.signal }),
       ]);
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
+      if (!mountedRef.current || controller.signal.aborted || reqId !== requestIdRef.current) return;
       setItems(notifications);
       setEnabled(preferences.verseUpdates !== false);
       latestEventId.current = notifications[0]?._id || notifications[0]?.id || '';
       setError('');
     } catch (requestError) {
-      if (!mountedRef.current || reqId !== requestIdRef.current) return;
+      if (!mountedRef.current || controller.signal.aborted || requestError?.name === 'AbortError' || reqId !== requestIdRef.current) return;
       setError(requestError.message || 'تعذر تحميل الإشعارات.');
     } finally {
-      if (mountedRef.current && reqId === requestIdRef.current) setLoading(false);
+      if (mountedRef.current && !controller.signal.aborted && reqId === requestIdRef.current) setLoading(false);
     }
   }, []);
 
@@ -61,11 +68,16 @@ export default function Notifications({ showToast }) {
 
   useEffect(() => {
     if (!enabled || browserPermission !== 'granted') return undefined;
+    let pollController = null;
     const poll = async () => {
+      if (document.visibilityState === 'hidden') return;
+      pollController?.abort();
+      const controller = new AbortController();
+      pollController = controller;
       const reqId = ++requestIdRef.current;
       try {
-        const notifications = await api.notifications();
-        if (!mountedRef.current || reqId !== requestIdRef.current) return;
+        const notifications = await api.notifications({ signal: controller.signal });
+        if (!mountedRef.current || controller.signal.aborted || reqId !== requestIdRef.current) return;
         const latest = notifications[0];
         const latestId = latest?._id || latest?.id || '';
         if (latestId && latestEventId.current && latestId !== latestEventId.current) {
@@ -85,7 +97,10 @@ export default function Notifications({ showToast }) {
       }
     };
     const timer = window.setInterval(poll, 60_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      pollController?.abort();
+    };
   }, [enabled, browserPermission]);
 
   const setPreference = async (value) => {

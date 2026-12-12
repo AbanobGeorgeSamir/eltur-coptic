@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_model.dart';
@@ -62,7 +64,7 @@ class _GradeScopeFieldsState extends State<GradeScopeFields> {
   @override
   void initState() {
     super.initState();
-    _loadGroups();
+    unawaited(_loadGroups());
   }
 
   @override
@@ -72,7 +74,7 @@ class _GradeScopeFieldsState extends State<GradeScopeFields> {
         oldWidget.user?.grade != widget.user?.grade ||
         oldWidget.user?.meetingGroup != widget.user?.meetingGroup ||
         oldWidget.user?.role != widget.user?.role) {
-      _loadGroups();
+      unawaited(_loadGroups());
     }
   }
 

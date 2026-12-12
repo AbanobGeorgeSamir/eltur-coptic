@@ -35,11 +35,15 @@ linkService.setViewer(pdfViewer);
 
 let pendingPage = null;
 
+const parseHashPage = () => {
+  const hashPage = Number(new URLSearchParams(window.location.hash.slice(1)).get('page'));
+  return Number.isInteger(hashPage) && hashPage > 0 ? hashPage : null;
+};
+
 eventBus.on('pagesinit', () => {
   pdfViewer.currentScaleValue = 'page-width';
 
-  const hashPage = Number(new URLSearchParams(window.location.hash.slice(1)).get('page'));
-  const targetPage = pendingPage ?? hashPage;
+  const targetPage = pendingPage ?? parseHashPage();
   pendingPage = null;
 
   if (Number.isInteger(targetPage) && targetPage > 0 && targetPage <= pdfViewer.pagesCount) {
@@ -84,8 +88,16 @@ document.querySelector('#fitWidth')?.addEventListener('click', () => {
 
 const loadingTask = pdfjsLib.getDocument({ url: '/agpeya.pdf' });
 loadingTask.promise.then((pdfDocument) => {
+  const hashPage = parseHashPage();
+  if (pendingPage === null && hashPage && hashPage <= pdfDocument.numPages) {
+    pendingPage = hashPage;
+  }
   linkService.setDocument(pdfDocument);
   pdfViewer.setDocument(pdfDocument);
+  if (pdfViewer.pagesCount > 0 && hashPage && hashPage <= pdfViewer.pagesCount) {
+    pdfViewer.currentPageNumber = hashPage;
+  }
+  const initialPage = pendingPage ?? (hashPage && hashPage <= pdfDocument.numPages ? hashPage : 1);
   pageCountLabel?.replaceChildren(
     Object.assign(document.createElement('span'), {
       className: 'sr-only',
@@ -93,7 +105,7 @@ loadingTask.promise.then((pdfDocument) => {
     }),
     document.createTextNode(`/ ${pdfDocument.numPages}`),
   );
-  pageCountLabel?.setAttribute('aria-label', `الصفحة 1 من ${pdfDocument.numPages}`);
+  pageCountLabel?.setAttribute('aria-label', `الصفحة ${initialPage} من ${pdfDocument.numPages}`);
   if (loadingStatus) loadingStatus.hidden = true;
 }).catch(reportViewerError);
 
@@ -125,7 +137,11 @@ window.addEventListener('message', (event) => {
 });
 
 window.addEventListener('storage', (event) => {
-  if (event.key === 'eltor-coptic-theme') applyReaderTheme(event.newValue);
+  if (event.key !== 'eltor-coptic-theme') return;
+  const resolved = event.newValue === 'light' || event.newValue === 'dark'
+    ? event.newValue
+    : (window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  applyReaderTheme(resolved);
 });
 
 window.addEventListener('pagehide', () => loadingTask.destroy(), { once: true });

@@ -196,7 +196,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               )
             else if (_error != null)
-              Center(child: Text(_error!))
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
             else if (!_enabled || _items.isEmpty)
               const Center(
                 child: Padding(
@@ -287,7 +303,18 @@ class _UpdatedVerseScreenState extends State<UpdatedVerseScreen> {
                       : _error != null
                       ? Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(_error!),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_error!, textAlign: TextAlign.center),
+                              const SizedBox(height: 12),
+                              FilledButton.icon(
+                                onPressed: _load,
+                                icon: const Icon(Icons.refresh),
+                                label: const Text('إعادة المحاولة'),
+                              ),
+                            ],
+                          ),
                         )
                       : _verse == null
                       ? const Text('لا توجد آية مميزة متاحة حالياً.')

@@ -889,16 +889,21 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                           ),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: _students
-                              .where(
-                                (student) =>
-                                    student.name.toLowerCase().contains(
-                                      _studentQuery.trim().toLowerCase(),
-                                    ),
-                              )
-                              .map((student) {
+                        child: Builder(
+                          builder: (context) {
+                            final query = _studentQuery.trim().toLowerCase();
+                            final visibleStudents = _students
+                                .where(
+                                  (student) => student.name
+                                      .toLowerCase()
+                                      .contains(query),
+                                )
+                                .toList();
+                            return ListView.builder(
+                              shrinkWrap: true,
+                              itemCount: visibleStudents.length,
+                              itemBuilder: (context, index) {
+                                final student = visibleStudents[index];
                                 final selected = _selectedStudents.contains(
                                   student.id,
                                 );
@@ -922,8 +927,9 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                                           }
                                         }),
                                 );
-                              })
-                              .toList(),
+                              },
+                            );
+                          },
                         ),
                       ),
                     const SizedBox(height: 12),
@@ -966,6 +972,8 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                       icon: const Icon(Icons.add_photo_alternate_outlined),
                       label: Text(
                         _pickedImage?.name ?? 'اختيار صورة من الجهاز',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (_pickedImageBytes != null) ...[
@@ -991,6 +999,8 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                       label: Text(
                         _pickedAttachmentName ??
                             'اختيار صورة أو PDF من الجهاز (حتى 5 ميجابايت)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (_pickedAttachmentName != null)

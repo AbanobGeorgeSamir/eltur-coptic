@@ -69,6 +69,7 @@ class _TasksScreenState extends State<TasksScreen> {
         task.id,
         _taskAudiences[task.id] ?? const {'grade': '', 'meetingGroup': ''},
       );
+      if (!mounted) return;
       await _loadTasks();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -100,8 +101,9 @@ class _TasksScreenState extends State<TasksScreen> {
         context: context,
         builder: (_) => _SubmitTaskDialog(taskTitle: task.title),
       );
-      if (note == null) return;
+      if (note == null || !mounted) return;
       await ApiService.toggleTaskComplete(task.id, completionNote: note);
+      if (!mounted) return;
       await _loadTasks();
     } catch (error) {
       if (mounted) {
@@ -141,6 +143,7 @@ class _TasksScreenState extends State<TasksScreen> {
     if (confirmed != true || !mounted) return;
     try {
       await ApiService.deleteTask(task.id);
+      if (!mounted) return;
       await _loadTasks();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

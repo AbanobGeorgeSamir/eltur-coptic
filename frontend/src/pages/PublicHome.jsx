@@ -54,7 +54,7 @@ export default function PublicHome() {
               <img src={churchIcon} alt="" width="44" height="44" loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
             </span>
             <span className="min-w-0">
-              <span className="block max-w-[150px] truncate text-xs font-extrabold sm:max-w-none sm:text-base">كنيسة موسى النبي ومارمرقس الرسول</span>
+              <span className="block max-w-[200px] truncate text-xs font-extrabold sm:max-w-none sm:text-base">كنيسة موسى النبي ومارمرقس الرسول</span>
               <span className="block whitespace-nowrap text-xs font-bold text-amber-300 sm:text-xs">- طور سيناء</span>
             </span>
           </a>
@@ -87,9 +87,9 @@ export default function PublicHome() {
             <Link to="/register" className="inline-flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/15 bg-white/[0.035] px-6 py-3 text-sm font-bold text-white transition-all duration-200 ease-out hover:border-amber-300/40 hover:bg-white/[0.07] hover:scale-[1.02] active:scale-100">إنشاء حساب</Link>
           </div>
           <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-400 sm:text-sm">
-            <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />للطلاب</span>
-            <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-amber-300" />للأسر</span>
-            <span className="inline-flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-sky-300" />للخدام</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-400" />للطلاب</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-300" />للأسر</span>
+            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sky-300" />للخدام</span>
           </div>
         </div>
 

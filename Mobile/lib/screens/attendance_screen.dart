@@ -18,7 +18,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   List<UserModel> _students = [];
   final Map<String, String> _attendanceMap = {};
   final Set<String> _savingStudentIds = {};
-  List<AttendanceModel> _records = [];
+  Map<String, List<AttendanceModel>> _recordsByStudent = {};
+  Map<String, Map<String, dynamic>> _summaryByStudent = {};
   Map<String, dynamic> _summary = {};
   bool _isLoading = true;
   String _selectedDate = DateTime.now().toString().split(' ')[0];
@@ -43,9 +44,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final records = results[1] as List<AttendanceModel>;
       final summary = results[2] as Map<String, dynamic>;
       if (!mounted) return;
+      final indexed = _indexAttendanceData(records, summary);
       setState(() {
         _students = students;
-        _records = records;
+        _recordsByStudent = indexed.recordsByStudent;
+        _summaryByStudent = indexed.summaryByStudent;
         _summary = summary;
         _attendanceMap
           ..clear()
@@ -84,10 +87,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         ApiService.getAttendanceSummary(),
       ]);
       if (mounted) {
+        final refreshedRecords = refreshed[0] as List<AttendanceModel>;
+        final refreshedSummary = refreshed[1] as Map<String, dynamic>;
+        final indexed = _indexAttendanceData(
+          refreshedRecords,
+          refreshedSummary,
+        );
         setState(() {
           _attendanceMap[student.id] = status;
-          _records = refreshed[0] as List<AttendanceModel>;
-          _summary = refreshed[1] as Map<String, dynamic>;
+          _recordsByStudent = indexed.recordsByStudent;
+          _summaryByStudent = indexed.summaryByStudent;
+          _summary = refreshedSummary;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -151,15 +161,37 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Map<String, dynamic>? _summaryForStudent(String studentId) {
-    final entries = _summary['students'];
-    if (entries is! List) return null;
-    for (final entry in entries) {
-      if (entry is Map<String, dynamic> && entry['studentId']?.toString() == studentId) {
-        return Map<String, dynamic>.from(entry);
+  ({
+    Map<String, List<AttendanceModel>> recordsByStudent,
+    Map<String, Map<String, dynamic>> summaryByStudent,
+  })
+  _indexAttendanceData(
+    List<AttendanceModel> records,
+    Map<String, dynamic> summary,
+  ) {
+    final recordsByStudent = <String, List<AttendanceModel>>{};
+    for (final record in records) {
+      recordsByStudent.putIfAbsent(record.studentId, () => []).add(record);
+    }
+    for (final list in recordsByStudent.values) {
+      list.sort((a, b) => b.date.compareTo(a.date));
+    }
+    final summaryByStudent = <String, Map<String, dynamic>>{};
+    final entries = summary['students'];
+    if (entries is List) {
+      for (final entry in entries) {
+        if (entry is Map<String, dynamic>) {
+          final studentId = entry['studentId']?.toString() ?? '';
+          if (studentId.isNotEmpty) {
+            summaryByStudent[studentId] = Map<String, dynamic>.from(entry);
+          }
+        }
       }
     }
-    return null;
+    return (
+      recordsByStudent: recordsByStudent,
+      summaryByStudent: summaryByStudent,
+    );
   }
 
   String _percentage(Map<String, dynamic>? summary) {
@@ -359,16 +391,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               final String? currentStatus =
                                   _attendanceMap[student.id];
                               final studentHistory =
-                                  _records
-                                      .where(
-                                        (record) =>
-                                            record.studentId == student.id,
-                                      )
-                                      .toList()
-                                    ..sort((a, b) => b.date.compareTo(a.date));
-                              final studentSummary = _summaryForStudent(
-                                student.id,
-                              );
+                                  _recordsByStudent[student.id] ?? const [];
+                              final studentSummary =
+                                  _summaryByStudent[student.id];
                               final displayName =
                                   student.fullNameArabic.isNotEmpty
                                   ? student.fullNameArabic

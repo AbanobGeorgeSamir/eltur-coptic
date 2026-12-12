@@ -31,19 +31,6 @@ if (process.env.VERCEL && !process.env.CRON_SECRET) {
     console.warn('CRON_SECRET is not configured; scheduled maintenance routes will reject requests.');
 }
 
-app.use(cors({
-    origin(origin, callback) {
-        if (!origin) return callback(null, false);
-        if (isAllowedOrigin(origin)) {
-            return callback(null, origin);
-        }
-
-        return callback(new Error('Origin is not allowed by CORS.'));
-    },
-    credentials: true,
-    exposedHeaders: ['X-Session-Token', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'],
-}));
-app.use(compression({ threshold: 1024 }));
 app.use((req, res, next) => {
     res.set({
         'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'",
@@ -62,6 +49,19 @@ app.use((req, res, next) => {
     }
     next();
 });
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin) return callback(null, false);
+        if (isAllowedOrigin(origin)) {
+            return callback(null, origin);
+        }
+
+        return callback(new Error('Origin is not allowed by CORS.'));
+    },
+    credentials: true,
+    exposedHeaders: ['X-Session-Token', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset', 'Retry-After'],
+}));
+app.use(compression({ threshold: 1024 }));
 
 app.get('/', (req, res) => res.json({
     name: 'Eltor Coptic API',
@@ -77,6 +77,11 @@ const ensureDatabaseConnection = async (req, res, next) => {
         next(Object.assign(new Error('Database connection is unavailable.'), { statusCode: 503 }));
     }
 };
+
+const dbFreeApiPaths = new Set(['/grades', '/contact', '/privacy-policy', '/mobile-app/download']);
+const redactSensitiveLog = (value) => String(value || '')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s'"]+/gi, '[REDACTED_MONGO_URI]')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED_TOKEN]');
 
 const defaultJsonParser = express.json({ limit: '256kb' });
 app.use('/api', (req, res, next) => {
@@ -115,7 +120,10 @@ app.get('/api/health', ensureDatabaseConnection, apiRateLimit, async (req, res) 
     }
 });
 
-app.use('/api', ensureDatabaseConnection);
+app.use('/api', (req, res, next) => {
+    if (req.method === 'GET' && dbFreeApiPaths.has(req.path)) return next();
+    return ensureDatabaseConnection(req, res, next);
+});
 app.use('/api', apiRateLimit);
 
 app.use('/api', authRoutes);
@@ -146,9 +154,15 @@ app.use((error, req, res, next) => {
         || (error?.code === 11000 ? 409 : 0)
         || 500;
     if (statusCode >= 500) {
+        const stackLines = typeof error?.stack === 'string'
+            ? error.stack.split('\n').map((line) => line.trim()).filter(Boolean)
+            : [];
+        const topFrame = stackLines.find((line) => line.startsWith('at ')) || stackLines[1] || '';
         console.error('Unhandled request error:', {
             name: error?.name || 'Error',
             code: error?.code,
+            message: redactSensitiveLog(error?.message || ''),
+            topFrame: redactSensitiveLog(topFrame),
             method: req.method,
             path: req.path,
             statusCode,

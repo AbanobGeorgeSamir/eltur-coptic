@@ -283,7 +283,7 @@ export default function Quizzes() {
               {isLoadingResults ? (
                 <p role="status" className="px-4 py-5 text-center text-sm text-slate-400">جارٍ تحميل نتائج الاختبار...</p>
               ) : (
-                <table className="w-full min-w-[620px] text-right text-sm">
+                <table className="w-full min-w-[620px] text-start text-sm">
                   <caption className="sr-only">نتائج الطلاب في {quiz.title}</caption>
                   <thead className="bg-slate-800/70 text-amber-200">
                     <tr><th scope="col" className="px-4 py-3">#</th><th scope="col" className="px-4 py-3">الطالب</th><th scope="col" className="px-4 py-3">النتيجة</th><th scope="col" className="px-4 py-3">تاريخ التقديم</th></tr>
@@ -336,7 +336,7 @@ export default function Quizzes() {
             {attempts.map((attempt) => <li key={attempt._id || `${attempt.student?._id}-${attempt.submittedAt}`} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
               <span className="font-semibold text-slate-200">{attempt.student?.name || 'أحد الأبناء'}</span>
               <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">{attempt.score} / {attempt.total}</span>
-              <time className="text-xs text-slate-400">{submittedAtLabel(attempt.submittedAt)}</time>
+              <time dateTime={attempt.submittedAt} className="text-xs text-slate-400">{submittedAtLabel(attempt.submittedAt)}</time>
             </li>)}
           </ul> : <p className="mt-2 text-sm text-slate-400">لم يقدم أحد الأبناء هذا الاختبار بعد.</p>}
         </article>;

@@ -155,7 +155,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'city': _city,
       },
       if (completingGrade) 'grade': _grade,
-      if (_meetingGroup.isNotEmpty) 'meetingGroup': _meetingGroup,
     };
 
     try {
@@ -174,7 +173,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ أثناء التحديث: ${e.toString()}')),
+          SnackBar(
+            content: Text(
+              'خطأ أثناء التحديث: ${e.toString().replaceFirst('Exception: ', '')}',
+            ),
+          ),
         );
       }
     } finally {
@@ -401,30 +404,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         if (_grade.isNotEmpty && _meetingGroups.isNotEmpty) ...[
                           const SizedBox(height: 12),
-                          DropdownButtonFormField<String>(
-                            key: ValueKey(
-                              'profile-meeting-group-$_grade-$_meetingGroup',
-                            ),
-                            initialValue: _meetingGroup.isEmpty
-                                ? null
-                                : _meetingGroup,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'الاجتماع الفرعي',
-                              prefixIcon: Icon(Icons.groups_outlined),
-                            ),
-                            items: _meetingGroups.map((group) {
-                              final id = group['id']?.toString() ?? '';
-                              return DropdownMenuItem(
-                                value: id,
-                                child: Text(group['name']?.toString() ?? ''),
+                          Builder(
+                            builder: (context) {
+                              final validGroupIds = _meetingGroups
+                                  .map((group) => group['id']?.toString() ?? '')
+                                  .where((id) => id.isNotEmpty)
+                                  .toSet();
+                              return DropdownButtonFormField<String>(
+                                key: ValueKey(
+                                  'profile-meeting-group-$_grade-$_meetingGroup',
+                                ),
+                                initialValue:
+                                    validGroupIds.contains(_meetingGroup)
+                                    ? _meetingGroup
+                                    : null,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'الاجتماع الفرعي',
+                                  prefixIcon: Icon(Icons.groups_outlined),
+                                ),
+                                items: _meetingGroups
+                                    .where(
+                                      (group) =>
+                                          (group['id']?.toString() ?? '')
+                                              .isNotEmpty,
+                                    )
+                                    .map((group) {
+                                      final id = group['id']?.toString() ?? '';
+                                      return DropdownMenuItem(
+                                        value: id,
+                                        child: Text(
+                                          group['name']?.toString() ?? '',
+                                        ),
+                                      );
+                                    })
+                                    .toList(),
+                                onChanged: _groupsLoading
+                                    ? null
+                                    : (value) => setState(
+                                        () => _meetingGroup = value ?? '',
+                                      ),
                               );
-                            }).toList(),
-                            onChanged: _groupsLoading
-                                ? null
-                                : (value) => setState(
-                                    () => _meetingGroup = value ?? '',
-                                  ),
+                            },
                           ),
                         ],
                         if (_groupsLoading)
@@ -708,7 +729,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      SwitchListTile(
+                      SwitchListTile.adaptive(
                         title: const Text('شماس بالمذبح المبارك'),
                         value: _isDeacon,
                         onChanged: (v) => setState(() => _isDeacon = v),
@@ -758,6 +779,7 @@ class _DeleteAccountDialog extends StatefulWidget {
 
 class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   final _passwordController = TextEditingController();
+  String? _errorText;
 
   @override
   void dispose() {
@@ -782,8 +804,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             controller: _passwordController,
             obscureText: true,
             autofocus: true,
-            decoration: const InputDecoration(
+            onChanged: (_) {
+              if (_errorText != null) {
+                setState(() => _errorText = null);
+              }
+            },
+            decoration: InputDecoration(
               labelText: 'كلمة المرور للتأكيد',
+              errorText: _errorText,
             ),
           ),
         ],
@@ -798,7 +826,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             backgroundColor: Theme.of(context).colorScheme.error,
             foregroundColor: Theme.of(context).colorScheme.onError,
           ),
-          onPressed: () => Navigator.pop(context, _passwordController.text),
+          onPressed: () {
+            if (_passwordController.text.isEmpty) {
+              setState(() => _errorText = 'أدخل كلمة المرور للتأكيد.');
+              return;
+            }
+            Navigator.pop(context, _passwordController.text);
+          },
           child: const Text('حذف الحساب'),
         ),
       ],

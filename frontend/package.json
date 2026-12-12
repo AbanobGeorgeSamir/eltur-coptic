@@ -1,7 +1,7 @@
 {
-  "name": "church-ch",
+  "name": "eltor-coptic-frontend",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "engines": {
     "node": "24.x"
@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-server && node scripts/prerender.mjs",
-    "lint": "oxlint src",
+    "lint": "oxlint src scripts test vite.config.js",
     "test": "node --test",
     "preview": "vite preview"
   },

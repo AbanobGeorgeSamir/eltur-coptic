@@ -67,11 +67,17 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
   }
 
   Future<void> _chooseDate() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(2024);
+    final parsed = DateTime.tryParse(_date) ?? now;
+    final initialDate = parsed.isAfter(now)
+        ? now
+        : (parsed.isBefore(firstDate) ? firstDate : parsed);
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.tryParse(_date) ?? DateTime.now(),
-      firstDate: DateTime(2024),
-      lastDate: DateTime.now(),
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: now,
     );
     if (picked == null || !mounted) return;
     setState(() => _date = picked.toString().split(' ').first);

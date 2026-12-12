@@ -144,7 +144,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('الرحلات والإعلانات')),
+        appBar: AppBar(title: const Text('الإعلانات والنشرات')),
         floatingActionButton: canPublish
             ? FloatingActionButton.extended(
                 onPressed: () async {
@@ -287,12 +287,12 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                                 OutlinedButton.icon(
                                   onPressed: () => unawaited(_openMedia(post.mediaUrl)),
                                   icon: Icon(
-                                    post.mediaKind == 'pdf'
+                                    post.mediaKind.toLowerCase() == 'pdf'
                                         ? Icons.picture_as_pdf
                                         : Icons.open_in_new,
                                   ),
                                   label: Text(
-                                    post.mediaKind == 'pdf'
+                                    post.mediaKind.toLowerCase() == 'pdf'
                                         ? 'فتح ملف PDF'
                                         : 'فتح الرابط المرفق',
                                   ),

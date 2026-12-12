@@ -56,7 +56,8 @@ export default function Register() {
 
   useEffect(() => {
     if (error && errorRef.current) {
-      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      errorRef.current.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'center' });
       errorRef.current.focus();
     }
   }, [error]);
@@ -265,7 +266,7 @@ export default function Register() {
             <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline decoration-amber-300/40 underline-offset-4">سياسة الخصوصية واستخدام البيانات</Link>.
           </span>
         </div>
-        {error && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 focus:outline-none">{error}</p>}
+        {error && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 focus-visible:outline-2 focus-visible:outline-amber-400">{error}</p>}
         <button disabled={loading} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">
           {loading ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب'}
         </button>

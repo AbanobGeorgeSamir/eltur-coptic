@@ -35,7 +35,7 @@ const selectUpcomingLiturgies = (items) => items
 
 function SkeletonCard({ className = '' }) {
   return (
-    <div className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 ${className}`}>
+    <div aria-hidden="true" className={`rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 ${className}`}>
       <div className="flex items-center gap-3">
         <div className="h-10 w-10 rounded-xl skeleton" />
         <div className="flex-1 space-y-2">
@@ -51,7 +51,7 @@ function SkeletonCard({ className = '' }) {
 
 function SkeletonNewsCard() {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
+    <div aria-hidden="true" className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
       <div className="flex items-center gap-2">
         <div className="h-4 w-4 skeleton rounded" />
         <div className="h-3 w-20 skeleton" />

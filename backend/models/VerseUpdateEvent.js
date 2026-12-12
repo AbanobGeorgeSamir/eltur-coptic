@@ -8,7 +8,7 @@ const verseUpdateEventSchema = new mongoose.Schema({
     deepLink: { type: String, required: true, default: 'eltorcoptic://featured-verse', maxlength: 200 },
     updatedAt: { type: Date, required: true },
     notify: { type: Boolean, default: true },
-}, { timestamps: true });
+}, { timestamps: { createdAt: true, updatedAt: false } });
 
 verseUpdateEventSchema.index({ notify: 1, createdAt: -1, _id: -1 });
 verseUpdateEventSchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 86400 });

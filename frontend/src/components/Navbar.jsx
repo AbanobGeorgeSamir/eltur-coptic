@@ -39,9 +39,12 @@ export default function Navbar({ showToast, onRefresh }) {
     window.addEventListener('resize', updateOffset, { passive: true });
     return () => {
       window.removeEventListener('resize', updateOffset);
-      document.documentElement.style.removeProperty('--navbar-offset');
     };
   }, [visible]);
+
+  useEffect(() => () => {
+    document.documentElement.style.removeProperty('--navbar-offset');
+  }, []);
 
   const handleLogout = async () => {
     if (loggingOut) return;

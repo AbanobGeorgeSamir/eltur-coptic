@@ -70,14 +70,13 @@ class _LoginScreenState extends State<LoginScreen>
     try {
       final health = await ApiService.checkHealth();
       final serverIsReady = health['status'] == 'ok';
-      if (serverIsReady &&
-          AuthService.isLoggedIn &&
-          AuthService.token != null) {
+      final token = AuthService.token;
+      if (serverIsReady && AuthService.isLoggedIn && token != null) {
         try {
           final user = await ApiService.getCurrentUser();
           await AuthService.saveSession(
             UserModel.fromJson(user),
-            AuthService.token!,
+            token,
           );
           if (!mounted) return;
           unawaited(

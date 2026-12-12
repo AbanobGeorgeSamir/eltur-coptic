@@ -337,16 +337,16 @@ export default function Trips({ showToast }) {
             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf" onChange={(event) => setFile(event.target.files?.[0] || null)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2 text-sm text-white" />
           </label>
         </div>
-        <label className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-slate-200">
-          <input type="checkbox" checked={assignToGroup} onChange={(event) => { setAssignToGroup(event.target.checked); setSelectedStudents([]); }} className="mt-1 accent-amber-400" />
+        <label className="flex min-h-11 items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm text-slate-200">
+          <input type="checkbox" checked={assignToGroup} onChange={(event) => { setAssignToGroup(event.target.checked); setSelectedStudents([]); }} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
           <span><strong className="block text-amber-200">إتاحة الرحلة لجميع الطلاب</strong><span className="mt-1 block text-xs leading-5 text-slate-400">أو ألغِ الخيار لتحديد طلاب معينين.</span></span>
         </label>
         {!assignToGroup && <fieldset className="space-y-2 rounded-xl border border-slate-800 p-3">
           <legend className="px-1 text-sm font-semibold text-slate-300">اختر الطلاب ({selectedStudents.length}/200)</legend>
           <input aria-label="ابحث باسم الطالب" value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="ابحث باسم الطالب" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
           <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
-            {matchingStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
-              <input type="checkbox" checked={selectedStudents.includes(student.id)} disabled={!selectedStudents.includes(student.id) && selectedStudents.length >= 200} onChange={() => toggleStudent(student.id)} />{student.name}
+            {matchingStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 px-2.5 py-2 text-sm text-white">
+              <input type="checkbox" checked={selectedStudents.includes(student.id)} disabled={!selectedStudents.includes(student.id) && selectedStudents.length >= 200} onChange={() => toggleStudent(student.id)} className="h-5 w-5 shrink-0 accent-amber-400" />{student.name}
             </label>)}
             {!matchingStudents.length && <p className="text-xs text-slate-400">لا يوجد طلاب مطابقون.</p>}
           </div>
@@ -389,8 +389,8 @@ export default function Trips({ showToast }) {
             </div>
             {isAdmin && editingTripId === trip._id && editDraft && <form onSubmit={saveTrip} className="mt-5 space-y-4 border-t border-slate-800 pt-5">
               <GradeScopeFields user={user} grade={editDraft.grade} meetingGroup={editDraft.meetingGroup} onChange={(key, value) => setEditDraft((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix={`trip-edit-${trip._id}`} />
-              {editAudienceNeedsReview && <label className="flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm leading-6 text-amber-100">
-                <input type="checkbox" checked={editAudienceReviewed} onChange={(event) => setEditAudienceReviewed(event.target.checked)} className="mt-1 accent-amber-400" />
+              {editAudienceNeedsReview && <label className="flex min-h-11 items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm leading-6 text-amber-100">
+                <input type="checkbox" checked={editAudienceReviewed} onChange={(event) => setEditAudienceReviewed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
                 <span>هذه رحلة قديمة بلا نطاق مرحلة محفوظ. راجع المرحلة والاجتماع أعلاه، ثم أكد النطاق قبل حفظها. اختيار كل المراحل يجعلها مشتركة.</span>
               </label>}
               <div className="grid gap-3 sm:grid-cols-2">
@@ -410,17 +410,17 @@ export default function Trips({ showToast }) {
                   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.pdf" onChange={(event) => setEditFile(event.target.files?.[0] || null)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2 text-sm text-white" />
                 </label>
               </div>
-              <label className="flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-sm text-slate-200">
-                <input type="checkbox" checked={editDraft.assignToGroup} onChange={(event) => setEditDraft((current) => ({ ...current, assignToGroup: event.target.checked, studentIds: [] }))} className="mt-1 accent-amber-400" />
+              <label className="flex min-h-11 items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm text-slate-200">
+                <input type="checkbox" checked={editDraft.assignToGroup} onChange={(event) => setEditDraft((current) => ({ ...current, assignToGroup: event.target.checked, studentIds: [] }))} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
                 <span><strong className="block text-amber-200">إتاحة الرحلة لجميع الطلاب</strong><span className="mt-1 block text-xs leading-5 text-slate-400">أو ألغِ الخيار لتحديد طلاب معينين.</span></span>
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={editDraft.published} onChange={(event) => setEditDraft((current) => ({ ...current, published: event.target.checked }))} className="accent-amber-400" />نشر الرحلة وإتاحتها للتسجيل</label>
+              <label className="flex min-h-11 items-center gap-2 py-2 text-sm text-slate-300"><input type="checkbox" checked={editDraft.published} onChange={(event) => setEditDraft((current) => ({ ...current, published: event.target.checked }))} className="h-5 w-5 shrink-0 accent-amber-400" />نشر الرحلة وإتاحتها للتسجيل</label>
               {!editDraft.assignToGroup && <fieldset className="space-y-2 rounded-xl border border-slate-800 p-3">
                 <legend className="px-1 text-sm font-semibold text-slate-300">اختر الطلاب ({editDraft.studentIds.length}/200)</legend>
                 <input aria-label="ابحث باسم الطالب" value={editStudentQuery} onChange={(event) => setEditStudentQuery(event.target.value)} placeholder="ابحث باسم الطالب" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
                 <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
-                  {matchingEditStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
-                    <input type="checkbox" checked={editDraft.studentIds.includes(student.id)} disabled={!editDraft.studentIds.includes(student.id) && editDraft.studentIds.length >= 200} onChange={() => toggleEditStudent(student.id)} />{student.name}
+                  {matchingEditStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 px-2.5 py-2 text-sm text-white">
+                    <input type="checkbox" checked={editDraft.studentIds.includes(student.id)} disabled={!editDraft.studentIds.includes(student.id) && editDraft.studentIds.length >= 200} onChange={() => toggleEditStudent(student.id)} className="h-5 w-5 shrink-0 accent-amber-400" />{student.name}
                   </label>)}
                   {!matchingEditStudents.length && <p className="text-xs text-slate-400">لا يوجد طلاب مطابقون.</p>}
                 </div>

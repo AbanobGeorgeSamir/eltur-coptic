@@ -73,6 +73,10 @@ scripts/    Tooling, including registration option sync
    | `MONGODB_URI` | MongoDB connection string |
    | `DB_NAME` | Database name (`eltor_coptic`) |
    | `JWT_SECRET` | Strong random secret, at least 32 characters |
+   | `FIELD_ENCRYPTION_KEY` | Required in production: 32-byte hex (64 chars) or base64 key for AES-256-GCM field encryption (e.g. `nationalId`) |
+   | `RATE_LIMIT_SECRET` | Required in production: strong secret used for rate-limiting key hashing/signing |
+   | `BLOB_READ_WRITE_TOKEN` | Required in production: Vercel Blob read/write token for media uploads |
+   | `BLOB_STORE_HOST` | Required in production: allowed Vercel Blob store hostname for uploaded media |
    | `FRONTEND_URL`, `CLIENT_ORIGIN` | Allowed frontend origins |
    | `PORT`, `NODE_ENV` | Server port and environment |
 
@@ -136,7 +140,7 @@ Use two Vercel projects connected to this repository.
 | Project | Root Directory | Notes |
 | --- | --- | --- |
 | Web frontend | `frontend` | Build `npm run build`, output `dist`. Leave `VITE_API_URL` unset in production so `/api` stays same-origin and secure cookies work. Set `VITE_SITE_URL` for canonical links and the sitemap. |
-| API backend | `backend` | Set `MONGODB_URI`, `DB_NAME`, `JWT_SECRET`, `CRON_SECRET`, `FRONTEND_URL` and `CLIENT_ORIGIN`. Add `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` for immediate push alerts. |
+| API backend | `backend` | Set `MONGODB_URI`, `DB_NAME`, `JWT_SECRET`, `FIELD_ENCRYPTION_KEY`, `RATE_LIMIT_SECRET`, `BLOB_READ_WRITE_TOKEN`, `BLOB_STORE_HOST`, `CRON_SECRET`, `FRONTEND_URL` and `CLIENT_ORIGIN`. Add `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` for immediate push alerts. |
 
 Keep `MONGODB_URI` and `JWT_SECRET` only in the backend project's environment variables. Build the mobile app separately from `Mobile/`.
 

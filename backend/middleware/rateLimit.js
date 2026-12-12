@@ -54,13 +54,6 @@ const createRateLimiter = ({ name = 'default', limit, windowMs, message, keyFor,
         let count;
         let resetAt;
 
-        if (now - lastCleanup > 60_000) {
-            for (const [clientKey, entry] of clients) {
-                if (entry.resetAt <= now) clients.delete(clientKey);
-            }
-            lastCleanup = now;
-        }
-
         if (distributedStoreEnabled()) {
             try {
                 ({ count, resetAt } = await incrementDistributedBucket(name, key, now, windowMs));
@@ -76,6 +69,13 @@ const createRateLimiter = ({ name = 'default', limit, windowMs, message, keyFor,
                 return next(Object.assign(new Error('Rate limiting is temporarily unavailable.'), { statusCode: 503 }));
             }
         } else {
+            if (now - lastCleanup > 60_000) {
+                for (const [clientKey, entry] of clients) {
+                    if (entry.resetAt <= now) clients.delete(clientKey);
+                }
+                lastCleanup = now;
+            }
+
             let entry = clients.get(key);
             if (!entry || entry.resetAt <= now) {
                 entry = { count: 0, resetAt: now + windowMs };
@@ -132,7 +132,7 @@ const loginAccountLimiter = createRateLimiter({
         const rawIdentifier = typeof req.body?.name === 'string'
             ? req.body.name
             : (typeof req.body?.username === 'string' ? req.body.username : '');
-        const identifier = rawIdentifier.trim().toLowerCase();
+        const identifier = rawIdentifier.trim().replace(/\s+/g, ' ').toLowerCase();
         return `account:${crypto.createHmac('sha256', getRateLimitSecret()).update(identifier).digest('hex')}`;
     },
     message: 'Too many login attempts for this account. Wait a while and try again.',

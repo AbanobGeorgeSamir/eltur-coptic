@@ -95,16 +95,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
 
   Color _statusColor(Object? raw) {
     final semantic = SemanticColors.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (raw?.toString()) {
       case 'present':
         return semantic.success;
       case 'late':
-        return isDark ? const Color(0xFF60A5FA) : Colors.blue.shade700;
-      case 'excused':
         return semantic.warning;
+      case 'absent':
+        return semantic.danger;
+      case 'excused':
+        return AppTheme.textSecondary(context);
       default:
-        return Theme.of(context).colorScheme.error;
+        return AppTheme.textSecondary(context);
     }
   }
 

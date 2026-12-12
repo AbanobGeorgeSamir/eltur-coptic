@@ -311,11 +311,10 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
           return AlertDialog(
             scrollable: true,
             title: const Text('تعديل صلاحيات المسؤول'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                   Text(administrator['name']?.toString() ?? ''),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -379,15 +378,20 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                           value: '',
                           child: Text('كل اجتماعات المرحلة'),
                         ),
-                        ...groupOptions.map(
-                          (group) => DropdownMenuItem(
-                            value: group['id'].toString(),
-                            child: Text(
-                              group['name'].toString(),
-                              overflow: TextOverflow.ellipsis,
+                        ...groupOptions
+                            .where(
+                              (group) =>
+                                  (group['id']?.toString() ?? '').isNotEmpty,
+                            )
+                            .map(
+                              (group) => DropdownMenuItem(
+                                value: group['id']?.toString() ?? '',
+                                child: Text(
+                                  group['name']?.toString() ?? '',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
                       ],
                       onChanged: groupsLoading
                           ? null
@@ -412,8 +416,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                         fontSize: 12,
                       ),
                     ),
-                ],
-              ),
+              ],
             ),
             actions: [
               TextButton(
@@ -609,29 +612,26 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                   },
                                 ),
                                 const SizedBox(height: 12),
-                                Row(
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
                                   children: [
-                                    Expanded(
-                                      child: ChoiceChip(
-                                        label: const Text('استخدام حساب مسجل'),
-                                        selected: _useExistingAccount,
-                                        onSelected: (_) => setState(() {
-                                          _useExistingAccount = true;
-                                          _error = null;
-                                        }),
-                                      ),
+                                    ChoiceChip(
+                                      label: const Text('استخدام حساب مسجل'),
+                                      selected: _useExistingAccount,
+                                      onSelected: (_) => setState(() {
+                                        _useExistingAccount = true;
+                                        _error = null;
+                                      }),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: ChoiceChip(
-                                        label: const Text('إنشاء حساب جديد'),
-                                        selected: !_useExistingAccount,
-                                        onSelected: (_) => setState(() {
-                                          _useExistingAccount = false;
-                                          _selectedCandidate = null;
-                                          _error = null;
-                                        }),
-                                      ),
+                                    ChoiceChip(
+                                      label: const Text('إنشاء حساب جديد'),
+                                      selected: !_useExistingAccount,
+                                      onSelected: (_) => setState(() {
+                                        _useExistingAccount = false;
+                                        _selectedCandidate = null;
+                                        _error = null;
+                                      }),
                                     ),
                                   ],
                                 ),

@@ -457,18 +457,24 @@ class PushNotificationService {
 
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     final isVerseUpdate = message.data['type'] == _notificationPayload;
-    final title =
-        message.notification?.title ??
-        message.data['title']?.toString() ??
-        (isVerseUpdate ? 'تم تحديث الآية المميزة' : 'إشعار جديد');
-    final body =
+    final rawTitle =
+        message.notification?.title ?? message.data['title']?.toString() ?? '';
+    final rawBody =
         message.notification?.body ??
         message.data['body']?.toString() ??
         message.data['reference']?.toString() ??
-        (isVerseUpdate ? 'تم تغيير الآية المميزة.' : '');
-    if (!isVerseUpdate && title.isEmpty && body.isEmpty) return;
+        '';
+    if (!isVerseUpdate && rawTitle.trim().isEmpty && rawBody.trim().isEmpty) {
+      return;
+    }
+    final title = rawTitle.trim().isNotEmpty
+        ? rawTitle
+        : (isVerseUpdate ? 'تم تحديث الآية المميزة' : 'إشعار جديد');
+    final body = rawBody.trim().isNotEmpty
+        ? rawBody
+        : (isVerseUpdate ? 'تم تغيير الآية المميزة.' : '');
     await _localNotifications.show(
-      id: message.messageId?.hashCode ?? _notificationId,
+      id: (message.messageId?.hashCode ?? _notificationId) & 0x7fffffff,
       title: title,
       body: body,
       notificationDetails: const NotificationDetails(

@@ -111,7 +111,7 @@ export default function Tasks({ showToast }) {
             className="mt-3 h-2 overflow-hidden rounded-full bg-slate-800"
           >
             <div
-              className="h-full w-full origin-right rounded-full bg-gradient-to-l from-amber-300 to-emerald-400 transition-transform duration-300 ease-out"
+              className="h-full w-full rtl:origin-right ltr:origin-left rounded-full bg-gradient-to-l from-amber-300 to-emerald-400 transition-transform duration-300 ease-out"
               style={{ transform: `scaleX(${progress / 100})` }}
             />
           </div>

@@ -1867,7 +1867,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisCount: columns,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        mainAxisExtent: 112,
+                        mainAxisExtent:
+                            112 *
+                            MediaQuery.textScalerOf(
+                              sheetContext,
+                            ).scale(1.0).clamp(1.0, 1.6),
                       ),
                       itemBuilder: (context, index) {
                         final option = options[index];
@@ -2047,6 +2051,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? const Text('لا توجد سجلات حضور مسجلة بعد')
                 : Column(
                     children: _attendanceHistory.map((att) {
+                      final semantic = SemanticColors.of(context);
+                      final statusColor = switch (att.status) {
+                        'present' => semantic.success,
+                        'late' => semantic.warning,
+                        'excused' => AppTheme.textSecondary(context),
+                        _ => semantic.danger,
+                      };
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4.0),
                         child: Wrap(
@@ -2057,14 +2068,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text('التاريخ: ${att.date}'),
                             Chip(
-                              label: Text(att.statusInArabic),
-                              backgroundColor: att.status == 'present'
-                                  ? (isDark
-                                        ? Colors.green.withValues(alpha: 0.25)
-                                        : Colors.green.shade100)
-                                  : (isDark
-                                        ? Colors.red.withValues(alpha: 0.25)
-                                        : Colors.red.shade100),
+                              label: Text(
+                                att.statusInArabic,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              backgroundColor: statusColor.withValues(
+                                alpha: isDark ? 0.25 : 0.14,
+                              ),
                             ),
                           ],
                         ),

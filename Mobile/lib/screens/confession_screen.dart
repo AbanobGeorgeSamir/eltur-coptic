@@ -53,24 +53,32 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
       });
     }
     try {
+      List<UserModel>? loadedStudents;
+      String? nextSelectedStudentId = _selectedStudentId;
       if (_isAdmin || _user?.role == 'parent') {
+        final users = await ApiService.getUsers(role: 'student');
+        if (!mounted) return;
         final uniqueStudents = <String, UserModel>{};
-        for (final student in await ApiService.getUsers(role: 'student')) {
+        for (final student in users) {
           if (student.id.isNotEmpty) {
             uniqueStudents.putIfAbsent(student.id, () => student);
           }
         }
-        _students = uniqueStudents.values.toList();
-        if (_isAdmin) {
-          final previousId = _selectedStudentId;
-          if (!_students.any((student) => student.id == previousId)) {
-            _selectedStudentId = _students.isEmpty ? null : _students.first.id;
-          }
+        loadedStudents = uniqueStudents.values.toList();
+        if (_isAdmin &&
+            !loadedStudents.any((student) => student.id == nextSelectedStudentId)) {
+          nextSelectedStudentId = loadedStudents.isEmpty
+              ? null
+              : loadedStudents.first.id;
         }
       }
       final records = await ApiService.getConfessions();
       if (mounted) {
         setState(() {
+          if (loadedStudents != null) {
+            _students = loadedStudents;
+            _selectedStudentId = nextSelectedStudentId;
+          }
           _records = records;
           _isLoading = false;
         });

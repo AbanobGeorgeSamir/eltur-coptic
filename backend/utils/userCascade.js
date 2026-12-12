@@ -1,3 +1,4 @@
+const { del: deleteBlob } = require('@vercel/blob');
 const Attendance = require('../models/Attendance');
 const Confession = require('../models/Confession');
 const Task = require('../models/Task');
@@ -8,6 +9,21 @@ const MinistryPost = require('../models/MinistryPost');
 const PhotoAsset = require('../models/PhotoAsset');
 const User = require('../models/User');
 const { isGradeAdminRole } = require('../config/grades');
+
+const cleanupCascadeBlobs = async (blobUrls = [], deleteBlobFn = deleteBlob) => {
+    if (!Array.isArray(blobUrls) || !blobUrls.length) return [];
+    const results = await Promise.allSettled(blobUrls.map((url) => deleteBlobFn(url)));
+    results.forEach((result, index) => {
+        if (result.status === 'rejected') {
+            console.error('Cascade blob deletion failed:', {
+                blobUrl: blobUrls[index],
+                name: result.reason?.name || 'Error',
+                message: result.reason?.message || String(result.reason || 'Unknown error'),
+            });
+        }
+    });
+    return results;
+};
 
 const deleteUserCascade = async (userId, role, session = null) => {
     if (role === 'admin' || isGradeAdminRole(role)) {
@@ -45,4 +61,4 @@ const deleteUserCascade = async (userId, role, session = null) => {
     return { blobUrls };
 };
 
-module.exports = { deleteUserCascade };
+module.exports = { deleteUserCascade, cleanupCascadeBlobs };

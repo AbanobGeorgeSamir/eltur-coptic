@@ -79,11 +79,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: gradle
 
       - name: Set up Flutter (stable)
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           channel: stable
+          flutter-version: '3.47.x'
           cache: true
 
       - name: Accept Android SDK licenses
@@ -104,15 +106,35 @@ jobs:
             echo "Missing required Android signing secrets." >&2
             exit 1
           fi
+          umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > Mobile/android/app/upload-keystore.jks
           chmod 600 Mobile/android/app/upload-keystore.jks
-          printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n" \
-            "$STORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > Mobile/android/key.properties
+          python3 - <<'PY' > Mobile/android/key.properties
+          import os
+
+          def escape_prop(value: str) -> str:
+              return (
+                  value.replace("\\", "\\\\")
+                  .replace("\r", "\\r")
+                  .replace("\n", "\\n")
+                  .replace("=", "\\=")
+                  .replace(":", "\\:")
+              )
+
+          props = {
+              "storePassword": os.environ["STORE_PASSWORD"],
+              "keyPassword": os.environ["KEY_PASSWORD"],
+              "keyAlias": os.environ["KEY_ALIAS"],
+              "storeFile": "upload-keystore.jks",
+          }
+          for key, value in props.items():
+              print(f"{key}={escape_prop(value)}")
+          PY
           chmod 600 Mobile/android/key.properties
 
       - name: Install Flutter dependencies
         working-directory: Mobile
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Run Flutter static analysis and unit tests
         working-directory: Mobile
@@ -137,12 +159,27 @@ jobs:
               exit 1
             fi
           done
-          flutter build apk --release --build-name="$APP_VERSION" --build-number="$APP_BUILD_NUMBER" --dart-define="API_BASE_URL=${API_BASE_URL}" --dart-define="FIREBASE_API_KEY=${FIREBASE_API_KEY}" --dart-define="FIREBASE_ANDROID_APP_ID=${FIREBASE_ANDROID_APP_ID}" --dart-define="FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID}" --dart-define="FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}"
-          flutter build appbundle --release --build-name="$APP_VERSION" --build-number="$APP_BUILD_NUMBER" --dart-define="API_BASE_URL=${API_BASE_URL}" --dart-define="FIREBASE_API_KEY=${FIREBASE_API_KEY}" --dart-define="FIREBASE_ANDROID_APP_ID=${FIREBASE_ANDROID_APP_ID}" --dart-define="FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID}" --dart-define="FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID}"
+          umask 077
+          python3 - <<'PY' > dart_defines.json
+          import json
+          import os
 
-      - name: Clean up Android signing credentials
+          defines = {
+              "API_BASE_URL": os.environ["API_BASE_URL"],
+              "FIREBASE_API_KEY": os.environ["FIREBASE_API_KEY"],
+              "FIREBASE_ANDROID_APP_ID": os.environ["FIREBASE_ANDROID_APP_ID"],
+              "FIREBASE_MESSAGING_SENDER_ID": os.environ["FIREBASE_MESSAGING_SENDER_ID"],
+              "FIREBASE_PROJECT_ID": os.environ["FIREBASE_PROJECT_ID"],
+          }
+          print(json.dumps(defines))
+          PY
+          chmod 600 dart_defines.json
+          flutter build apk --release --build-name="$APP_VERSION" --build-number="$APP_BUILD_NUMBER" --dart-define-from-file=dart_defines.json
+          flutter build appbundle --release --build-name="$APP_VERSION" --build-number="$APP_BUILD_NUMBER" --dart-define-from-file=dart_defines.json
+
+      - name: Clean up Android signing credentials and build secrets
         if: always()
-        run: rm -f Mobile/android/app/upload-keystore.jks Mobile/android/key.properties
+        run: rm -f Mobile/android/app/upload-keystore.jks Mobile/android/key.properties Mobile/dart_defines.json
 
       - name: Prepare release assets
         id: assets
@@ -192,6 +229,8 @@ jobs:
         with:
           name: eltur-coptic-${{ steps.assets.outputs.tag }}-apk
           path: release-assets/*
+          retention-days: 14
+          if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
@@ -218,6 +257,8 @@ jobs:
           AAB_NAME: ${{ needs.build.outputs.aab_name }}
           TARGET_SHA: ${{ github.sha }}
         run: |
+          (cd release-assets && sha256sum -c SHA256SUMS.txt)
+
           NOTES=$(cat <<EOF
           ## Eltur Coptic Mobile App (${TAG})
 
@@ -229,11 +270,12 @@ jobs:
           )
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "release-assets/${APK_NAME}" "release-assets/${AAB_NAME}" "release-assets/SHA256SUMS.txt" --clobber
-          else
-            gh release create "$TAG" "release-assets/${APK_NAME}" "release-assets/${AAB_NAME}" "release-assets/SHA256SUMS.txt" \
-              --target "$TARGET_SHA" \
-              --title "$TITLE" \
-              --notes "$NOTES" \
-              --generate-notes
+            echo "Release ${TAG} already exists. Refusing to clobber existing release." >&2
+            exit 1
           fi
+
+          gh release create "$TAG" "release-assets/${APK_NAME}" "release-assets/${AAB_NAME}" "release-assets/SHA256SUMS.txt" \
+            --target "$TARGET_SHA" \
+            --title "$TITLE" \
+            --notes "$NOTES" \
+            --generate-notes
