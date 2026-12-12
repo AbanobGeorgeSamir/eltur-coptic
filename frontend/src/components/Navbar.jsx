@@ -75,7 +75,7 @@ export default function Navbar({ showToast, onRefresh }) {
           {isAdminRole(user?.role) ? (user?.role === 'admin' ? 'إدارة عامة' : 'إدارة المرحلة') : user?.role === 'parent' ? 'ولي أمر' : 'المخدوم'}
         </span>
         <ThemeToggle />
-        <button type="button" aria-label="تحديث بيانات الصفحة" title="تحديث بيانات الصفحة" onClick={onRefresh} className="grid h-11 w-11 place-items-center rounded-xl border border-slate-700 text-slate-200 transition-[color,border-color,transform] duration-200 ease-out hover:border-amber-400/50 hover:text-amber-300 hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300">
+        <button type="button" aria-label="تحديث بيانات الصفحة" title="تحديث بيانات الصفحة" onClick={onRefresh} className="grid h-11 w-11 place-items-center rounded-xl border border-slate-700 text-slate-200 transition-[color,border-color,transform] duration-200 ease-out hover:border-amber-400/50 hover:text-amber-300 hover:scale-105 active:scale-95">
           <RefreshCw aria-hidden="true" className="h-4 w-4" />
         </button>
         <button type="button" disabled={loggingOut} aria-label="تسجيل الخروج" onClick={handleLogout} className="flex min-h-11 items-center gap-1.5 rounded-xl border border-red-500/20 px-2.5 py-2 text-xs font-bold text-red-300 transition-[background-color,transform] duration-200 ease-out hover:bg-red-500/10 hover:scale-105 active:scale-95 disabled:opacity-60 sm:gap-2 sm:px-3">

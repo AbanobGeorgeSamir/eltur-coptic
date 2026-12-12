@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/auth_service.dart';
@@ -34,7 +37,7 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
     );
 
-    _checkAuthAndNavigate();
+    unawaited(_checkAuthAndNavigate());
   }
 
   @override
@@ -45,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen>
       if (MediaQuery.disableAnimationsOf(context)) {
         _controller.value = 1.0;
       } else {
-        _controller.forward();
+        unawaited(_controller.forward());
       }
     }
   }
@@ -83,16 +86,23 @@ class _SplashScreenState extends State<SplashScreen>
     if (!mounted) return;
 
     if (AuthService.isLoggedIn && AuthService.token != null) {
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const HomeScreen()));
+      unawaited(
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        ),
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
         PushNotificationService.openPendingNotification();
       });
     } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const PublicHomeScreen()),
+      unawaited(
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(builder: (_) => const PublicHomeScreen()),
+        ),
       );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        PushNotificationService.openPendingNotification();
+      });
     }
   }
 
@@ -104,7 +114,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       backgroundColor: AppTheme.deepNavy,
       body: Container(
         decoration: const BoxDecoration(
@@ -235,6 +247,7 @@ class _SplashScreenState extends State<SplashScreen>
             },
           ),
         ),
+      ),
       ),
     );
   }

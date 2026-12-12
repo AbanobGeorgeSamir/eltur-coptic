@@ -6,13 +6,24 @@ const AUTH_TAG_LENGTH = 16;
 
 const BASE64_32_BYTE_REGEX = /^[A-Za-z0-9+/]{42,44}={0,2}$/;
 
+const parsedKeyCache = new Map();
+
 const resolveEncryptionKeyValue = (raw, envName = 'FIELD_ENCRYPTION_KEY') => {
-    if (/^[a-f0-9]{64}$/i.test(raw)) return Buffer.from(raw, 'hex');
-    if (BASE64_32_BYTE_REGEX.test(raw)) {
+    const cached = parsedKeyCache.get(raw);
+    if (cached) return cached;
+    let parsed = null;
+    if (/^[a-f0-9]{64}$/i.test(raw)) {
+        parsed = Buffer.from(raw, 'hex');
+    } else if (BASE64_32_BYTE_REGEX.test(raw)) {
         const decoded = Buffer.from(raw, 'base64');
-        if (decoded.length === 32) return decoded;
+        if (decoded.length === 32) parsed = decoded;
     }
-    throw new Error(`${envName} must be a 32-byte hex (64 chars) or base64 key.`);
+    if (!parsed) {
+        throw new Error(`${envName} must be a 32-byte hex (64 chars) or base64 key.`);
+    }
+    if (parsedKeyCache.size >= 8) parsedKeyCache.clear();
+    parsedKeyCache.set(raw, parsed);
+    return parsed;
 };
 
 const resolveEncryptionKey = () => {

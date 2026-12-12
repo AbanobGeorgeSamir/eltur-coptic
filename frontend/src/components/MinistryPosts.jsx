@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import PostMedia from './PostMedia';
 
@@ -26,21 +26,33 @@ export default function MinistryPosts({ types, title, description, gallery = fal
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const mountedRef = useRef(true);
+  const loadMoreControllerRef = useRef(null);
   const typeKey = types.join(',');
   const Heading = as;
   const PostHeading = as === 'h1' ? 'h2' : 'h3';
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      loadMoreControllerRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    loadMoreControllerRef.current?.abort();
     const pageTypes = typeKey.split(',').filter(Boolean);
     setLoading(true);
     setError('');
     setPosts([]);
     setPageState({});
 
-    Promise.all(pageTypes.map((type) => api.postsPage(type, 1, PAGE_SIZE)))
+    Promise.all(pageTypes.map((type) => api.postsPage(type, 1, PAGE_SIZE, { signal: controller.signal })))
       .then((results) => {
-        if (!active) return;
+        if (!active || !mountedRef.current) return;
         const initialPosts = results.flatMap((result) => result.data || []);
         setPosts(newestFirst(initialPosts));
         setPageState(Object.fromEntries(results.map((result, index) => [pageTypes[index], {
@@ -49,25 +61,34 @@ export default function MinistryPosts({ types, title, description, gallery = fal
         }])));
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message || 'تعذر تحميل المنشورات.');
+        if (!active || !mountedRef.current || requestError?.name === 'AbortError') return;
+        setError(requestError.message || 'تعذر تحميل المنشورات.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && mountedRef.current) setLoading(false);
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [typeKey, reloadKey]);
 
   const loadMore = async () => {
     const nextTypes = typeKey.split(',').filter((type) => pageState[type]?.hasMore);
     if (!nextTypes.length || loadingMore) return;
 
+    loadMoreControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreControllerRef.current = controller;
+
     setLoadingMore(true);
     setError('');
     try {
       const results = await Promise.all(nextTypes.map((type) => (
-        api.postsPage(type, pageState[type].page + 1, PAGE_SIZE)
+        api.postsPage(type, pageState[type].page + 1, PAGE_SIZE, { signal: controller.signal })
       )));
+      if (!mountedRef.current || controller.signal.aborted) return;
       const newPosts = results.flatMap((result) => result.data || []);
       setPosts((current) => {
         const uniquePosts = new Map(current.map((post) => [String(post._id), post]));
@@ -82,9 +103,10 @@ export default function MinistryPosts({ types, title, description, gallery = fal
         }])),
       }));
     } catch (requestError) {
+      if (!mountedRef.current || controller.signal.aborted || requestError?.name === 'AbortError') return;
       setError(requestError.message || 'تعذر تحميل المزيد من المنشورات.');
     } finally {
-      setLoadingMore(false);
+      if (mountedRef.current && !controller.signal.aborted) setLoadingMore(false);
     }
   };
 
@@ -104,7 +126,7 @@ export default function MinistryPosts({ types, title, description, gallery = fal
       )}
       {loading && <p role="status" aria-busy="true" className="animate-pulse rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل المحتوى...</p>}
       {!loading && !error && posts.length === 0 && <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">لا يوجد محتوى منشور حالياً.</p>}
-      <div className={gallery ? 'grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3' : 'space-y-3'}>
+      <div className={gallery ? 'grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3' : 'space-y-3'}>
         {posts.map((post) => (
           <article key={post._id} className="min-w-0 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
             {post.mediaUrl && <PostMedia mediaUrl={post.mediaUrl} mediaKind={post.mediaKind} title={post.title} downloadable={gallery && post.mediaKind === 'image'} className={gallery ? 'aspect-square w-full object-cover' : 'aspect-video max-h-96 w-full bg-slate-950 object-contain'} />}

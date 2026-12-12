@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, Clock3, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, ChevronDown, Clock3, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
@@ -21,6 +21,9 @@ const cairoTime = new Intl.DateTimeFormat('ar-EG', {
 });
 function ScheduleCard({ post, label, featured = false }) {
   const date = new Date(post.startAt || post.eventAt);
+  const validDate = !Number.isNaN(date.getTime());
+  const endDate = post.endAt ? new Date(post.endAt) : null;
+  const validEndDate = Boolean(endDate && !Number.isNaN(endDate.getTime()));
 
   return (
     <article className={`overflow-hidden rounded-2xl border bg-slate-900 ${featured ? 'border-amber-400/40 shadow-lg shadow-amber-950/10' : 'border-slate-800'}`}>
@@ -29,13 +32,15 @@ function ScheduleCard({ post, label, featured = false }) {
           <CalendarDays aria-hidden="true" className="h-4 w-4" />
           {label}
         </span>
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
-          <Clock3 aria-hidden="true" className="h-4 w-4 text-amber-300" />
-          {post.endAt ? `${cairoTime.format(date)} – ${cairoTime.format(new Date(post.endAt))}` : cairoTime.format(date)}
-        </span>
+        {validDate && (
+          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+            <Clock3 aria-hidden="true" className="h-4 w-4 text-amber-300" />
+            {validEndDate ? `${cairoTime.format(date)} – ${cairoTime.format(endDate)}` : cairoTime.format(date)}
+          </span>
+        )}
       </div>
       <div className="p-4 sm:p-5">
-        <p className="text-sm text-slate-300">{cairoDate.format(date)}</p>
+        {validDate && <p className="text-sm text-slate-300">{cairoDate.format(date)}</p>}
         <h3 className={`mt-2 font-bold text-white ${featured ? 'text-xl' : 'text-lg'}`}>{post.title}</h3>
         {post.body && <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-300">{post.body}</p>}
       </div>
@@ -68,6 +73,12 @@ export default function Liturgy() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [checkedAt, setCheckedAt] = useState(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const receiveSchedules = useCallback((schedules) => {
     setPosts(schedules);
@@ -80,12 +91,15 @@ export default function Liturgy() {
       setError('');
     }
     try {
-      receiveSchedules(await api.posts('liturgy'));
+      const schedules = await api.posts('liturgy');
+      if (!mountedRef.current) return;
+      receiveSchedules(schedules);
       setError('');
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setError(requestError.message || 'تعذر تحميل مواعيد القداسات.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [receiveSchedules]);
 
@@ -200,7 +214,10 @@ export default function Liturgy() {
         {previous.length > 0 && <details className="group rounded-2xl border border-slate-800 bg-slate-900">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-bold text-slate-200 marker:hidden">
             <span>المواعيد السابقة</span>
-            <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-400">{previous.length}</span>
+            <span className="inline-flex items-center gap-2">
+              <span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-400">{previous.length}</span>
+              <ChevronDown aria-hidden="true" className="h-4 w-4 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+            </span>
           </summary>
           <div className="grid gap-3 border-t border-slate-800 p-3 sm:p-4 md:grid-cols-2">
             {previous.map((post) => <ScheduleCard key={post._id} post={post} label="موعد سابق" />)}

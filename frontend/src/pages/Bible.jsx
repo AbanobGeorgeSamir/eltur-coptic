@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { BookOpen, Search, ExternalLink, X } from 'lucide-react';
 import gospelBookUrl from '../books/gospel-book.pdf?url';
 import FeaturedVerseCard from '../components/FeaturedVerseCard';
@@ -13,6 +13,7 @@ const normalizeArabic = (value) => latinizeDigits(value)
   .replace(/ى/g, 'ي')
   .toLocaleLowerCase('ar');
 
+const SEARCH_PAGE_SIZE = 50;
 const fieldClass = 'min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/20';
 
 export default function Bible() {
@@ -21,9 +22,12 @@ export default function Bible() {
   const [chapterNumber, setChapterNumber] = useState(1);
   const [verseNumber, setVerseNumber] = useState('all');
   const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(SEARCH_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const currentBook = books.find((book) => book.id === bookId);
+  const currentBookName = currentBook?.name || '';
 
   useEffect(() => {
     let active = true;
@@ -43,20 +47,33 @@ export default function Bible() {
     return () => { active = false; };
   }, [bookId]);
 
+  const normalizedVerses = useMemo(() => {
+    if (!bookData?.chapters) return [];
+    return bookData.chapters.flatMap((item) => item.verses.map((verse) => ({
+      ...verse,
+      chapter: item.chapter,
+      normalizedText: normalizeArabic(verse.text),
+    })));
+  }, [bookData]);
+
   const chapter = bookData?.chapters?.find((item) => item.chapter === chapterNumber);
   const verses = chapter?.verses || [];
   const searchResults = useMemo(() => {
-    const term = search.trim();
-    if (!term || !bookData) return null;
+    const term = deferredSearch.trim();
+    if (!term || !normalizedVerses.length) return null;
     const normalizedTerm = normalizeArabic(term);
     const reference = normalizedTerm.match(/^(\d+)\s*[:：.]\s*(\d+)$/);
-    return bookData.chapters.flatMap((item) => item.verses
-      .filter((verse) => reference
-        ? item.chapter === Number(reference[1]) && verse.number === Number(reference[2])
-        : normalizeArabic(verse.text).includes(normalizedTerm))
-      .map((verse) => ({ ...verse, chapter: item.chapter })));
-  }, [search, bookData]);
-  const visibleVerses = searchResults || (verseNumber === 'all'
+    return normalizedVerses.filter((verse) => (reference
+      ? verse.chapter === Number(reference[1]) && verse.number === Number(reference[2])
+      : verse.normalizedText.includes(normalizedTerm)));
+  }, [deferredSearch, normalizedVerses]);
+
+  const paginatedSearchResults = useMemo(
+    () => (searchResults ? searchResults.slice(0, visibleCount) : null),
+    [searchResults, visibleCount],
+  );
+
+  const visibleVerses = paginatedSearchResults || (verseNumber === 'all'
     ? verses
     : verses.filter((verse) => verse.number === Number(verseNumber)));
 
@@ -66,6 +83,7 @@ export default function Bible() {
     setChapterNumber(1);
     setVerseNumber('all');
     setSearch('');
+    setVisibleCount(SEARCH_PAGE_SIZE);
   };
 
   return (
@@ -100,12 +118,12 @@ export default function Bible() {
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-400">الإصحاح
-            <select value={chapterNumber} onChange={(event) => { setChapterNumber(Number(event.target.value)); setVerseNumber('all'); setSearch(''); }} className={`${fieldClass} mt-2`} disabled={loading || !bookData}>
+            <select value={chapterNumber} onChange={(event) => { setChapterNumber(Number(event.target.value)); setVerseNumber('all'); setSearch(''); setVisibleCount(SEARCH_PAGE_SIZE); }} className={`${fieldClass} mt-2`} disabled={loading || !bookData}>
               {(bookData?.chapters || []).map((item) => <option key={item.chapter} value={item.chapter}>{item.chapter}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-400">العدد
-            <select value={verseNumber} onChange={(event) => { setVerseNumber(event.target.value); setSearch(''); }} className={`${fieldClass} mt-2`} disabled={loading || !chapter}>
+            <select value={verseNumber} onChange={(event) => { setVerseNumber(event.target.value); setSearch(''); setVisibleCount(SEARCH_PAGE_SIZE); }} className={`${fieldClass} mt-2`} disabled={loading || !chapter}>
               <option value="all">الإصحاح كاملاً</option>
               {verses.map((verse) => <option key={verse.number} value={verse.number}>{verse.number}</option>)}
             </select>
@@ -114,24 +132,37 @@ export default function Bible() {
             <label htmlFor="bible-search" className="block text-xs font-semibold text-slate-400">بحث داخل السفر المختار</label>
             <div className="relative mt-2">
               <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-              <input id="bible-search" value={search} onChange={(event) => setSearch(event.target.value)} type="search" className={`${fieldClass} ps-10 pe-12`} placeholder="كلمة أو مرجع مثل 3:16" />
-              {search && <button type="button" onClick={() => setSearch('')} aria-label="مسح البحث" className="absolute end-0.5 top-1/2 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:text-white"><X aria-hidden="true" className="h-4 w-4" /></button>}
+              <input id="bible-search" value={search} onChange={(event) => { setSearch(event.target.value); setVisibleCount(SEARCH_PAGE_SIZE); }} type="search" className={`${fieldClass} ps-10 pe-12`} placeholder="كلمة أو مرجع مثل 3:16" />
+              {search && <button type="button" onClick={() => { setSearch(''); setVisibleCount(SEARCH_PAGE_SIZE); }} aria-label="مسح البحث" className="absolute end-0.5 top-1/2 grid min-h-11 min-w-11 -translate-y-1/2 place-items-center rounded-md text-slate-400 hover:text-white"><X aria-hidden="true" className="h-4 w-4" /></button>}
             </div>
           </div>
         </div>
         {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-200">{error}</p>}
-        {loading && <div role="status" className="animate-pulse rounded-2xl bg-slate-950 p-5 text-sm text-slate-400">جارٍ تحميل {currentBook.name}...</div>}
+        {loading && <div role="status" className="animate-pulse rounded-2xl bg-slate-950 p-5 text-sm text-slate-400">جارٍ تحميل {currentBookName}...</div>}
         {!loading && !error && <>
-          {searchResults && <p className="text-xs text-slate-400">{searchResults.length} نتيجة في {currentBook.name}</p>}
+          {searchResults && <p role="status" aria-live="polite" className="text-xs text-slate-400">{searchResults.length} نتيجة في {currentBookName}</p>}
           {visibleVerses.length === 0
             ? <p className="rounded-2xl bg-slate-950 p-5 text-sm text-slate-400">لا توجد آيات مطابقة لهذا البحث.</p>
             : searchResults
-              ? <div className="grid gap-2 sm:grid-cols-2">
-                {visibleVerses.map((verse) => <article key={`${verse.chapter}:${verse.number}`} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-                  <p className="mb-2 text-xs font-bold text-amber-300">{currentBook.name} {verse.chapter}:{verse.number}</p>
-                  <p className="text-base leading-8 text-white">{verse.text}</p>
-                </article>)}
-              </div>
+              ? <>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {visibleVerses.map((verse) => <article key={`${verse.chapter}:${verse.number}`} className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                    <p className="mb-2 text-xs font-bold text-amber-300">{currentBookName} {verse.chapter}:{verse.number}</p>
+                    <p className="text-base leading-8 text-white">{verse.text}</p>
+                  </article>)}
+                </div>
+                {searchResults.length > visibleCount && (
+                  <div className="flex justify-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((count) => count + SEARCH_PAGE_SIZE)}
+                      className="min-h-11 rounded-xl border border-amber-400/30 bg-amber-400/10 px-5 py-2.5 text-sm font-bold text-amber-200 hover:bg-amber-400/20"
+                    >
+                      عرض المزيد
+                    </button>
+                  </div>
+                )}
+              </>
               : <article className="reading-paper rounded-3xl border p-5 shadow-sm md:p-8">
                 <header className="mb-6 flex items-center gap-4 border-b pb-5 reading-rule">
                   <span aria-hidden="true" className="reading-badge flex h-14 w-14 shrink-0 items-center justify-center rounded-full border font-serif text-2xl font-bold">
@@ -139,7 +170,7 @@ export default function Bible() {
                   </span>
                   <div>
                     <p className="reading-accent text-xs font-semibold">الكتاب المقدس</p>
-                    <h3 className="reading-body mt-1 text-lg font-bold md:text-xl">{currentBook.name}</h3>
+                    <h3 className="reading-body mt-1 text-lg font-bold md:text-xl">{currentBookName}</h3>
                     <p className="reading-muted mt-1 text-sm">الإصحاح {arabicizeDigits(chapterNumber)}</p>
                   </div>
                 </header>

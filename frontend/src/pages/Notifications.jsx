@@ -23,20 +23,31 @@ export default function Notifications({ showToast }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const latestEventId = useRef('');
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     try {
       const [notifications, preferences] = await Promise.all([
         api.notifications(),
         api.notificationPreferences(),
       ]);
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setItems(notifications);
       setEnabled(preferences.verseUpdates !== false);
       latestEventId.current = notifications[0]?._id || notifications[0]?.id || '';
+      setError('');
     } catch (requestError) {
+      if (!mountedRef.current || reqId !== requestIdRef.current) return;
       setError(requestError.message || 'تعذر تحميل الإشعارات.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && reqId === requestIdRef.current) setLoading(false);
     }
   }, []);
 
@@ -51,8 +62,10 @@ export default function Notifications({ showToast }) {
   useEffect(() => {
     if (!enabled || browserPermission !== 'granted') return undefined;
     const poll = async () => {
+      const reqId = ++requestIdRef.current;
       try {
         const notifications = await api.notifications();
+        if (!mountedRef.current || reqId !== requestIdRef.current) return;
         const latest = notifications[0];
         const latestId = latest?._id || latest?.id || '';
         if (latestId && latestEventId.current && latestId !== latestEventId.current) {
@@ -82,14 +95,16 @@ export default function Notifications({ showToast }) {
     setError('');
     try {
       const saved = await api.updateNotificationPreferences({ verseUpdates: value });
+      if (!mountedRef.current) return;
       setEnabled(saved.verseUpdates !== false);
       await load();
       showToast?.(value ? 'تم تفعيل تحديثات الآية.' : 'تم إيقاف تحديثات الآية.');
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setEnabled(previousValue);
       setError(requestError.message || 'تعذر حفظ تفضيل الإشعارات.');
     } finally {
-      setSaving(false);
+      if (mountedRef.current) setSaving(false);
     }
   };
 
@@ -126,7 +141,7 @@ export default function Notifications({ showToast }) {
           <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">فعّل الخيار للاحتفاظ بتنبيهات الآيات الجديدة في قائمة إشعاراتك.</p>
         </div>
         <label className="inline-flex min-h-11 items-center gap-3 rounded-xl border border-slate-700 px-3 text-sm font-semibold text-slate-200">
-          <input type="checkbox" checked={enabled} disabled={saving} onChange={(event) => void setPreference(event.target.checked)} className="h-5 w-5 accent-amber-400" />
+          <input type="checkbox" role="switch" checked={enabled} disabled={saving} onChange={(event) => void setPreference(event.target.checked)} className="h-5 w-5 accent-amber-400" />
           {saving ? 'جارٍ الحفظ...' : enabled ? 'مفعلة' : 'متوقفة'}
         </label>
       </section>
@@ -142,13 +157,14 @@ export default function Notifications({ showToast }) {
       {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-200">{error}</p>}
       {loading && <p role="status" className="rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل الإشعارات...</p>}
       {!loading && !error && items.length === 0 && <p className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">{enabled ? 'لا توجد تحديثات جديدة حالياً.' : 'أوقفت استقبال تحديثات الآية.'}</p>}
-      <div className="space-y-3">
+      <section aria-labelledby="notifications-list-heading" className="space-y-3">
+        <h2 id="notifications-list-heading" className="sr-only">قائمة الإشعارات</h2>
         {items.map((item) => (
           <article key={item._id || item.id || `${item.reference}-${item.createdAt}`} className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
             <div className="flex items-start gap-3">
               <BookOpen aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
               <div className="min-w-0 flex-1">
-                <h2 className="break-words font-bold text-amber-200">{item.title || 'تحديث جديد للآية'}</h2>
+                <h3 className="break-words font-bold text-amber-200">{item.title || 'تحديث جديد للآية'}</h3>
                 {item.reference && <p className="mt-1 text-xs font-semibold text-slate-400">{item.reference}</p>}
                 {item.text && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{item.text}</p>}
                 {dateLabel(item.updatedAt || item.createdAt) && <p className="mt-3 text-xs text-slate-400">{dateLabel(item.updatedAt || item.createdAt)}</p>}
@@ -157,7 +173,7 @@ export default function Notifications({ showToast }) {
             </div>
           </article>
         ))}
-      </div>
+      </section>
       <p className="text-xs leading-5 text-slate-400">يفحص الموقع تنبيهات المتصفح كل دقيقة أثناء فتحه؛ تظهر تنبيهات الهاتف بالخلفية من تطبيق الهاتف.</p>
     </div>
   );

@@ -4,7 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#0b1120" />
+    <meta name="theme-color" content="#020617" />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <title>عارض كتاب الأجبية</title>
     <script src="/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,9 +17,15 @@
     <a class="skip-link" href="#viewerContainer">تخطي إلى محتوى الكتاب</a>
     <main id="agpeya-reader" class="reader-shell" aria-label="عارض كتاب الأجبية">
       <div class="reader-toolbar" role="group" aria-label="أدوات التحكم في الكتاب">
-        <button id="zoomOut" type="button" aria-label="تصغير" title="تصغير">−</button>
-        <button id="zoomIn" type="button" aria-label="تكبير" title="تكبير">+</button>
-        <button id="fitWidth" type="button" aria-label="ملاءمة العرض" title="ملاءمة العرض">↔</button>
+        <button id="zoomOut" type="button" aria-label="تصغير" title="تصغير">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+        </button>
+        <button id="zoomIn" type="button" aria-label="تكبير" title="تكبير">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+        </button>
+        <button id="fitWidth" type="button" aria-label="ملاءمة العرض" title="ملاءمة العرض">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16" /><path d="m8 8-4 4 4 4" /><path d="m16 8 4 4-4 4" /></svg>
+        </button>
         <span class="page-control">
           <input id="pageNumber" type="number" min="1" value="1" aria-label="رقم الصفحة" />
           <span id="pageCount" role="status" aria-live="polite"><span class="sr-only">عدد صفحات الكتاب</span>/ …</span>

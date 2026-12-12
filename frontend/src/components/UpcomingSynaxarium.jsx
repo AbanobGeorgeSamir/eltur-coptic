@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeft, CalendarDays, ChevronDown } from 'lucide-react';
 import { getCairoDateLabels, getUpcomingSynaxariumObservances, getVisibleSynaxariumObservances } from '../utils/synaxarium';
 
 let cachedCalendar = null;
 
 export default function UpcomingSynaxarium() {
+  const titleId = useId();
   const [now, setNow] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [calendar, setCalendar] = useState(cachedCalendar);
@@ -32,7 +33,7 @@ export default function UpcomingSynaxarium() {
       setNow((prev) => {
         const next = new Date();
         if (!prev) return next;
-        return getCairoDateLabels(prev).gregorian === getCairoDateLabels(next).gregorian ? prev : next;
+        return getCairoDateLabels(prev).gregorianDate === getCairoDateLabels(next).gregorianDate ? prev : next;
       });
     }, 60_000);
     return () => {
@@ -47,7 +48,7 @@ export default function UpcomingSynaxarium() {
   const isLoading = !loadError && (!now || !calendar);
 
   return (
-    <section aria-labelledby="today-synaxarium-title" className="synaxarium-card relative isolate overflow-hidden rounded-3xl border shadow-xl shadow-black/10" dir="rtl">
+    <section aria-labelledby={titleId} className="synaxarium-card relative isolate overflow-hidden rounded-3xl border shadow-xl shadow-black/10" dir="rtl">
       <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 -z-10 h-64 w-64 rounded-full blur-3xl" style={{ backgroundColor: 'color-mix(in srgb, var(--synaxarium-accent) 7%, transparent)' }} />
       <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-8 lg:p-7">
         <header className="flex flex-col justify-between gap-5 border-b pb-5 synaxarium-rule lg:border-b-0 lg:border-e lg:pb-0 lg:pe-7">
@@ -55,7 +56,7 @@ export default function UpcomingSynaxarium() {
             <span className="synaxarium-badge inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold">
               السنكسار القبطي
             </span>
-            <h2 id="today-synaxarium-title" className="synaxarium-heading mt-3 text-2xl font-extrabold sm:text-3xl">أعياد اليوم والأيام القادمة</h2>
+            <h2 id={titleId} className="synaxarium-heading mt-3 text-2xl font-extrabold sm:text-3xl">أعياد اليوم والأيام القادمة</h2>
             <p className="reading-muted mt-1 text-sm leading-6">تذكارات الكنيسة مرتبة حسب اليوم</p>
           </div>
           <div className="synaxarium-surface rounded-2xl border p-4">

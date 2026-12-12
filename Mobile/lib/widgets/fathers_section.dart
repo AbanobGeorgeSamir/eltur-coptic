@@ -36,7 +36,10 @@ class FathersSection extends StatelessWidget {
           final gridWidth = constraints.maxWidth > 520
               ? 520.0
               : constraints.maxWidth;
-          final cardWidth = (gridWidth - 12) / 2;
+          final singleColumn =
+              constraints.maxWidth < 360 ||
+              MediaQuery.textScalerOf(context).scale(1) > 1.3;
+          final cardWidth = singleColumn ? gridWidth : (gridWidth - 12) / 2;
           return Center(
             child: SizedBox(
               width: gridWidth,

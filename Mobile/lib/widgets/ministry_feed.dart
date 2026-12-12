@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,13 +63,13 @@ class _MinistryFeedState extends State<MinistryFeed> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   @override
   void didUpdateWidget(covariant MinistryFeed oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.refreshKey != widget.refreshKey) _load();
+    if (oldWidget.refreshKey != widget.refreshKey) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -276,7 +278,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
             height: imageHeight,
             child: Center(
               child: OutlinedButton.icon(
-                onPressed: () => _openAttachment(post.mediaUrl),
+                onPressed: () => unawaited(_openAttachment(post.mediaUrl)),
                 icon: const Icon(Icons.open_in_new),
                 label: const Text('فتح الصورة'),
               ),
@@ -290,7 +292,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 0),
       child: OutlinedButton.icon(
-        onPressed: () => _openAttachment(post.mediaUrl),
+        onPressed: () => unawaited(_openAttachment(post.mediaUrl)),
         icon: Icon(isPdf ? Icons.picture_as_pdf_outlined : Icons.link),
         label: Text(isPdf ? 'فتح ملف PDF' : 'فتح المرفق'),
         style: OutlinedButton.styleFrom(
@@ -374,20 +376,20 @@ class _MinistryFeedState extends State<MinistryFeed> {
                                   ),
                                 ),
                               if (_includeUnpublished && !post.published)
-                                const Text(
+                                Text(
                                   'مخفي عن المستخدمين',
                                   style: TextStyle(
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                     fontSize: 12,
                                   ),
                                 ),
                               if (_includeUnpublished &&
                                   _scheduleEnd(post) != null &&
                                   !_scheduleEnd(post)!.isAfter(DateTime.now()))
-                                const Text(
+                                Text(
                                   'انتهى موعد القداس',
                                   style: TextStyle(
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                     fontSize: 12,
                                   ),
                                 ),
@@ -427,7 +429,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: OutlinedButton.icon(
-                      onPressed: () => _downloadImage(post.mediaUrl),
+                      onPressed: () => unawaited(_downloadImage(post.mediaUrl)),
                       icon: const Icon(Icons.download_outlined, size: 18),
                       label: const Text('تنزيل الصورة'),
                     ),
@@ -448,7 +450,8 @@ class _MinistryFeedState extends State<MinistryFeed> {
                         if (widget.onEditPost != null)
                           IconButton(
                             tooltip: 'تعديل',
-                            onPressed: () => widget.onEditPost!(post),
+                            onPressed: () =>
+                                unawaited(widget.onEditPost!(post)),
                             icon: const Icon(Icons.edit_outlined),
                           ),
                         if (widget.onEditPost != null &&
@@ -461,8 +464,9 @@ class _MinistryFeedState extends State<MinistryFeed> {
                         if (widget.onDeletePost != null)
                           IconButton(
                             tooltip: 'حذف',
-                            onPressed: () => widget.onDeletePost!(post),
-                            color: Colors.red.shade700,
+                            onPressed: () =>
+                                unawaited(widget.onDeletePost!(post)),
+                            color: Theme.of(context).colorScheme.error,
                             icon: const Icon(Icons.delete_outline),
                           ),
                       ],

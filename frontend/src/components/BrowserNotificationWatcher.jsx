@@ -21,13 +21,15 @@ export default function BrowserNotificationWatcher({ userId }) {
     let active = true;
     let latestId = '';
     let timer;
+    const controller = new AbortController();
 
     const poll = async () => {
       if (pathnameRef.current === '/notifications') return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       try {
-        const preferences = await api.notificationPreferences();
+        const preferences = await api.notificationPreferences({ signal: controller.signal });
         if (!active || preferences.verseUpdates === false) return;
-        const items = await api.notifications();
+        const items = await api.notifications({ signal: controller.signal });
         if (!active) return;
         const latest = items[0];
         const id = notificationId(latest);
@@ -50,11 +52,13 @@ export default function BrowserNotificationWatcher({ userId }) {
     const initialize = async () => {
       try {
         const [preferences, items] = await Promise.all([
-          api.notificationPreferences(),
-          api.notifications(),
+          api.notificationPreferences({ signal: controller.signal }),
+          api.notifications({ signal: controller.signal }),
         ]);
-        if (!active || preferences.verseUpdates === false) return;
-        latestId = notificationId(items[0]);
+        if (!active) return;
+        if (preferences.verseUpdates !== false) {
+          latestId = notificationId(items[0]);
+        }
       } catch {
         // Retry on the next interval while keeping the current page available.
       }
@@ -66,6 +70,7 @@ export default function BrowserNotificationWatcher({ userId }) {
     void initialize();
     return () => {
       active = false;
+      controller.abort();
       if (timer) window.clearInterval(timer);
     };
   }, [userId]);

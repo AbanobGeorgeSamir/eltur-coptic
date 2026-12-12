@@ -71,7 +71,7 @@ class _BibleScreenState extends State<BibleScreen> {
       (book) => book.testament == testament,
     );
     setState(() => _testament = testament);
-    _loadBook(firstBook.id);
+    unawaited(_loadBook(firstBook.id));
   }
 
   Map<String, dynamic>? get _currentChapter {
@@ -89,7 +89,7 @@ class _BibleScreenState extends State<BibleScreen> {
   @override
   void initState() {
     super.initState();
-    _loadBook(_bookId);
+    unawaited(_loadBook(_bookId));
   }
 
   Future<void> _loadBook(String id) async {
@@ -308,7 +308,7 @@ class _BibleScreenState extends State<BibleScreen> {
                       Text(_error!, textAlign: TextAlign.center),
                       const SizedBox(height: 12),
                       FilledButton.icon(
-                        onPressed: () => _loadBook(_bookId),
+                        onPressed: () => unawaited(_loadBook(_bookId)),
                         icon: const Icon(Icons.refresh),
                         label: const Text('إعادة المحاولة'),
                       ),
@@ -379,7 +379,7 @@ class _BibleScreenState extends State<BibleScreen> {
                                   setState(
                                     () => _testament = selectedBook.testament,
                                   );
-                                  _loadBook(value);
+                                  unawaited(_loadBook(value));
                                 }
                               },
                             ),
@@ -480,9 +480,11 @@ class _BibleScreenState extends State<BibleScreen> {
                             ),
                             const SizedBox(height: 12),
                             OutlinedButton.icon(
-                              onPressed: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const BiblePdfScreen(),
+                              onPressed: () => unawaited(
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const BiblePdfScreen(),
+                                  ),
                                 ),
                               ),
                               icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -521,7 +523,9 @@ class _BibleScreenState extends State<BibleScreen> {
                             else if (_dailyReadingError != null) ...[
                               Text(
                                 _dailyReadingError!,
-                                style: const TextStyle(color: Colors.red),
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                               ),
                               const SizedBox(height: 8),
                               Align(
@@ -600,10 +604,11 @@ class _BibleScreenState extends State<BibleScreen> {
                                               ),
                                               errorWidget: (_, _, _) =>
                                                   OutlinedButton.icon(
-                                                    onPressed: () =>
-                                                        _openDailyReadingAttachment(
-                                                          post.mediaUrl,
-                                                        ),
+                                                    onPressed: () => unawaited(
+                                                      _openDailyReadingAttachment(
+                                                        post.mediaUrl,
+                                                      ),
+                                                    ),
                                                     icon: const Icon(
                                                       Icons.open_in_new,
                                                     ),
@@ -618,10 +623,11 @@ class _BibleScreenState extends State<BibleScreen> {
                                             alignment: AlignmentDirectional
                                                 .centerStart,
                                             child: OutlinedButton.icon(
-                                              onPressed: () =>
-                                                  _openDailyReadingAttachment(
-                                                    post.mediaUrl,
-                                                  ),
+                                              onPressed: () => unawaited(
+                                                _openDailyReadingAttachment(
+                                                  post.mediaUrl,
+                                                ),
+                                              ),
                                               icon: Icon(
                                                 post.mediaKind.toLowerCase() ==
                                                         'pdf'
@@ -740,11 +746,14 @@ class BiblePdfScreen extends StatelessWidget {
   const BiblePdfScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('الكتاب المقدس')),
-    body: const SafeArea(
-      top: false,
-      child: AssetPdfViewer(assetPath: 'resources/books/gospel-book.pdf'),
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('الكتاب المقدس')),
+      body: const SafeArea(
+        top: false,
+        child: AssetPdfViewer(assetPath: 'resources/books/gospel-book.pdf'),
+      ),
     ),
   );
 }

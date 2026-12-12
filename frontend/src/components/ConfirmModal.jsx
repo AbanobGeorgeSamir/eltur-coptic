@@ -22,7 +22,7 @@ export default function ConfirmModal({
       returnFocusRef={returnFocusRef}
       maxWidthClass="max-w-sm"
     >
-      <div className="space-y-4" dir="rtl">
+      <div className="space-y-4" dir="rtl" aria-busy={busy}>
         <p className="text-sm leading-6 text-slate-200">{message}</p>
         <div className="flex flex-wrap justify-end gap-2">
           <button
@@ -37,6 +37,7 @@ export default function ConfirmModal({
           <button
             type="button"
             disabled={busy}
+            aria-busy={busy}
             onClick={onConfirm}
             className={`inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-bold transition-colors disabled:opacity-50 ${
               danger

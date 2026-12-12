@@ -44,7 +44,7 @@ export default function FathersSection({ className = 'space-y-3' }) {
       <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:gap-4">
         {fathers.map((father) => (
           <article key={father.name} className={`${father.wide ? 'col-span-2' : ''} overflow-hidden rounded-2xl border border-amber-500/20 bg-slate-900 shadow-lg shadow-black/10`}>
-            <div style={{ aspectRatio: father.wide ? '3 / 1' : '4 / 5' }} className="relative w-full overflow-hidden bg-stone-100">
+            <div style={{ aspectRatio: father.wide ? '3 / 1' : '4 / 5' }} className="relative w-full overflow-hidden bg-slate-800/60">
               <img
                 src={father.image}
                 alt={father.imageAlt ?? father.name}

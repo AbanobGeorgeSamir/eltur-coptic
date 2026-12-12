@@ -16,11 +16,19 @@ export default function Seo({ title, description, indexable = false }) {
 
   useEffect(() => {
     const configuredSiteUrl = import.meta.env.VITE_SITE_URL;
-    const origin = configuredSiteUrl
-      ? new URL(configuredSiteUrl).origin
-      : import.meta.env.PROD
-        ? 'https://eltur-coptic.vercel.app'
-        : window.location.origin;
+    let origin = import.meta.env.PROD
+      ? 'https://eltur-coptic.vercel.app'
+      : window.location.origin;
+    if (configuredSiteUrl) {
+      try {
+        const normalized = /^[a-z][a-z\d+.-]*:\/\//i.test(configuredSiteUrl)
+          ? configuredSiteUrl
+          : `https://${configuredSiteUrl}`;
+        origin = new URL(normalized).origin;
+      } catch {
+        // Keep default origin fallback
+      }
+    }
     const canonicalUrl = `${origin}${pathname}`;
     const socialImage = `${origin}/icons/Icon-512.png`;
 

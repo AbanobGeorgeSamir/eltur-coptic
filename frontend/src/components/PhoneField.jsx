@@ -42,13 +42,13 @@ export default function PhoneField({ value, onChange, label, required = false })
       <div className="mt-1.5 flex gap-2">
         <select aria-label={`مفتاح الدولة: ${label}`} value={country[0]}
           onChange={(event) => { const nextIso = event.target.value; setCountryIso(nextIso); const nextCode = countries.find(([iso]) => iso === nextIso)?.[2] || '+20'; onChange(localNumber ? `${nextCode}${localNumber}` : ''); }}
-          className="min-h-12 max-w-[45%] rounded-xl border border-slate-700 bg-slate-800 p-3 text-white">
+          className="min-h-12 max-w-[45%] rounded-xl border border-slate-700 bg-slate-950 p-3 text-white">
           {countries.map(([iso, name, code]) => <option key={iso} value={iso}>{name} {code}</option>)}
         </select>
         <input required={required} type="tel" inputMode="numeric" autoComplete="tel-national" dir="ltr"
           aria-label={label} value={localNumber} onChange={(event) => changeLocalNumber(event.target.value)}
           minLength={7} maxLength={maxLocalDigits} pattern={`[0-9]{7,${maxLocalDigits}}`} title="أدخل رقم الهاتف من دون صفر البداية أو مفتاح الدولة"
-          className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-left text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400" />
+          className="min-h-12 min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-left text-white focus:border-amber-400" />
       </div>
     </fieldset>
   );

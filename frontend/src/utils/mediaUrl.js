@@ -8,11 +8,21 @@ function isAllowedMediaHost(hostname, trustedHosts) {
     && normalized.endsWith(ALLOWED_BLOB_SUFFIX);
 }
 
+function getFallbackOrigin() {
+  const configuredSiteUrl = typeof import.meta !== 'undefined' && import.meta.env?.VITE_SITE_URL
+    ? String(import.meta.env.VITE_SITE_URL).trim()
+    : '';
+  if (!configuredSiteUrl) return 'https://eltur-coptic.vercel.app';
+  return /^[a-z][a-z\d+.-]*:\/\//i.test(configuredSiteUrl)
+    ? configuredSiteUrl
+    : `https://${configuredSiteUrl}`;
+}
+
 export function resolveSafeMediaUrl(value, apiBaseUrl, pageOrigin) {
   if (typeof value !== 'string' || !value.trim()) return null;
 
   const currentOrigin = pageOrigin
-    || (typeof window !== 'undefined' ? window.location.origin : 'https://eltur-coptic.vercel.app');
+    || (typeof window !== 'undefined' ? window.location.origin : getFallbackOrigin());
 
   try {
     const pageUrl = new URL(currentOrigin);

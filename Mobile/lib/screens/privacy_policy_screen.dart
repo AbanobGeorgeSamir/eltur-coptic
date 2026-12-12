@@ -32,39 +32,39 @@ class PrivacyPolicyScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               _buildSectionTitle(context, '1. البيانات التي يتم جمعها:'),
-              _buildBullet(
+              _buildBullet(context, 
                 'الاسم رباعي باللغة العربية للتعرف الدقيق داخل الخدمة.',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'بيانات التواصل (رقم الهاتف، رقم الواتساب، البريد الإلكتروني).',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'البيانات التعريفية والسكنية (الرقم القومي، تاريخ الميلاد، العنوان السكني).',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'معرّفات الإشعارات الفورية للجهاز (Push FIDs) لإرسال التنبيهات والتحديثات الكنسية.',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'البيانات الكنسية (اسم أب الاعتراف، الرسامة الشماسية).',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'سجلات الحضور والغياب والاعترافات لمتابعة النمو الروحي.',
               ),
               const SizedBox(height: 16),
               _buildSectionTitle(context, '2. استخدام البيانات:'),
-              _buildBullet(
+              _buildBullet(context, 
                 'متابعة حضور افتقاد أبناء الخدمة بواسطة الخدام والآباء الكهنة.',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'إرسال التنبيهات الخاصة بالرحلات والأنشطة والمسابقات الكنسية.',
               ),
-              _buildBullet('عرض السجلات الخاصة بالأبناء لأولياء أمورهم.'),
+              _buildBullet(context, 'عرض السجلات الخاصة بالأبناء لأولياء أمورهم.'),
               const SizedBox(height: 16),
               _buildSectionTitle(context, '3. أمان البيانات والحماية:'),
-              _buildBullet(
+              _buildBullet(context, 
                 'يتم تخزين كافة البيانات بشكل مشفر عبر خوادم سحابية محمية.',
               ),
-              _buildBullet(
+              _buildBullet(context, 
                 'لا يتم مشاركة البيانات مع أي جهات خارجية أو استخدامها لأغراض تجارية.',
               ),
               const SizedBox(height: 24),
@@ -97,17 +97,20 @@ class PrivacyPolicyScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBullet(String text) {
+  Widget _buildBullet(BuildContext context, String text) {
+    final bulletColor = Theme.of(context).brightness == Brightness.dark
+        ? AppTheme.accentGold
+        : AppTheme.accentGoldText;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '• ',
             style: TextStyle(
               fontWeight: FontWeight.bold,
-              color: AppTheme.accentGold,
+              color: bulletColor,
             ),
           ),
           Expanded(

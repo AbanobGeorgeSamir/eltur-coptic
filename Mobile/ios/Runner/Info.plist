@@ -29,6 +29,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>نحتاج الوصول إلى الصور لاختيار صورة ونشرها في معرض الكنيسة.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>نحتاج الإذن لحفظ صور معرض الكنيسة على جهازك.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>نحتاج الوصول إلى الكاميرا لالتقاط صورة ونشرها في معرض الكنيسة.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>https</string>

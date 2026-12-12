@@ -16,7 +16,24 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
   final Map<int, int> _selectedAnswers = {};
   bool _isSubmitting = false;
 
+  String _resultMessage(int score, int total) {
+    final ratio = total > 0 ? score / total : 0.0;
+    if (ratio >= 0.85) {
+      return 'ممتاز! ربنا يبارك حياتك وتنمو دائماً في كلمة الله.';
+    }
+    if (ratio >= 0.6) {
+      return 'أحسنت! نتيجة جيدة، واصل القراءة والنمو الروحي.';
+    }
+    return 'شكراً لمشاركتك! حاول مراجعة الدروس والمحاولة في الاختبارات القادمة.';
+  }
+
   Future<void> _submitQuiz() async {
+    if (widget.quiz.questions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('لا توجد أسئلة في هذا الاختبار.')),
+      );
+      return;
+    }
     if (_selectedAnswers.length < widget.quiz.questions.length) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -39,8 +56,15 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
         widget.quiz.id,
         answersList,
       );
-      final score = res['score'] ?? 0;
-      final total = res['total'] ?? widget.quiz.questions.length;
+      final rawScore = res['score'];
+      final rawTotal = res['total'];
+      final score = rawScore is num
+          ? rawScore.toInt()
+          : int.tryParse(rawScore?.toString() ?? '') ?? 0;
+      final total = rawTotal is num
+          ? rawTotal.toInt()
+          : int.tryParse(rawTotal?.toString() ?? '') ??
+                widget.quiz.questions.length;
 
       if (!mounted) return;
 
@@ -57,10 +81,12 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.check_circle_rounded,
                   size: 64,
-                  color: AppTheme.accentGold,
+                  color: Theme.of(dialogContext).brightness == Brightness.dark
+                      ? AppTheme.accentGold
+                      : AppTheme.accentGoldText,
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -72,8 +98,9 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'ممتاز! ربنا يبارك حياتك وتنمو دائماً في كلمة الله.',
+                Text(
+                  _resultMessage(score, total),
+                  textAlign: TextAlign.center,
                 ),
               ],
             ),
@@ -110,9 +137,19 @@ class _QuizSolverScreenState extends State<QuizSolverScreen> {
         appBar: AppBar(title: Text(widget.quiz.title)),
         body: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-          child: Column(
+          child: widget.quiz.questions.isEmpty
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'لا توجد أسئلة متاحة في هذا الاختبار حالياً.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ...List.generate(widget.quiz.questions.length, (qIdx) {

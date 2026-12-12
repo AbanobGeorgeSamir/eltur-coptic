@@ -68,7 +68,9 @@ class ApiService {
   );
 
   static void setHttpClientForTesting(http.Client? client) {
+    final previous = _client;
     _client = client ?? http.Client();
+    previous.close();
   }
 
   static String get baseUrl {
@@ -252,6 +254,10 @@ class ApiService {
           'انتهت مهلة الاتصال بالخادم. تحقق من اتصال الإنترنت وحاول مجدداً.',
         );
       } on http.ClientException {
+        if (isRetryableGet && attempt < maxAttempts) {
+          await Future<void>.delayed(Duration(milliseconds: 300 * attempt));
+          continue;
+        }
         throw const ApiConnectionException(
           'تعذر الوصول إلى الخادم. تحقق من اتصال الإنترنت وحاول مجدداً.',
         );
@@ -985,10 +991,18 @@ class ApiService {
     final session = Map<String, dynamic>.from(sessionResponse['data'] as Map<String, dynamic>);
     final sessionId = session['id']?.toString() ?? '';
     final uploadUri = Uri.tryParse(session['uploadUrl']?.toString() ?? '');
+    final uploadHost = uploadUri?.host.toLowerCase() ?? '';
+    final isAllowedUploadHost =
+        uploadHost.isNotEmpty &&
+        !uploadHost.contains(':') &&
+        !RegExp(r'^(\d{1,3}\.){3}\d{1,3}$').hasMatch(uploadHost) &&
+        !_isPrivateDevelopmentHost(uploadHost) &&
+        (uploadHost == 'eltur-coptic-api-server.vercel.app' ||
+            uploadHost.endsWith('.vercel-storage.com'));
     if (sessionId.isEmpty ||
         uploadUri == null ||
         uploadUri.scheme != 'https' ||
-        uploadUri.host.isEmpty ||
+        !isAllowedUploadHost ||
         uploadUri.userInfo.isNotEmpty) {
       throw Exception('عنوان رفع الملف غير صالح.');
     }
@@ -1073,7 +1087,7 @@ class ApiService {
         return storedUrl;
       }
     }
-    return '$baseUrl/media/${data['id']}';
+    return '$baseUrl/media/${Uri.encodeComponent(data['id'].toString())}';
   }
 
   static Future<List<QuizModel>> getQuizzes() async {

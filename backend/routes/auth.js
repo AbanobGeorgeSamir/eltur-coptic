@@ -266,11 +266,6 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
                 return res.status(422).json({ message: 'Gender must be male or female.' });
             }
         }
-        if (changes.isDeacon !== undefined) {
-            if (typeof changes.isDeacon !== 'boolean') {
-                return res.status(422).json({ message: 'isDeacon must be a boolean.' });
-            }
-        }
         const studyDetailsTouched = ['academicYear', 'college', 'country', 'governorate', 'city'].some((field) => changes[field] !== undefined);
         if (studyDetailsTouched) {
             if (req.user.role !== 'student') {
@@ -286,7 +281,7 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
         }
         if (req.user.role === 'student') {
             const resolvedGrade = changes.grade !== undefined ? changes.grade : req.user.grade;
-            if (isHigherEducationGrade(resolvedGrade)) {
+            if (isHigherEducationGrade(resolvedGrade) && (studyDetailsTouched || changes.grade !== undefined)) {
                 const academicYear = changes.academicYear !== undefined ? changes.academicYear : req.user.academicYear;
                 const college = changes.college !== undefined ? changes.college : req.user.college;
                 const country = changes.country !== undefined ? changes.country : req.user.country;

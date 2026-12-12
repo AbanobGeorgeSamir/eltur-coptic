@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -7,6 +9,7 @@ import '../models/ministry_post_model.dart';
 import '../services/api_service.dart';
 import '../utils/roles.dart';
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
 import 'post_creator_screen.dart';
 
 class TripsScreen extends StatefulWidget {
@@ -22,6 +25,7 @@ class _TripsScreenState extends State<TripsScreen> {
   bool _loading = true;
   bool _hasLoaded = false;
   String? _deletingTripId;
+  String? _registeringTripId;
   String? _error;
 
   bool get _isAdmin => isAdminRole(AuthService.currentUser?.role);
@@ -30,7 +34,7 @@ class _TripsScreenState extends State<TripsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -43,7 +47,7 @@ class _TripsScreenState extends State<TripsScreen> {
     }
     try {
       final values = await Future.wait([
-        ApiService.getPosts(type: 'trip'),
+        ApiService.getPosts(type: 'trip', includeUnpublished: _isAdmin),
         ApiService.getTripRegistrations(),
       ]);
       if (!mounted) return;
@@ -70,7 +74,7 @@ class _TripsScreenState extends State<TripsScreen> {
         builder: (_) => const PostCreatorScreen(initialType: 'trip'),
       ),
     );
-    if (saved == true && mounted) _load();
+    if (saved == true && mounted) unawaited(_load());
   }
 
   Future<void> _editTrip(MinistryPostModel trip) async {
@@ -80,7 +84,7 @@ class _TripsScreenState extends State<TripsScreen> {
             PostCreatorScreen(initialType: 'trip', postToEdit: trip),
       ),
     );
-    if (saved == true && mounted) _load();
+    if (saved == true && mounted) unawaited(_load());
   }
 
   Future<void> _deleteTrip(MinistryPostModel trip) async {
@@ -158,6 +162,8 @@ class _TripsScreenState extends State<TripsScreen> {
   }
 
   Future<void> _register(MinistryPostModel trip) async {
+    if (_registeringTripId == trip.id) return;
+    setState(() => _registeringTripId = trip.id);
     try {
       await ApiService.registerForTrip(trip.id);
       await _load();
@@ -174,41 +180,56 @@ class _TripsScreenState extends State<TripsScreen> {
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _registeringTripId = null);
     }
   }
 
   Future<void> _recordPayment(Map<String, dynamic> registration) async {
     var amountText = '${registration['amountPaid'] ?? 0}';
+    String? validationError;
     final paid = await showDialog<double>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('تسجيل دفعة الطالب'),
-        content: TextFormField(
-          initialValue: amountText,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (value) => amountText = value,
-          decoration: InputDecoration(
-            labelText:
-                'المبلغ المدفوع من أصل ${registration['amountDue'] ?? 0}',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final amount = double.tryParse(amountText.trim());
-              if (amount != null && amount.isFinite && amount >= 0) {
-                Navigator.pop(dialogContext, amount);
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          scrollable: true,
+          title: const Text('تسجيل دفعة الطالب'),
+          content: TextFormField(
+            initialValue: amountText,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (value) {
+              amountText = value;
+              if (validationError != null) {
+                setDialogState(() => validationError = null);
               }
             },
-            child: const Text('حفظ'),
+            decoration: InputDecoration(
+              labelText:
+                  'المبلغ المدفوع من أصل ${registration['amountDue'] ?? 0}',
+              errorText: validationError,
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final amount = double.tryParse(amountText.trim());
+                if (amount != null && amount.isFinite && amount >= 0) {
+                  Navigator.pop(dialogContext, amount);
+                } else {
+                  setDialogState(
+                    () => validationError = 'أدخل مبلغاً صحيحاً (0 أو أكثر).',
+                  );
+                }
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
       ),
     );
     final registrationId = registration['_id']?.toString() ?? '';
@@ -351,7 +372,9 @@ class _TripsScreenState extends State<TripsScreen> {
                               Text('إجمالي الرسوم: ${due.toStringAsFixed(2)}'),
                               Text(
                                 'تم تحصيله: ${paid.toStringAsFixed(2)}',
-                                style: const TextStyle(color: Colors.green),
+                                style: TextStyle(
+                                  color: SemanticColors.of(context).success,
+                                ),
                               ),
                               Text(
                                 'المتبقي: ${(due - paid).toStringAsFixed(2)}',
@@ -453,7 +476,8 @@ class _TripsScreenState extends State<TripsScreen> {
                                     )
                                   else
                                     OutlinedButton.icon(
-                                      onPressed: () => _openMedia(trip),
+                                      onPressed: () =>
+                                          unawaited(_openMedia(trip)),
                                       icon: Icon(
                                         trip.mediaKind == 'pdf'
                                             ? Icons.picture_as_pdf
@@ -469,9 +493,11 @@ class _TripsScreenState extends State<TripsScreen> {
                                 if (_isStudent) ...[
                                   const SizedBox(height: 12),
                                   FilledButton.tonalIcon(
-                                    onPressed: registered
+                                    onPressed:
+                                        registered ||
+                                            _registeringTripId == trip.id
                                         ? null
-                                        : () => _register(trip),
+                                        : () => unawaited(_register(trip)),
                                     icon: Icon(
                                       registered
                                           ? Icons.check_circle
@@ -480,6 +506,8 @@ class _TripsScreenState extends State<TripsScreen> {
                                     label: Text(
                                       registered
                                           ? 'تم إرسال طلبك'
+                                          : _registeringTripId == trip.id
+                                          ? 'جارٍ التسجيل...'
                                           : 'التسجيل في الرحلة',
                                     ),
                                   ),
@@ -495,17 +523,21 @@ class _TripsScreenState extends State<TripsScreen> {
                                         OutlinedButton.icon(
                                           onPressed: _deletingTripId == trip.id
                                               ? null
-                                              : () => _editTrip(trip),
+                                              : () =>
+                                                    unawaited(_editTrip(trip)),
                                           icon: const Icon(Icons.edit_outlined),
                                           label: const Text('تعديل الرحلة'),
                                         ),
                                         OutlinedButton.icon(
                                           onPressed: _deletingTripId == trip.id
                                               ? null
-                                              : () => _deleteTrip(trip),
+                                              : () => unawaited(
+                                                    _deleteTrip(trip),
+                                                  ),
                                           style: OutlinedButton.styleFrom(
-                                            foregroundColor:
-                                                Colors.red.shade700,
+                                            foregroundColor: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
                                           ),
                                           icon: const Icon(
                                             Icons.delete_outline,
@@ -530,6 +562,8 @@ class _TripsScreenState extends State<TripsScreen> {
                       Text(
                         _isAdmin
                             ? 'طلبات الطلاب والتحصيل'
+                            : _isStudent
+                            ? 'طلباتك في الرحلات'
                             : 'طلبات تسجيل الأبناء',
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
@@ -563,14 +597,18 @@ class _TripsScreenState extends State<TripsScreen> {
                                     children: [
                                       IconButton(
                                         tooltip: 'تسجيل دفعة',
-                                        onPressed: () => _recordPayment(item),
+                                        onPressed: () =>
+                                            unawaited(_recordPayment(item)),
                                         icon: const Icon(Icons.edit_note),
                                       ),
                                       IconButton(
                                         tooltip: 'حذف طلب التسجيل',
-                                        onPressed: () =>
-                                            _deleteRegistration(item),
-                                        color: Colors.red,
+                                        onPressed: () => unawaited(
+                                          _deleteRegistration(item),
+                                        ),
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
                                         icon: const Icon(Icons.delete_outline),
                                       ),
                                     ],

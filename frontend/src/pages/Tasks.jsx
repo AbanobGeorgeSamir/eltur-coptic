@@ -13,7 +13,7 @@ const filters = [
 const dateLabel = (value) => {
   if (!value) return '';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('ar-EG', { dateStyle: 'long' });
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'long' });
 };
 
 export default function Tasks({ showToast }) {
@@ -22,6 +22,7 @@ export default function Tasks({ showToast }) {
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [completingTask, setCompletingTask] = useState(null);
@@ -29,7 +30,10 @@ export default function Tasks({ showToast }) {
   const [now, setNow] = useState(() => Date.now());
 
   const closeCompleting = useCallback(() => {
-    if (!busy) setCompletingTask(null);
+    if (!busy) {
+      setCompletingTask(null);
+      setModalError('');
+    }
   }, [busy]);
 
   useEffect(() => {
@@ -67,7 +71,7 @@ export default function Tasks({ showToast }) {
 
   const complete = async (task) => {
     setBusy(task._id);
-    setError('');
+    setModalError('');
     try {
       const completedAt = new Date().toISOString();
       await api.completeTask(task._id, completionNote.trim());
@@ -78,7 +82,7 @@ export default function Tasks({ showToast }) {
       setCompletionNote('');
       showToast('تم تسجيل إنجاز المهمة.');
     } catch (requestError) {
-      setError(requestError.message);
+      setModalError(requestError.message);
     } finally {
       setBusy('');
     }
@@ -114,10 +118,10 @@ export default function Tasks({ showToast }) {
           <p className="mt-2 text-xs text-slate-400">{completedCount} مكتملة من {tasks.length} مهمة</p>
         </article>
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setFilter('pending')} className={`rounded-2xl border p-4 text-right transition ${filter === 'pending' ? 'border-amber-400/50 bg-amber-400/10' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}>
+          <button type="button" aria-pressed={filter === 'pending'} onClick={() => setFilter('pending')} className={`rounded-2xl border p-4 text-start transition ${filter === 'pending' ? 'border-amber-400/50 bg-amber-400/10' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}>
             <span className="text-xs text-slate-400">قيد التنفيذ</span><span className="mt-2 block text-2xl font-bold text-white">{pendingCount}</span>
           </button>
-          <button type="button" onClick={() => setFilter('completed')} className={`rounded-2xl border p-4 text-right transition ${filter === 'completed' ? 'border-emerald-400/50 bg-emerald-400/5' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}>
+          <button type="button" aria-pressed={filter === 'completed'} onClick={() => setFilter('completed')} className={`rounded-2xl border p-4 text-start transition ${filter === 'completed' ? 'border-emerald-400/50 bg-emerald-400/5' : 'border-slate-800 bg-slate-900 hover:border-slate-600'}`}>
             <span className="text-xs text-slate-400">مكتملة</span><span className="mt-2 block text-2xl font-bold text-white">{completedCount}</span>
           </button>
         </div>
@@ -137,7 +141,7 @@ export default function Tasks({ showToast }) {
 
         {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-200">{error}</p>}
         {loading && <div role="status" className="animate-pulse rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل المهام...</div>}
-        {!loading && tasks.length === 0 && <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center"><Circle aria-hidden="true" className="mx-auto h-8 w-8 text-slate-600" /><p className="mt-3 font-semibold text-white">لا توجد مهام مسندة حالياً</p><p className="mt-1 text-sm text-slate-400">ستظهر المهام الجديدة هنا عند إضافتها.</p></div>}
+        {!loading && !error && tasks.length === 0 && <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center"><Circle aria-hidden="true" className="mx-auto h-8 w-8 text-slate-600" /><p className="mt-3 font-semibold text-white">لا توجد مهام مسندة حالياً</p><p className="mt-1 text-sm text-slate-400">ستظهر المهام الجديدة هنا عند إضافتها.</p></div>}
         {!loading && tasks.length > 0 && visibleTasks.length === 0 && <p className="rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">لا توجد نتائج مطابقة لهذا الاختيار.</p>}
 
         <div className="grid gap-3 lg:grid-cols-2">
@@ -160,7 +164,7 @@ export default function Tasks({ showToast }) {
                   {completed && task.completionNote && <p className="mt-3 rounded-xl border border-emerald-500/15 bg-emerald-500/5 p-3 text-sm leading-6 text-emerald-100">ملاحظتك: {task.completionNote}</p>}
                 </div>
               </div>
-              {!completed && user?.role === 'student' && <button type="button" disabled={busy === task._id} onClick={() => { setCompletingTask(task); setCompletionNote(''); }} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50 sm:w-auto sm:self-start"><Check aria-hidden="true" className="h-4 w-4" />تسليم المهمة</button>}
+              {!completed && user?.role === 'student' && <button type="button" disabled={busy === task._id} onClick={() => { setCompletingTask(task); setCompletionNote(''); setModalError(''); }} className="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50 sm:w-auto sm:self-start"><Check aria-hidden="true" className="h-4 w-4" />تسليم المهمة</button>}
             </article>;
           })}
         </div>
@@ -179,7 +183,7 @@ export default function Tasks({ showToast }) {
             <label className="block text-sm text-slate-300">ملاحظة التسليم (اختيارية)
               <textarea maxLength={2000} value={completionNote} onChange={(event) => setCompletionNote(event.target.value)} className="mt-2 min-h-28 w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" placeholder="اكتب ما أنجزته أو أضف ملاحظة قصيرة..." />
             </label>
-            {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+            {modalError && <p role="alert" className="text-sm text-rose-300">{modalError}</p>}
             <div className="flex flex-wrap gap-2">
               <button disabled={Boolean(busy)} className="min-h-11 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'جارٍ التسجيل...' : 'تأكيد الإنجاز'}</button>
               <button type="button" disabled={Boolean(busy)} onClick={closeCompleting} className="min-h-11 rounded-xl border border-slate-700 px-4 py-3 text-sm text-slate-200">إلغاء</button>

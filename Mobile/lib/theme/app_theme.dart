@@ -27,11 +27,12 @@ class AppTheme {
   static const Color darkBorderColor = Color(0xFF24334C);
   static const Color darkTextLight = Color(0xFFF1F5F9);
   static const Color darkTextMuted = Color(0xFF94A3B8);
+  static const Color darkDangerRed = Color(0xFFF87171);
 
   static const LinearGradient heroGradient = LinearGradient(
     colors: [Color(0xFF0F1A2E), Color(0xFF1A2B47), Color(0xFF26395A)],
-    begin: Alignment.topRight,
-    end: Alignment.bottomLeft,
+    begin: AlignmentDirectional.topStart,
+    end: AlignmentDirectional.bottomEnd,
   );
 
   static List<BoxShadow> get softShadow => [
@@ -116,7 +117,7 @@ class AppTheme {
       // Smooth page transitions for navigation
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
@@ -143,7 +144,7 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: primaryBurgundy,
         foregroundColor: Colors.white,
-        systemOverlayStyle: systemUiOverlayStyle,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         elevation: 0,
@@ -261,6 +262,12 @@ class AppTheme {
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
           );
         }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? primaryBurgundy : textMuted,
+          );
+        }),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: const Color(0xFF202B3D),
@@ -333,7 +340,7 @@ class AppTheme {
       onSecondary: darkBurgundy,
       onSurface: darkTextLight,
       onSurfaceVariant: darkTextMuted,
-      error: SemanticColors.dark.danger,
+      error: darkDangerRed,
       onError: darkBackground,
     );
     final cairoFont = GoogleFonts.cairo().fontFamily;
@@ -355,7 +362,7 @@ class AppTheme {
       textTheme: textTheme,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
@@ -464,10 +471,10 @@ class AppTheme {
           borderSide: const BorderSide(color: accentGold, width: 1.5),
         ),
         errorBorder: fieldBorder.copyWith(
-          borderSide: BorderSide(color: SemanticColors.dark.danger),
+          borderSide: const BorderSide(color: darkDangerRed),
         ),
         focusedErrorBorder: fieldBorder.copyWith(
-          borderSide: BorderSide(color: SemanticColors.dark.danger, width: 1.5),
+          borderSide: const BorderSide(color: darkDangerRed, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(
@@ -593,7 +600,7 @@ class SemanticColors extends ThemeExtension<SemanticColors> {
   static const SemanticColors dark = SemanticColors(
     success: Color(0xFF34D399),
     warning: Color(0xFFFBBF24),
-    danger: Color(0xFFF87171),
+    danger: AppTheme.darkDangerRed,
     info: Color(0xFF60A5FA),
     goldSurface: Color(0xFF232B3A),
     onGoldSurface: AppTheme.accentGold,

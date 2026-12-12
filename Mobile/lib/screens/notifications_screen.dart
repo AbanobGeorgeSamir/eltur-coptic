@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/push_notification_service.dart';
@@ -20,7 +22,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -137,9 +139,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   void _openVerse() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const UpdatedVerseScreen()));
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const UpdatedVerseScreen()),
+      ),
+    );
   }
 
   @override
@@ -242,7 +246,7 @@ class _UpdatedVerseScreenState extends State<UpdatedVerseScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {

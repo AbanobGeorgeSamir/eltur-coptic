@@ -49,7 +49,7 @@ export default function PublicHome() {
       <a href="#main-content" className="skip-link">انتقل إلى المحتوى</a>
       <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-slate-950/85 glass-header">
         <nav aria-label="التنقل الرئيسي" className="mx-auto flex min-h-[68px] max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
-          <a href="#home" className="flex min-w-0 flex-1 basis-[220px] items-center gap-2.5 text-white sm:gap-3">
+          <a href="#home" className="flex min-w-0 flex-1 items-center gap-2.5 text-white sm:gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-300/30 bg-amber-200 shadow-lg shadow-amber-950/20 sm:h-11 sm:w-11">
               <img src={churchIcon} alt="" width="44" height="44" loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
             </span>
@@ -68,8 +68,8 @@ export default function PublicHome() {
 
       <main id="main-content" tabIndex={-1}>
       <section id="home" className="relative isolate mx-auto grid min-h-[min(760px,calc(100dvh-68px))] max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.12fr_0.88fr] lg:gap-16 lg:px-8 lg:py-24">
-        <div ref={topOrbRef} aria-hidden="true" className="pointer-events-none absolute -right-36 top-4 -z-10 h-80 w-80 rounded-full bg-amber-400/10 blur-[100px] gpu-accelerated" />
-        <div ref={bottomOrbRef} aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-0 -z-10 h-96 w-96 rounded-full bg-blue-500/10 blur-[110px] gpu-accelerated" />
+        <div ref={topOrbRef} aria-hidden="true" className="pointer-events-none absolute -start-36 top-4 -z-10 h-80 w-80 rounded-full bg-amber-400/10 blur-[100px] gpu-accelerated" />
+        <div ref={bottomOrbRef} aria-hidden="true" className="pointer-events-none absolute -bottom-32 end-0 -z-10 h-96 w-96 rounded-full bg-blue-500/10 blur-[110px] gpu-accelerated" />
         <div className="max-w-2xl animate-fade-in-up">
           <p className="inline-flex items-center rounded-full border border-amber-300/20 bg-amber-300/[0.07] px-3.5 py-2 text-xs font-bold text-amber-200 sm:text-sm">
             بوابة أبناء وخدام طور سيناء
@@ -96,7 +96,7 @@ export default function PublicHome() {
         <aside aria-label="نبذة عن كنيسة موسى النبي ومارمرقس الرسول" className="relative mx-auto w-full max-w-md lg:max-w-lg">
           <div aria-hidden="true" className="absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-amber-300/25 via-transparent to-blue-400/15 blur-2xl" />
           <div className="relative overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950/70 p-5 shadow-2xl shadow-black/30 sm:p-7 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-            <div aria-hidden="true" className="absolute -left-20 -top-20 h-56 w-56 rounded-full border border-amber-200/[0.08]" />
+            <div aria-hidden="true" className="absolute -end-20 -top-20 h-56 w-56 rounded-full border border-amber-200/[0.08]" />
             <div className="relative flex items-center gap-4 sm:gap-5">
               <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[1.5rem] border border-amber-200/30 bg-amber-100 shadow-xl shadow-amber-950/40 sm:h-24 sm:w-24">
                 <img src={churchIcon} alt="أيقونة كنيسة موسى النبي ومارمرقس الرسول" width="96" height="96" className="h-full w-full object-cover" />
@@ -155,7 +155,7 @@ export default function PublicHome() {
 
       <section className="px-4 pt-2 pb-8 sm:px-6 lg:px-8">
         <div className="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-5 overflow-hidden rounded-[2rem] border border-amber-200/15 bg-gradient-to-br from-amber-400/10 via-slate-900 to-blue-950/60 p-6 sm:flex-row sm:items-center sm:p-9">
-          <div aria-hidden="true" className="pointer-events-none absolute -left-12 -top-20 h-64 w-64 rounded-full bg-amber-300/10 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -end-12 -top-20 h-64 w-64 rounded-full bg-amber-300/10 blur-3xl" />
           <div className="relative">
             <h2 className="text-xl font-extrabold text-white sm:text-2xl">أهلاً بك في بيتك.</h2>
             <p className="mt-2 text-sm leading-7 text-slate-300">سجّل الدخول لتتابع خدمتك، أو أنشئ حساباً جديداً للانضمام.</p>
@@ -170,6 +170,7 @@ export default function PublicHome() {
       </main>
       <footer className="border-t border-white/[0.07] bg-slate-950/50 px-4 py-6 text-center text-xs text-slate-400 sm:py-8 sm:text-sm">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
+          <p className="text-slate-400">كنيسة موسى النبي ومارمرقس الرسول - طور سيناء</p>
           <nav aria-label="روابط مهمة" className="flex flex-wrap items-center justify-center gap-2">
             <Link to="/privacy" className="inline-flex min-h-11 items-center px-3 text-slate-300 transition-colors hover:text-white">سياسة الخصوصية</Link>
             <a href="#home" className="inline-flex min-h-11 items-center px-3 text-amber-200 transition-colors hover:text-amber-100"><span className="inline-flex items-center gap-1.5">العودة إلى الأعلى <ArrowUp aria-hidden="true" className="h-4 w-4" /></span></a>

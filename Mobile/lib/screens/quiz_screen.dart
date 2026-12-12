@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../utils/roles.dart';
@@ -29,7 +31,7 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    unawaited(_loadData());
   }
 
   Future<void> _loadData() async {
@@ -134,7 +136,10 @@ class _QuizScreenState extends State<QuizScreen> {
           const Text('يمكنك متابعة الاختبارات التي قدمها الأبناء ودرجاتهم.'),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Colors.red)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           if (_quizzes.isEmpty)
             const Padding(
@@ -214,21 +219,22 @@ class _QuizScreenState extends State<QuizScreen> {
   Future<void> _deleteQuiz(QuizModel quiz) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('حذف الاختبار'),
         content: Text('هل أنت متأكد من حذف الاختبار "${quiz.title}" وجميع نتائجه نهائياً؟'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
           FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.delete_outline),
             label: const Text('حذف'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.dangerRed,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
           ),
         ],
@@ -315,7 +321,9 @@ class _QuizScreenState extends State<QuizScreen> {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
                             _error!,
-                            style: const TextStyle(color: Colors.red),
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
                           ),
                         ),
                       if (_myAttempts.isNotEmpty) ...[
@@ -419,12 +427,15 @@ class _QuizScreenState extends State<QuizScreen> {
                                             if (isServantOrAdmin)
                                               IconButton(
                                                 tooltip: 'حذف الاختبار',
-                                                icon: const Icon(
+                                                icon: Icon(
                                                   Icons.delete_outline,
-                                                  color: AppTheme.dangerRed,
+                                                  color: Theme.of(
+                                                    context,
+                                                  ).colorScheme.error,
                                                   size: 20,
                                                 ),
-                                                onPressed: () => _deleteQuiz(quiz),
+                                                onPressed: () =>
+                                                    unawaited(_deleteQuiz(quiz)),
                                               ),
                                           ],
                                         ),
@@ -439,8 +450,10 @@ class _QuizScreenState extends State<QuizScreen> {
                                               ),
                                               padding: const EdgeInsets.all(10),
                                               decoration: BoxDecoration(
-                                                color: Colors.amber.withValues(
-                                                  alpha: 0.08,
+                                                color: SemanticColors.of(
+                                                  context,
+                                                ).warning.withValues(
+                                                  alpha: 0.1,
                                                 ),
                                                 borderRadius:
                                                     BorderRadius.circular(10),
@@ -486,8 +499,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                               onPressed:
                                                   _savingAudienceId == quiz.id
                                                   ? null
-                                                  : () =>
-                                                        _saveQuizAudience(quiz),
+                                                  : () => unawaited(
+                                                      _saveQuizAudience(quiz),
+                                                    ),
                                               child: Text(
                                                 _savingAudienceId == quiz.id
                                                     ? 'جارٍ الحفظ...'
@@ -510,7 +524,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                             onExpansionChanged: (expanded) {
                                               if (expanded &&
                                                   !_adminResults.containsKey(quiz.id)) {
-                                                _loadQuizResults(quiz.id);
+                                                unawaited(
+                                                  _loadQuizResults(quiz.id),
+                                                );
                                               }
                                             },
                                             children: [
@@ -533,7 +549,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                           Text(
                                             'تنبيه: يُسمح بإرسال هذا الاختبار مرة واحدة فقط.',
                                             style: TextStyle(
-                                              color: Colors.orange.shade900,
+                                              color: SemanticColors.of(
+                                                context,
+                                              ).warning,
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                             ),
@@ -590,15 +608,17 @@ class _QuizScreenState extends State<QuizScreen> {
                                                               12,
                                                             ),
                                                         decoration: BoxDecoration(
-                                                          color: Colors.green
-                                                              .withValues(
-                                                                alpha: 0.08,
-                                                              ),
+                                                          color: SemanticColors.of(
+                                                            context,
+                                                          ).success.withValues(
+                                                            alpha: 0.1,
+                                                          ),
                                                           border: Border.all(
-                                                            color: Colors.green
-                                                                .withValues(
-                                                                  alpha: 0.2,
-                                                                ),
+                                                            color: SemanticColors.of(
+                                                              context,
+                                                            ).success.withValues(
+                                                              alpha: 0.25,
+                                                            ),
                                                           ),
                                                           borderRadius:
                                                               BorderRadius.circular(
@@ -608,9 +628,9 @@ class _QuizScreenState extends State<QuizScreen> {
                                                         child: Text(
                                                           'تم تقديم هذا الاختبار مسبقاً · الدرجة: ${previousAttempt.score} / ${previousAttempt.total}',
                                                           style: TextStyle(
-                                                            color: Colors
-                                                                .green
-                                                                .shade800,
+                                                            color: SemanticColors.of(
+                                                              context,
+                                                            ).success,
                                                             fontWeight:
                                                                 FontWeight.bold,
                                                           ),

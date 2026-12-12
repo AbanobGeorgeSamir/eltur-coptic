@@ -1,7 +1,9 @@
 (function () {
   try {
     var saved = localStorage.getItem('eltor-coptic-theme');
-    var theme = saved === 'light' ? 'light' : 'dark';
+    var theme = saved === 'light' || saved === 'dark'
+      ? saved
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     document.documentElement.dataset.theme = theme;
     if (theme === 'light') {
       var meta = document.querySelector('meta[name="theme-color"]');

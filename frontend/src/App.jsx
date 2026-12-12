@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -10,11 +10,11 @@ import { ThemeProvider } from './contexts/ThemeContext.jsx';
 import { useAuth } from './contexts/useAuth';
 import Seo from './components/Seo';
 import PublicHome from './pages/PublicHome';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import PrivacyPolicy from './pages/PrivacyPolicy';
 import { isAdminRole } from './data/grades';
 
-const Login = lazy(() => import('./pages/Login'));
-const Register = lazy(() => import('./pages/Register'));
-const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const Home = lazy(() => import('./pages/Home'));
 const Agpeya = lazy(() => import('./pages/Agpeya'));
 const Bible = lazy(() => import('./pages/Bible'));
@@ -132,7 +132,7 @@ export function AppRoutes({ showToast, serverPages = null }) {
   const adminOnly = (element) => isAdminRole(user?.role) ? element : <Navigate to="/" replace />;
   return (
     <>
-      {!isAdminRole(user?.role) && <FloatingWhatsApp />}
+      {ready && !isAdminRole(user?.role) && <FloatingWhatsApp />}
       <Suspense fallback={<LoadingPage />}>
         <Routes>
           <Route path="/" element={<RootPage showToast={showToast} />} />
@@ -162,7 +162,7 @@ export function AppRoutes({ showToast, serverPages = null }) {
             <Route path="/admin-tasks" element={adminOnly(<AdminTasks showToast={showToast} />)} />
             <Route path="/admin-verse" element={only('admin', <AdminVerse showToast={showToast} />)} />
             <Route path="/admin-daily-reading" element={only('admin', <AdminDailyReading showToast={showToast} />)} />
-            <Route path="/admin-access" element={adminOnly(<AdminAccess showToast={showToast} />)} />
+            <Route path="/admin-access" element={only('admin', <AdminAccess showToast={showToast} />)} />
             <Route path="/father-dashboard" element={only('parent', <FatherDashboard showToast={showToast} />)} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
@@ -170,6 +170,11 @@ export function AppRoutes({ showToast, serverPages = null }) {
       </Suspense>
     </>
   );
+}
+
+function AppShell({ children }) {
+  const location = useLocation();
+  return <AppErrorBoundary key={location.pathname}>{children}</AppErrorBoundary>;
 }
 
 export default function App() {
@@ -213,31 +218,30 @@ export default function App() {
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
-          <AppErrorBoundary>
-            {toastMessage && (
-              <div
-                role="status"
-                aria-live="polite"
-                dir="rtl"
-                onMouseEnter={clearToastTimers}
-                onMouseLeave={() => scheduleToastDismiss(1800)}
-                onFocus={clearToastTimers}
-                onBlur={() => scheduleToastDismiss(1800)}
-                className={`fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-200/50 bg-amber-300 py-1.5 pe-2 ps-4 text-sm font-bold text-slate-950 shadow-2xl shadow-black/30 sm:inset-x-auto sm:start-5 sm:mx-0 ${toastExiting ? 'animate-slide-out-up' : 'animate-slide-in-down'}`}
-              >
-                <span className="py-1.5">{toastMessage}</span>
-                <button
-                  type="button"
-                  onClick={dismissToast}
-                  aria-label="إغلاق الإشعار"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-950 transition-colors hover:bg-slate-950/10"
+          <AppShell>
+            <div role="status" aria-live="polite" aria-atomic="true" dir="rtl">
+              {toastMessage && (
+                <div
+                  onMouseEnter={clearToastTimers}
+                  onMouseLeave={() => scheduleToastDismiss(1800)}
+                  onFocus={clearToastTimers}
+                  onBlur={() => scheduleToastDismiss(1800)}
+                  className={`fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-200/50 bg-amber-300 py-1.5 pe-2 ps-4 text-sm font-bold text-slate-950 shadow-2xl shadow-black/30 sm:inset-x-auto sm:start-5 sm:mx-0 ${toastExiting ? 'animate-slide-out-up' : 'animate-slide-in-down'}`}
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            )}
+                  <span className="py-1.5">{toastMessage}</span>
+                  <button
+                    type="button"
+                    onClick={dismissToast}
+                    aria-label="إغلاق الإشعار"
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-950 transition-colors hover:bg-slate-950/10"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
             <AppRoutes showToast={showToast} />
-          </AppErrorBoundary>
+          </AppShell>
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>

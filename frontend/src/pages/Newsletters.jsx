@@ -4,7 +4,7 @@ export default function Newsletters() {
   return (
     <MinistryPosts
       types={['newsletter']}
-      title="الرحلات والإعلانات"
+      title="الإعلانات والنشرات"
       description="تابع أحدث إعلانات وأنشطة الكنيسة."
     />
   );

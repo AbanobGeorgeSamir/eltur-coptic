@@ -7,7 +7,7 @@ class AuthService {
   static const String _userKey = 'eltor_coptic_current_user';
   static const String _tokenKey = 'eltor_coptic_token';
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
-    aOptions: AndroidOptions(),
+    aOptions: AndroidOptions(resetOnError: true),
     iOptions: IOSOptions(
       accessibility: KeychainAccessibility.first_unlock_this_device,
     ),
@@ -70,7 +70,8 @@ class AuthService {
           } catch (_) {}
         }
       } catch (_) {
-        _currentUser = null;
+        await clearSession();
+        return;
       }
     }
 
@@ -123,6 +124,8 @@ class AuthService {
       // Keep the renewed token in memory if secure storage is temporarily unavailable.
     }
   }
+
+  static Future<void> clearSession() => logout();
 
   static Future<void> logout() async {
     _currentUser = null;

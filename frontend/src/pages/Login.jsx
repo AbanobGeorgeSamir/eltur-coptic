@@ -18,14 +18,18 @@ export default function Login() {
 
   const submit = async (event) => {
     event.preventDefault();
+    const trimmedName = name.trim();
+    if (!trimmedName || !password.trim()) {
+      setError('يرجى إدخال اسم المستخدم وكلمة المرور.');
+      return;
+    }
     setError('');
     setLoading(true);
     try {
-      await login(name, password);
+      await login(trimmedName, password);
       navigate('/', { replace: true });
     } catch (requestError) {
       setError(requestError.message);
-    } finally {
       setLoading(false);
     }
   };
@@ -50,6 +54,9 @@ export default function Login() {
             id={usernameId}
             required
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            dir="auto"
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             value={name}
@@ -89,7 +96,7 @@ export default function Login() {
           </div>
         </div>
         {error && <p id={errorId} role="alert" className="mb-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 animate-fade-in">{error}</p>}
-        <button disabled={loading} className="relative min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition-all duration-200 ease-out hover:bg-amber-300 hover:shadow-lg hover:shadow-amber-400/20 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none">
+        <button type="submit" aria-busy={loading} disabled={loading} className="relative min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition-all duration-200 ease-out hover:bg-amber-300 hover:shadow-lg hover:shadow-amber-400/20 hover:-translate-y-0.5 active:translate-y-0 active:shadow-none disabled:cursor-wait disabled:opacity-60 disabled:hover:translate-y-0 disabled:hover:shadow-none">
           {loading ? (
             <span className="inline-flex items-center gap-2">
               <span aria-hidden="true" className="h-4.5 w-4.5 animate-spin rounded-full border-2 border-slate-950 border-t-transparent" />

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../models/confession_model.dart';
 import '../models/user_model.dart';
@@ -40,7 +42,7 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -111,11 +113,16 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
 
   Future<void> _pickConfessionDate() async {
     final now = DateTime.now();
-    final initial = DateTime.tryParse(_dateController.text.trim()) ?? now;
+    final firstDate = DateTime(2020);
+    final parsed =
+        DateTime.tryParse(_dateController.text.trim())?.toLocal() ?? now;
+    final initial = parsed.isBefore(firstDate)
+        ? firstDate
+        : (parsed.isAfter(now) ? now : parsed);
     final picked = await showDatePicker(
       context: context,
-      initialDate: initial.isAfter(now) ? now : initial,
-      firstDate: DateTime(2020),
+      initialDate: initial,
+      firstDate: firstDate,
       lastDate: now,
     );
     if (picked != null && mounted) {
@@ -153,70 +160,22 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
   }
 
   Future<void> _editConfession(ConfessionModel record) async {
-    final noteController = TextEditingController(text: record.note);
-    final selectedDate = DateTime.tryParse(record.date) ?? DateTime.now();
-    var date = selectedDate;
-    final saved = await showDialog<bool>(
+    final initialDate =
+        DateTime.tryParse(record.date)?.toLocal() ?? DateTime.now();
+    final result = await showDialog<({DateTime date, String note})>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          scrollable: true,
-          title: Text('تعديل اعتراف ${record.studentName}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final now = DateTime.now();
-                  final firstDate = DateTime(2020);
-                  final clampedInitial = date.isBefore(firstDate)
-                      ? firstDate
-                      : (date.isAfter(now) ? now : date);
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: clampedInitial,
-                    firstDate: firstDate,
-                    lastDate: now,
-                  );
-                  if (picked != null && context.mounted) {
-                    setDialogState(() => date = picked);
-                  }
-                },
-                icon: const Icon(Icons.calendar_month),
-                label: Text(date.toString().split(' ').first),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                maxLength: 1000,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'ملاحظة'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('حفظ التعديل'),
-            ),
-          ],
-        ),
+      builder: (_) => _EditConfessionDialog(
+        studentName: record.studentName,
+        initialDate: initialDate,
+        initialNote: record.note,
       ),
     );
-    if (saved != true) {
-      noteController.dispose();
-      return;
-    }
+    if (result == null || !mounted) return;
     try {
       await ApiService.updateConfession(
         id: record.id,
-        date: date.toString().split(' ').first,
-        note: noteController.text.trim(),
+        date: result.date.toString().split(' ').first,
+        note: result.note,
       );
       await _load();
       if (mounted) {
@@ -230,8 +189,6 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
           () => _error = error.toString().replaceFirst('Exception: ', ''),
         );
       }
-    } finally {
-      noteController.dispose();
     }
   }
 
@@ -325,7 +282,8 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
                               ? null
                               : IconButton(
                                   tooltip: 'تعديل آخر اعتراف',
-                                  onPressed: () => _editConfession(latest),
+                                  onPressed: () =>
+                                      unawaited(_editConfession(latest)),
                                   icon: const Icon(Icons.edit_outlined),
                                 ),
                         ),
@@ -431,7 +389,8 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
                                   ? null
                                   : IconButton(
                                       tooltip: 'تعديل السجل',
-                                      onPressed: () => _editConfession(record),
+                                      onPressed: () =>
+                                          unawaited(_editConfession(record)),
                                       icon: const Icon(Icons.edit_outlined),
                                     ),
                             ),
@@ -443,6 +402,93 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
               ),
         ),
       ),
+    );
+  }
+}
+
+class _EditConfessionDialog extends StatefulWidget {
+  const _EditConfessionDialog({
+    required this.studentName,
+    required this.initialDate,
+    required this.initialNote,
+  });
+
+  final String studentName;
+  final DateTime initialDate;
+  final String initialNote;
+
+  @override
+  State<_EditConfessionDialog> createState() => _EditConfessionDialogState();
+}
+
+class _EditConfessionDialogState extends State<_EditConfessionDialog> {
+  late final TextEditingController _noteController;
+  late DateTime _date;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteController = TextEditingController(text: widget.initialNote);
+    _date = widget.initialDate;
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text('تعديل اعتراف ${widget.studentName}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OutlinedButton.icon(
+            onPressed: () async {
+              final now = DateTime.now();
+              final firstDate = DateTime(2020);
+              final clampedInitial = _date.isBefore(firstDate)
+                  ? firstDate
+                  : (_date.isAfter(now) ? now : _date);
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: clampedInitial,
+                firstDate: firstDate,
+                lastDate: now,
+              );
+              if (picked != null && mounted) {
+                setState(() => _date = picked);
+              }
+            },
+            icon: const Icon(Icons.calendar_month),
+            label: Text(_date.toString().split(' ').first),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _noteController,
+            maxLength: 1000,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'ملاحظة'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(
+            context,
+            (date: _date, note: _noteController.text.trim()),
+          ),
+          child: const Text('حفظ التعديل'),
+        ),
+      ],
     );
   }
 }

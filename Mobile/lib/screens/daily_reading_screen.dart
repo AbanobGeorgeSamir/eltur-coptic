@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -33,7 +34,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSavedReading();
+    unawaited(_loadSavedReading());
   }
 
   @override
@@ -352,7 +353,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                       final firstBook = bibleBooks.firstWhere(
                         (book) => book.testament == nextTestament,
                       );
-                      _selectBook(firstBook.id);
+                      unawaited(_selectBook(firstBook.id));
                     },
                   ),
                   const SizedBox(height: 12),
@@ -372,7 +373,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                     onChanged: _saving || _loading
                         ? null
                         : (value) {
-                            if (value != null) _selectBook(value);
+                            if (value != null) unawaited(_selectBook(value));
                           },
                   ),
                   const SizedBox(height: 10),
@@ -493,7 +494,12 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 8),
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 12),
                   ElevatedButton.icon(

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BookOpen, CalendarDays, CheckSquare, FileText, Heart, Image as ImageIcon, RefreshCw, UserCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api } from '../services/api';
@@ -85,14 +85,22 @@ export default function Home() {
   const [attendanceSummary, setAttendanceSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshingLiturgies, setRefreshingLiturgies] = useState(false);
+  const [refreshingNews, setRefreshingNews] = useState(false);
   const [liturgyError, setLiturgyError] = useState('');
   const [loadErrors, setLoadErrors] = useState({});
+  const mountedRef = useRef(true);
   const links = isAdminRole(user?.role)
     ? [...studentLinks.filter(([, path]) => path !== '/tasks'), ['الطلاب', '/admin-students', UserCheck], ['إدارة المعرض', '/admin-gallery', ImageIcon], ['إدارة القداسات', '/admin-liturgy', CalendarDays], ...(user?.role === 'admin' ? [['القراءة اليومية', '/admin-daily-reading', BookOpen]] : [])]
     : studentLinks;
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    setLoading(true);
     const loadSafely = async (request, fallback) => {
       try {
         return { data: await request, failed: false };
@@ -133,20 +141,37 @@ export default function Home() {
     setLiturgyError('');
     try {
       const liturgies = selectUpcomingLiturgies(await api.upcomingLiturgies(2));
+      if (!mountedRef.current) return;
       setPosts((current) => ({ ...current, liturgies }));
       setLoadErrors((current) => ({ ...current, liturgies: false }));
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setLiturgyError(requestError.message || 'تعذر تحديث مواعيد القداسات.');
       setLoadErrors((current) => ({ ...current, liturgies: true }));
     } finally {
-      setRefreshingLiturgies(false);
+      if (mountedRef.current) setRefreshingLiturgies(false);
+    }
+  };
+
+  const refreshNews = async () => {
+    setRefreshingNews(true);
+    try {
+      const result = await api.postsPage('newsletter', 1, 3);
+      if (!mountedRef.current) return;
+      setPosts((current) => ({ ...current, news: (result.data || []).slice(0, 3) }));
+      setLoadErrors((current) => ({ ...current, news: false }));
+    } catch {
+      if (!mountedRef.current) return;
+      setLoadErrors((current) => ({ ...current, news: true }));
+    } finally {
+      if (mountedRef.current) setRefreshingNews(false);
     }
   };
 
   return (
     <div aria-busy={loading} className="mx-auto max-w-6xl space-y-7 pb-4 animate-fade-in" dir="rtl">
       <section className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-blue-950 via-slate-900 to-amber-950/70 p-5 shadow-2xl shadow-black/20 sm:p-7 md:p-9 animate-fade-in-up">
-        <div aria-hidden="true" className="pointer-events-none absolute -left-16 -top-24 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl" />
+        <div aria-hidden="true" className="pointer-events-none absolute -end-16 -top-24 h-64 w-64 rounded-full bg-amber-400/10 blur-3xl" />
         <div className="relative max-w-3xl">
           <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1.5 text-xs font-bold text-amber-300">الخدمات الكنسية</span>
           <h1 className="mt-4 text-2xl font-extrabold leading-tight text-white sm:text-3xl md:text-4xl">أهلاً بك، {user?.name}</h1>
@@ -276,7 +301,20 @@ export default function Home() {
 
       <section className="space-y-3">
         <SectionTitle title="آخر الإعلانات" description="تحديثات وأنشطة الخدمة." />
-        {!loading && loadErrors.news && <p role="alert" className="rounded-2xl border border-rose-400/20 bg-rose-400/5 p-5 text-sm text-rose-200">تعذر تحميل الإعلانات. استخدم زر التحديث بالأعلى للمحاولة مرة أخرى.</p>}
+        {!loading && loadErrors.news && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-400/20 bg-rose-400/5 p-5 text-sm text-rose-200">
+            <span>تعذر تحميل الإعلانات. حاول مرة أخرى.</span>
+            <button
+              type="button"
+              onClick={() => void refreshNews()}
+              disabled={refreshingNews}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-500/20 disabled:opacity-50"
+            >
+              <RefreshCw aria-hidden="true" className={`h-4 w-4 ${refreshingNews ? 'animate-spin' : ''}`} />
+              إعادة المحاولة
+            </button>
+          </div>
+        )}
         {!loading && !loadErrors.news && posts.news.length === 0 && <p className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">لا توجد إعلانات منشورة حالياً.</p>}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {loading

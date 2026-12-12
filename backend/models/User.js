@@ -101,6 +101,36 @@ userSchema.index(
         partialFilterExpression: { isActive: true, role: { $in: gradeAdminRoles } },
     },
 );
+userSchema.pre(['findOneAndUpdate', 'updateOne'], function syncNationalIdLast4() {
+    const update = this.getUpdate();
+    if (!update || Array.isArray(update)) return;
+
+    const hasDirect = Object.prototype.hasOwnProperty.call(update, 'nationalId');
+    const hasSet = Boolean(update.$set && Object.prototype.hasOwnProperty.call(update.$set, 'nationalId'));
+    const hasUnset = Boolean(update.$unset && Object.prototype.hasOwnProperty.call(update.$unset, 'nationalId'));
+    if (!hasDirect && !hasSet && !hasUnset) return;
+
+    update.$set = update.$set || {};
+    if (hasUnset && !hasDirect && !hasSet) {
+        update.$set.nationalIdLast4 = null;
+        return;
+    }
+
+    const rawValue = hasSet ? update.$set.nationalId : update.nationalId;
+    if (rawValue == null) {
+        update.$set.nationalIdLast4 = null;
+        return;
+    }
+    const trimmed = String(rawValue).trim();
+    if (!trimmed) {
+        update.$set.nationalIdLast4 = null;
+        return;
+    }
+    if (!isEncryptedField(trimmed)) {
+        update.$set.nationalIdLast4 = trimmed.slice(-4);
+    }
+});
+
 userSchema.virtual('roleLabel').get(function getRoleLabel() {
     return roleLabelFor(this.role, this.grade);
 });

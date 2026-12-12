@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const attendanceSchema = new mongoose.Schema({
-    student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     date: { type: Date, required: true },
     service: { type: String, trim: true, maxlength: 120, default: 'Sunday service' },

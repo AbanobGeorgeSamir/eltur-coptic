@@ -13,6 +13,7 @@ const statusTones = {
   excused: 'border-slate-600 bg-slate-800 text-slate-300',
 };
 
+const RECENT_DATES_LIMIT = 12;
 const todayInCairo = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const recordDate = (record) => String(record.date || '').slice(0, 10);
 const recordStudentId = (record) => String(
@@ -57,6 +58,7 @@ export default function AdminAttendance({ showToast }) {
   const [attendance, setAttendance] = useState([]);
   const [summary, setSummary] = useState(null);
   const [date, setDate] = useState(todayInCairo);
+  const [showAllDates, setShowAllDates] = useState(false);
   const [values, setValues] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -83,6 +85,11 @@ export default function AdminAttendance({ showToast }) {
   ), [attendance]);
   const dates = useMemo(() => [...new Set([date, ...attendance.map(recordDate).filter(Boolean)])]
     .sort((a, b) => b.localeCompare(a)), [attendance, date]);
+  const visibleDates = useMemo(() => {
+    if (showAllDates || dates.length <= RECENT_DATES_LIMIT) return dates;
+    const recent = dates.slice(0, RECENT_DATES_LIMIT);
+    return date && !recent.includes(date) ? [...recent, date] : recent;
+  }, [dates, showAllDates, date]);
 
   const statusFor = (student, day = date) => (
     values[`${student.id}:${day}`]
@@ -127,7 +134,7 @@ export default function AdminAttendance({ showToast }) {
           <label className="text-xs font-semibold text-slate-400">تاريخ الخدمة الجديدة أو التعديل
             <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white sm:w-auto" />
           </label>
-          <button disabled={saving || loading || !date || students.length === 0} onClick={save} className="min-h-11 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+          <button type="button" disabled={saving || loading || !date || students.length === 0} onClick={save} className="min-h-11 w-full rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
             {saving ? 'جارٍ الحفظ...' : `حفظ حضور ${dateLabel(date)}`}
           </button>
         </div>
@@ -160,9 +167,18 @@ export default function AdminAttendance({ showToast }) {
             <h2 id="attendance-history-title" className="text-lg font-bold text-white">سجل الحضور الكامل</h2>
             <p className="mt-1 text-xs leading-5 text-slate-400">كل عمود يمثل تاريخ خدمة. اختر التاريخ بالأعلى لتعديل سجل ذلك اليوم.</p>
           </div>
-          <div className="flex flex-wrap gap-2 text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             {statuses.map(([status]) => <StatusBadge key={status} status={status} />)}
             <StatusBadge status="unrecorded" />
+            {dates.length > RECENT_DATES_LIMIT && (
+              <button
+                type="button"
+                onClick={() => setShowAllDates((current) => !current)}
+                className="min-h-11 rounded-xl border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-amber-400/50"
+              >
+                {showAllDates ? `عرض أحدث ${RECENT_DATES_LIMIT} خدمة` : `عرض التواريخ الأقدم (${dates.length})`}
+              </button>
+            )}
           </div>
         </div>
 
@@ -180,9 +196,10 @@ export default function AdminAttendance({ showToast }) {
                 </header>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[330px] text-right text-sm">
+                    <caption className="sr-only">سجل حضور {student.fullNameArabic || student.name}</caption>
                     <thead className="bg-slate-950/70 text-xs text-slate-400"><tr><th scope="col" className="px-4 py-2.5">تاريخ الخدمة</th><th scope="col" className="px-4 py-2.5">الحضور</th></tr></thead>
                     <tbody>
-                      {dates.map((day) => {
+                      {visibleDates.map((day) => {
                         const selected = day === date;
                         const status = statusFor(student, day);
                         return <tr key={day} className="border-t border-slate-800">
@@ -203,11 +220,12 @@ export default function AdminAttendance({ showToast }) {
         </div>
 
         <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
-          <table className="w-full text-right text-sm" style={{ minWidth: `${260 + dates.length * 126}px` }}>
+          <table className="w-full text-right text-sm" style={{ minWidth: `${260 + visibleDates.length * 126}px` }}>
+            <caption className="sr-only">سجل الحضور والغياب لجميع الطلاب</caption>
             <thead className="sticky top-0 z-20 bg-slate-800 text-amber-300">
               <tr>
-                <th scope="col" className="sticky right-0 z-30 min-w-56 border-l border-slate-700 bg-slate-800 p-3">الطالب</th>
-                {dates.map((day) => <th key={day} scope="col" className={`min-w-32 border-l border-slate-700 p-3 text-center ${day === date ? 'bg-amber-500/15 text-amber-200' : ''}`}>
+                <th scope="col" className="sticky start-0 z-30 min-w-56 border-e border-slate-700 bg-slate-800 p-3">الطالب</th>
+                {visibleDates.map((day) => <th key={day} scope="col" className={`min-w-32 border-e border-slate-700 p-3 text-center ${day === date ? 'bg-amber-500/15 text-amber-200' : ''}`}>
                   <span className="block whitespace-nowrap">{dateLabel(day)}</span>
                   {day === date && <span className="mt-1 block text-xs text-amber-300">التاريخ المحدد</span>}
                 </th>)}
@@ -217,14 +235,14 @@ export default function AdminAttendance({ showToast }) {
               {students.map((student) => {
                 const studentSummary = summaryByStudent.get(student.id);
                 return <tr key={student.id} className="border-t border-slate-800 text-slate-200">
-                  <th scope="row" className="sticky right-0 z-10 min-w-56 border-l border-slate-800 bg-slate-900 p-3 text-right">
+                  <th scope="row" className="sticky start-0 z-10 min-w-56 border-e border-slate-800 bg-slate-900 p-3 text-start">
                     <span className="block break-words font-bold text-white">{student.fullNameArabic || student.name}</span>
                     <span className="mt-1 block text-xs font-normal text-slate-400">{formatAttendancePercentage(studentSummary?.percentage)} · {formatAttendanceCount(studentSummary)}</span>
                   </th>
-                  {dates.map((day) => {
+                  {visibleDates.map((day) => {
                     const selected = day === date;
                     const record = attendanceByDate.get(`${student.id}:${day}`);
-                    return <td key={day} className={`border-l border-slate-800 p-2 text-center ${selected ? 'bg-amber-500/[0.04]' : ''}`}>
+                    return <td key={day} className={`border-e border-slate-800 p-2 text-center ${selected ? 'bg-amber-500/[0.04]' : ''}`}>
                       {selected
                         ? <StatusSelect student={student} date={day} value={statusFor(student, day)} saving={saving} onChange={(value) => setStatus(student.id, day, value)} />
                         : <StatusBadge status={record?.status} />}

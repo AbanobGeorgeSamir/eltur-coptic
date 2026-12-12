@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,21 +12,39 @@ import 'login_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'register_screen.dart';
 
-class PublicHomeScreen extends StatelessWidget {
+class PublicHomeScreen extends StatefulWidget {
   const PublicHomeScreen({super.key});
 
+  @override
+  State<PublicHomeScreen> createState() => _PublicHomeScreenState();
+}
+
+class _PublicHomeScreenState extends State<PublicHomeScreen> {
+  static const Set<String> _allowedWhatsAppHosts = {
+    'wa.me',
+    'api.whatsapp.com',
+    'www.whatsapp.com',
+  };
+
+  bool _launchingWhatsApp = false;
+
   void _open(BuildContext context, Widget page) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    unawaited(
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+    );
   }
 
   Future<void> _openWhatsApp(BuildContext context) async {
+    if (_launchingWhatsApp) return;
+    setState(() => _launchingWhatsApp = true);
     try {
       final contact = await ApiService.getContact();
       final value = contact['whatsappUrl']?.toString() ?? '';
       final baseUri = Uri.tryParse(value);
+      final host = baseUri?.host.toLowerCase() ?? '';
       if (baseUri == null ||
           baseUri.scheme != 'https' ||
-          baseUri.host.isEmpty) {
+          !_allowedWhatsAppHosts.contains(host)) {
         throw Exception('رقم واتساب الكنيسة غير متاح حالياً.');
       }
       final queryParameters = Map<String, String>.from(baseUri.queryParameters)
@@ -34,13 +54,15 @@ class PublicHomeScreen extends StatelessWidget {
         throw Exception('تعذر فتح واتساب على هذا الجهاز.');
       }
     } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+      if (mounted) {
+        ScaffoldMessenger.of(this.context).showSnackBar(
           SnackBar(
             content: Text(error.toString().replaceFirst('Exception: ', '')),
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _launchingWhatsApp = false);
     }
   }
 
@@ -157,7 +179,9 @@ class PublicHomeScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 8),
                                   OutlinedButton.icon(
-                                    onPressed: () => _openWhatsApp(context),
+                                    onPressed: _launchingWhatsApp
+                                        ? null
+                                        : () => unawaited(_openWhatsApp(context)),
                                     icon: const Icon(Icons.chat_rounded),
                                     label: const Text('تواصل معنا عبر واتساب'),
                                     style: OutlinedButton.styleFrom(

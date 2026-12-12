@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -34,6 +36,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   String? _approvingParentKey;
   String? _rejectingStudentId;
   String? _assigningStudentId;
+  String? _deletingStudentId;
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -100,6 +103,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('رفض طلب التسجيل؟'),
         content: Text(
           'سيُعطّل حساب ${student.name} ويُؤرشف طلبه. ستظل بياناته محفوظة ويمكن مراجعتها لاحقًا.',
@@ -139,9 +143,11 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   }
 
   Future<void> _deleteStudent(UserModel student) async {
+    if (_deletingStudentId != null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('حذف المستخدم نهائياً؟'),
         content: Text(
           'هل أنت متأكد من حذف حساب الطالب "${student.name}" وجميع سجلاته (الغياب، الاعترافات، المهام، وغيرها) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.',
@@ -156,14 +162,15 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
             icon: const Icon(Icons.delete_forever),
             label: const Text('حذف نهائياً'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.dangerRed,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
+    setState(() => _deletingStudentId = student.id);
     try {
       await ApiService.deleteUser(student.id);
       await _load();
@@ -180,6 +187,8 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text(_message(error))));
       }
+    } finally {
+      if (mounted) setState(() => _deletingStudentId = null);
     }
   }
 
@@ -209,12 +218,28 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   }
 
   Future<void> _openWhatsApp(UserModel student) async {
-    final number = student.whatsappNumber.replaceAll(RegExp(r'\D'), '');
+    var number = student.whatsappNumber.replaceAll(RegExp(r'\D'), '');
     if (number.isEmpty) return;
-    await launchUrl(
-      Uri.parse('https://wa.me/$number'),
-      mode: LaunchMode.externalApplication,
-    );
+    if (number.startsWith('01') && number.length == 11) {
+      number = '20${number.substring(1)}';
+    }
+    try {
+      final opened = await launchUrl(
+        Uri.parse('https://wa.me/$number'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح واتساب على هذا الجهاز.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح واتساب على هذا الجهاز.')),
+        );
+      }
+    }
   }
 
   Future<void> _edit(UserModel student) async {
@@ -233,7 +258,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -331,6 +356,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
           child: RefreshIndicator(
             onRefresh: _load,
             child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
               TextField(
@@ -579,7 +605,9 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                                           AlignmentDirectional.centerStart,
                                       child: OutlinedButton.icon(
                                         onPressed: _approvingParentKey == null
-                                            ? () => _approveParent(request)
+                                            ? () => unawaited(
+                                                _approveParent(request),
+                                              )
                                             : null,
                                         icon: const Icon(
                                           Icons.verified_user_outlined,
@@ -874,7 +902,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                     textDirection: TextDirection.ltr,
                   ),
                   TextButton.icon(
-                    onPressed: () => _openWhatsApp(student),
+                    onPressed: () => unawaited(_openWhatsApp(student)),
                     icon: const Icon(Icons.chat_outlined, size: 18),
                     label: const Text('فتح المحادثة'),
                   ),
@@ -887,7 +915,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                 if (unassigned) ...[
                   OutlinedButton.icon(
                     onPressed: _assigningStudentId == null
-                        ? () => _assign(student)
+                        ? () => unawaited(_assign(student))
                         : null,
                     icon: _assigningStudentId == student.id
                         ? const SizedBox(
@@ -904,7 +932,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                   ),
                   OutlinedButton.icon(
                     onPressed: _rejectingStudentId == null
-                        ? () => _reject(student)
+                        ? () => unawaited(_reject(student))
                         : null,
                     icon: _rejectingStudentId == student.id
                         ? const SizedBox(
@@ -916,17 +944,31 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                     label: const Text('رفض'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () => _deleteStudent(student),
-                    icon: const Icon(
-                      Icons.delete_outline,
-                      color: AppTheme.dangerRed,
-                    ),
-                    label: const Text(
-                      'حذف نهائياً',
-                      style: TextStyle(color: AppTheme.dangerRed),
+                    onPressed: _deletingStudentId == null
+                        ? () => unawaited(_deleteStudent(student))
+                        : null,
+                    icon: _deletingStudentId == student.id
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            Icons.delete_outline,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                    label: Text(
+                      _deletingStudentId == student.id
+                          ? 'جارٍ الحذف...'
+                          : 'حذف نهائياً',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppTheme.dangerRed),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                   ),
                 ] else ...[
@@ -937,23 +979,37 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                     ),
                   if (canManageStudent)
                     OutlinedButton.icon(
-                      onPressed: () => _edit(student),
+                      onPressed: () => unawaited(_edit(student)),
                       icon: const Icon(Icons.edit_outlined),
                       label: const Text('تعديل البيانات'),
                     ),
                   if (canManageStudent)
                     OutlinedButton.icon(
-                      onPressed: () => _deleteStudent(student),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: AppTheme.dangerRed,
-                      ),
-                      label: const Text(
-                        'حذف المستخدم',
-                        style: TextStyle(color: AppTheme.dangerRed),
+                      onPressed: _deletingStudentId == null
+                          ? () => unawaited(_deleteStudent(student))
+                          : null,
+                      icon: _deletingStudentId == student.id
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              Icons.delete_outline,
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                      label: Text(
+                        _deletingStudentId == student.id
+                            ? 'جارٍ الحذف...'
+                            : 'حذف المستخدم',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppTheme.dangerRed),
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
                       ),
                     ),
                 ],
@@ -1029,11 +1085,16 @@ class _StudentEditorState extends State<_StudentEditor> {
 
   Future<void> _chooseBirthDate() async {
     final now = DateTime.now();
-    final initial = _birthDate ?? DateTime(now.year - 12, now.month, now.day);
+    final firstDate = DateTime(1900);
+    final rawInitial =
+        _birthDate ?? DateTime(now.year - 12, now.month, now.day);
+    final initial = rawInitial.isBefore(firstDate)
+        ? firstDate
+        : (rawInitial.isAfter(now) ? now : rawInitial);
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(1900),
+      firstDate: firstDate,
       lastDate: now,
     );
     if (date != null && mounted) setState(() => _birthDate = date);
@@ -1267,7 +1328,9 @@ class _StudentEditorState extends State<_StudentEditor> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Colors.red),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     FilledButton.icon(

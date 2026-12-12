@@ -1,6 +1,7 @@
 ﻿param(
     [string]$DeviceId,
-    [string]$ApiBaseUrl = 'https://eltur-coptic-api-server.vercel.app/api'
+    [string]$ApiBaseUrl = 'https://eltur-coptic-api-server.vercel.app/api',
+    [string]$FirebaseApiKey
 )
 
 $ErrorActionPreference = 'Stop'
@@ -33,6 +34,9 @@ try {
 
     Write-Host "Using API: $ApiBaseUrl"
     $flutterArguments = @('run', "--dart-define=API_BASE_URL=$ApiBaseUrl")
+    if ($FirebaseApiKey) {
+        $flutterArguments += "--dart-define=FIREBASE_API_KEY=$FirebaseApiKey"
+    }
     if ($DeviceId) {
         $flutterArguments += @('-d', $DeviceId)
     }

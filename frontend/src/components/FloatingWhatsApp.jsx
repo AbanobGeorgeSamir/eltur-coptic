@@ -25,14 +25,18 @@ export default function FloatingWhatsApp() {
 
   useEffect(() => {
     let active = true;
-    api.contact()
+    const controller = new AbortController();
+    api.contact({ signal: controller.signal })
       .then((contact) => {
         if (active) setUrl(safeWhatsAppUrl(contact?.whatsappUrl));
       })
       .catch(() => {
         if (active) setUrl('');
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   if (!url) return null;

@@ -49,6 +49,13 @@ export default function Agpeya() {
     );
   }, [theme, readerReady]);
 
+  const handleIframeLoad = () => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: 'setTheme', theme },
+      window.location.origin,
+    );
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6" dir="rtl">
       <header className="overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-amber-950/60 via-slate-900 to-slate-900 p-5 md:p-7">
@@ -73,7 +80,7 @@ export default function Agpeya() {
             type="button"
             aria-pressed={selectedPrayer === id}
             onClick={() => setSelectedPrayer(id)}
-            className={`min-h-32 rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:border-amber-400/60 ${selectedPrayer === id ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-950/30' : 'border-slate-800 bg-slate-900'}`}
+            className={`min-h-32 rounded-2xl border p-4 text-start transition hover:-translate-y-0.5 hover:border-amber-400/60 ${selectedPrayer === id ? 'border-amber-400 bg-amber-400/10 shadow-lg shadow-amber-950/30' : 'border-slate-800 bg-slate-900'}`}
           >
             <Icon aria-hidden="true" className="mb-4 h-5 w-5 text-amber-300" />
             <span className="block text-sm font-bold text-white">{name}</span>
@@ -89,13 +96,22 @@ export default function Agpeya() {
           </div>
           {selected && <button type="button" onClick={() => setSelectedPrayer(null)} className="inline-flex min-h-11 items-center rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:border-amber-400">عرض الكتاب كاملاً</button>}
         </div>
-        <iframe
-          ref={iframeRef}
-          title={selected ? `${selected.name} في الأجبية` : 'كتاب الأجبية'}
-          src={agpeyaReaderUrl}
-          loading="lazy"
-          className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-slate-950"
-        />
+        <div className="relative">
+          {!readerReady && (
+            <div role="status" className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-950/90 p-6 text-sm text-slate-300">
+              جارٍ تحميل كتاب الأجبية...
+            </div>
+          )}
+          <iframe
+            ref={iframeRef}
+            title={selected ? `${selected.name} في الأجبية` : 'كتاب الأجبية'}
+            src={agpeyaReaderUrl}
+            sandbox="allow-scripts allow-same-origin"
+            onLoad={handleIframeLoad}
+            loading="lazy"
+            className="h-[72dvh] min-h-[520px] w-full rounded-2xl border border-slate-700 bg-slate-950"
+          />
+        </div>
       </section>
 
       <MinistryPosts as="h2" types={['agpeya', 'psalm']} title="قراءات وصلوات منشورة" description="محتوى الأجبية والمزامير الذي تنشره إدارة الكنيسة." />

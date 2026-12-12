@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
@@ -153,6 +155,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'city': _city,
       },
       if (completingGrade) 'grade': _grade,
+      if (_meetingGroup.isNotEmpty) 'meetingGroup': _meetingGroup,
     };
 
     try {
@@ -180,48 +183,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmDeleteAccount() async {
-    final passwordController = TextEditingController();
     final password = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('حذف الحساب نهائيًا؟'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'سيُحذف الحساب والسجلات الشخصية المرتبطة به. لا يمكن التراجع عن ذلك.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: passwordController,
-              obscureText: true,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'كلمة المرور للتأكيد',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
-            ),
-            onPressed: () =>
-                Navigator.pop(dialogContext, passwordController.text),
-            child: const Text('حذف الحساب'),
-          ),
-        ],
-      ),
+      builder: (_) => const _DeleteAccountDialog(),
     );
-    passwordController.dispose();
     if (password == null || password.isEmpty || !mounted) return;
 
     setState(() => _isDeleting = true);
@@ -231,9 +196,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await ApiService.logout();
       if (!mounted) return;
       routeReplaced = true;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-        (_) => false,
+      unawaited(
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+          (_) => false,
+        ),
       );
     } catch (error) {
       if (!mounted) return;
@@ -427,7 +394,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                           ],
                           onChanged: (value) {
-                            if (value != null) _loadMeetingGroups(value);
+                            if (value != null) {
+                              unawaited(_loadMeetingGroups(value));
+                            }
                           },
                         ),
                         if (_grade.isNotEmpty && _meetingGroups.isNotEmpty) ...[
@@ -776,6 +745,63 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
         ),
       ),
+    );
+  }
+}
+
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('حذف الحساب نهائيًا؟'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'سيُحذف الحساب والسجلات الشخصية المرتبطة به. لا يمكن التراجع عن ذلك.',
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _passwordController,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'كلمة المرور للتأكيد',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(context, _passwordController.text),
+          child: const Text('حذف الحساب'),
+        ),
+      ],
     );
   }
 }

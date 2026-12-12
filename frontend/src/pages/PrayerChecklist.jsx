@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckSquare, Save } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
@@ -25,26 +25,53 @@ export default function PrayerChecklist({ showToast }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setEntries(await api.prayerChecklists(date));
+      const data = await api.prayerChecklists(date);
+      if (!mountedRef.current) return;
+      setEntries(data);
       setEditingId('');
       setDraft(null);
       setError('');
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [date]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api.prayerChecklists(date)
+      .then((data) => {
+        if (!active) return;
+        setEntries(data);
+        setEditingId('');
+        setDraft(null);
+        setError('');
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [date]);
 
   const setStudentCheck = (field, value) => {
     setEntries((current) => current.map((entry) => entry.studentId === user?.id
-      ? { ...entry, checks: { ...entry.checks, [field]: value } }
+      ? { ...entry, checks: { ...(entry.checks || {}), [field]: value } }
       : entry));
   };
 
@@ -121,13 +148,20 @@ export default function PrayerChecklist({ showToast }) {
           </div>
           <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
             <table className="w-full min-w-[850px] text-right text-sm">
-              <thead className="bg-slate-800 text-amber-300"><tr><th className="p-3">الطالب</th>{prayerOptions.map(([, label]) => <th key={label} className="p-3">{label}</th>)}<th className="p-3">إجراء</th></tr></thead>
+              <caption className="sr-only">جدول متابعة صلوات الطلاب</caption>
+              <thead className="bg-slate-800 text-amber-300"><tr><th scope="col" className="p-3">الطالب</th>{prayerOptions.map(([, label]) => <th scope="col" key={label} className="p-3">{label}</th>)}<th scope="col" className="p-3">إجراء</th></tr></thead>
               <tbody>{entries.map((entry) => {
                 const editing = editingId === entry.studentId;
                 const checks = editing ? draft : entry.checks;
                 return <tr key={entry.studentId} className="border-t border-slate-800 text-slate-200">
                   <th scope="row" className="p-3 font-semibold">{entry.studentName}</th>
-                  {prayerOptions.map(([field, label]) => <td key={field} className="p-3 text-center"><input aria-label={`${label} - ${entry.studentName}`} type="checkbox" checked={Boolean(checks?.[field])} disabled={!editing || saving} onChange={(event) => setDraft((old) => ({ ...old, [field]: event.target.checked }))} className="h-4 w-4 accent-amber-400" /></td>)}
+                  {prayerOptions.map(([field, label]) => (
+                    <td key={field} className="p-1.5 text-center">
+                      <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                        <input aria-label={`${label} - ${entry.studentName}`} type="checkbox" checked={Boolean(checks?.[field])} disabled={!editing || saving} onChange={(event) => setDraft((old) => ({ ...old, [field]: event.target.checked }))} className="h-4 w-4 accent-amber-400" />
+                      </label>
+                    </td>
+                  ))}
                   <td className="p-3"><div className="flex gap-2">{editing ? <><button type="button" disabled={saving} onClick={() => saveAdminRow(entry.studentId)} className="min-h-11 rounded-lg bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950">حفظ</button><button type="button" disabled={saving} onClick={() => { setEditingId(''); setDraft(null); }} className="min-h-11 rounded-lg border border-slate-600 px-3 py-2 text-xs">إلغاء</button></> : <button type="button" onClick={() => { setEditingId(entry.studentId); setDraft({ ...entry.checks }); }} className="min-h-11 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300">تعديل</button>}</div></td>
                 </tr>;
               })}</tbody>
@@ -139,14 +173,14 @@ export default function PrayerChecklist({ showToast }) {
         <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 md:p-6">
           <div><h2 className="font-bold text-amber-300">اختيارات صلواتك</h2><p className="mt-1 text-sm text-slate-400">حدّد الصلوات التي أتممتها ثم احفظها.</p></div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {entries[0] && prayerOptions.map(([field, label]) => <label key={field} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-800/70 p-3 text-sm text-white"><input type="checkbox" checked={Boolean(entries[0].checks[field])} onChange={(event) => setStudentCheck(field, event.target.checked)} className="h-4 w-4 accent-amber-400" />{label}</label>)}
+            {entries[0] && prayerOptions.map(([field, label]) => <label key={field} className="flex min-h-12 items-center gap-3 rounded-xl border border-slate-700 bg-slate-800/70 p-3 text-sm text-white"><input type="checkbox" checked={Boolean(entries[0].checks?.[field])} onChange={(event) => setStudentCheck(field, event.target.checked)} className="h-4 w-4 accent-amber-400" />{label}</label>)}
           </div>
           {entries[0] && <button type="button" disabled={saving} onClick={saveStudent} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{saving ? 'جارٍ الحفظ...' : 'حفظ الاختيارات'}</button>}
           {!entries.length && <p className="text-sm text-slate-400">تعذر العثور على حساب الطالب.</p>}
         </section>
       ) : (
         <section className="space-y-3">
-          {entries.map((entry) => <article key={entry.studentId} className="rounded-2xl border border-slate-800 bg-slate-900 p-4 md:p-5"><h2 className="font-bold text-white">{entry.studentName}</h2><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{prayerOptions.map(([field, label]) => <label key={field} className="flex items-center gap-3 rounded-xl bg-slate-800/70 p-3 text-sm text-slate-200"><input type="checkbox" checked={Boolean(entry.checks[field])} disabled readOnly className="h-4 w-4 accent-amber-400" />{label}</label>)}</div></article>)}
+          {entries.map((entry) => <article key={entry.studentId} className="rounded-2xl border border-slate-800 bg-slate-900 p-4 md:p-5"><h2 className="font-bold text-white">{entry.studentName}</h2><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{prayerOptions.map(([field, label]) => <label key={field} className="flex items-center gap-3 rounded-xl bg-slate-800/70 p-3 text-sm text-slate-200"><input type="checkbox" checked={Boolean(entry.checks?.[field])} disabled readOnly className="h-4 w-4 accent-amber-400" />{label}</label>)}</div></article>)}
           {!entries.length && <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">لا توجد حسابات أبناء مرتبطة.</p>}
         </section>
       )}

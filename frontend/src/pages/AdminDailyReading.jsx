@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Save } from 'lucide-react';
 import { api } from '../services/api';
 import { bibleBooks, loadBibleBook } from '../data/bibleBooks';
@@ -29,12 +29,19 @@ export default function AdminDailyReading({ showToast }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const mountedRef = useRef(true);
+  const bookRequestIdRef = useRef(0);
   const currentBook = bibleBooks.find((book) => book.id === form.bookId);
   const chapterData = useMemo(
     () => bookData?.chapters?.find((chapter) => chapter.chapter === form.chapter) || null,
     [bookData, form.chapter],
   );
   const verseCount = chapterData?.verses?.length || 0;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -44,19 +51,20 @@ export default function AdminDailyReading({ showToast }) {
         const bookId = saved?.bookId || emptyState.bookId;
         const data = await loadBibleBook(bookId);
         if (!active) return;
+        const chapters = data?.chapters || [];
         const chapter = Number(saved?.chapter) || 1;
-        const chapterData = data.chapters.find((item) => item.chapter === chapter) || data.chapters[0];
-        const count = chapterData?.verses?.length || 1;
+        const matchedChapter = chapters.find((item) => item.chapter === chapter) || chapters[0];
+        const count = matchedChapter?.verses?.length || 1;
         const startVerse = Math.min(Number(saved?.startVerse) || 1, count);
         const endVerse = Math.max(startVerse, Math.min(Number(saved?.endVerse) || count, count));
         setBookData(data);
         setForm({
           bookId,
-          chapter: chapterData?.chapter || 1,
+          chapter: matchedChapter?.chapter || 1,
           mode: startVerse === 1 && endVerse === count ? 'chapter' : 'range',
           startVerse,
           endVerse,
-          text: saved?.text || passageText(chapterData, startVerse, endVerse),
+          text: saved?.text || passageText(matchedChapter, startVerse, endVerse),
         });
         setError('');
       } catch (requestError) {
@@ -70,11 +78,14 @@ export default function AdminDailyReading({ showToast }) {
   }, []);
 
   const selectBook = async (bookId) => {
+    const reqId = ++bookRequestIdRef.current;
     setLoading(true);
     setError('');
     try {
       const data = await loadBibleBook(bookId);
-      const firstChapter = data.chapters[0];
+      if (!mountedRef.current || reqId !== bookRequestIdRef.current) return;
+      const chapters = data?.chapters || [];
+      const firstChapter = chapters[0];
       const endVerse = firstChapter?.verses?.length || 1;
       setBookData(data);
       setForm({
@@ -86,9 +97,10 @@ export default function AdminDailyReading({ showToast }) {
         text: passageText(firstChapter, 1, endVerse),
       });
     } catch (requestError) {
+      if (!mountedRef.current || reqId !== bookRequestIdRef.current) return;
       setError(requestError.message || 'تعذر تحميل السفر المختار.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && reqId === bookRequestIdRef.current) setLoading(false);
     }
   };
 
@@ -181,11 +193,11 @@ export default function AdminDailyReading({ showToast }) {
           <legend className="text-xs font-semibold text-slate-400">نطاق القراءة</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white">
-              <input type="radio" name="reading-mode" value="chapter" checked={form.mode === 'chapter'} onChange={() => selectMode('chapter')} disabled={!chapterData || saving} />
+              <input type="radio" name="reading-mode" value="chapter" checked={form.mode === 'chapter'} onChange={() => selectMode('chapter')} disabled={!chapterData || saving} className="h-5 w-5 shrink-0 accent-amber-400" />
               الإصحاح كاملًا ({verseCount} آية)
             </label>
             <label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 text-sm text-white">
-              <input type="radio" name="reading-mode" value="range" checked={form.mode === 'range'} onChange={() => selectMode('range')} disabled={!chapterData || saving} />
+              <input type="radio" name="reading-mode" value="range" checked={form.mode === 'range'} onChange={() => selectMode('range')} disabled={!chapterData || saving} className="h-5 w-5 shrink-0 accent-amber-400" />
               جزء من الإصحاح
             </label>
           </div>

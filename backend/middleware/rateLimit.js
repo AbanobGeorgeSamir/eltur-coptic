@@ -153,6 +153,12 @@ const loginAccountRateLimit = (req, res, next) => {
         || (rawUsername !== undefined && typeof rawUsername !== 'string')) {
         return res.status(422).json({ message: 'A valid login name and password are required.' });
     }
+    const normalizedIdentifier = (typeof rawName === 'string' && rawName.trim())
+        || (typeof rawUsername === 'string' && rawUsername.trim())
+        || '';
+    if (!normalizedIdentifier) {
+        return res.status(422).json({ message: 'A valid login name and password are required.' });
+    }
     return loginAccountLimiter(req, res, next);
 };
 

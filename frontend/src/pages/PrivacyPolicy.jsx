@@ -24,7 +24,7 @@ export default function PrivacyPolicy() {
   const navigate = useNavigate();
 
   const handleBack = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) {
+    if (typeof window !== 'undefined' && window.history.state?.idx > 0) {
       navigate(-1);
     } else {
       navigate('/register');

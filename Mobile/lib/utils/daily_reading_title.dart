@@ -13,7 +13,10 @@ String formatDailyReadingTitle({
       ? 'إنجيل $name'
       : name;
 
-  return '$bookTitle $chapter $startVerse: $endVerse';
+  final verseRange = startVerse == endVerse
+      ? '$startVerse'
+      : '$startVerse - $endVerse';
+  return '$bookTitle $chapter: $verseRange';
 }
 
 String dailyReadingTitle(Map<String, dynamic> reading) {

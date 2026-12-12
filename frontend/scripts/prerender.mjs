@@ -141,9 +141,14 @@ function applyPageMetadata(html, page) {
   return addStructuredData(result, page, canonicalUrl);
 }
 
+await writeFile(resolve(root, 'dist/app.html'), template, 'utf8');
+
 for (const page of pages) {
   const content = render(page.path);
-  const routeHtml = template.replace('<div id="root"></div>', () => `<div id="root">${content}</div>`);
+  const routeHtml = template.replace(
+    '<div id="root"></div>',
+    () => `<div id="root" data-prerender-path="${escapeHtmlAttribute(page.path)}">${content}</div>`,
+  );
   if (routeHtml === template) throw new Error('Could not find the application root to prerender.');
 
   const outputPath = resolve(root, 'dist', page.file);

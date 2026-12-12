@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -26,7 +28,7 @@ class _TasksScreenState extends State<TasksScreen> {
   @override
   void initState() {
     super.initState();
-    _loadTasks();
+    unawaited(_loadTasks());
   }
 
   Future<void> _loadTasks() async {
@@ -93,45 +95,10 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Future<void> _submitTask(TaskModel task) async {
-    final noteController = TextEditingController();
     try {
       final note = await showDialog<String>(
         context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: const Text('تسليم المهمة'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                task.title,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: noteController,
-                maxLength: 2000,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'ملاحظات التسليم (اختياري)',
-                  alignLabelWithHint: true,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(context, noteController.text.trim()),
-              child: const Text('تسليم المهمة'),
-            ),
-          ],
-        ),
+        builder: (_) => _SubmitTaskDialog(taskTitle: task.title),
       );
       if (note == null) return;
       await ApiService.toggleTaskComplete(task.id, completionNote: note);
@@ -144,29 +111,28 @@ class _TasksScreenState extends State<TasksScreen> {
           ),
         );
       }
-    } finally {
-      noteController.dispose();
     }
   }
 
   Future<void> _deleteTask(TaskModel task) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('حذف المهمة'),
         content: Text('هل أنت متأكد من حذف المهمة "${task.title}" نهائياً؟'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
           FilledButton.icon(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.delete_outline),
             label: const Text('حذف'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.dangerRed,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
           ),
         ],
@@ -242,7 +208,9 @@ class _TasksScreenState extends State<TasksScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Colors.red),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
                     Card(
@@ -402,12 +370,13 @@ class _TasksScreenState extends State<TasksScreen> {
                                 if (isServantOrAdmin)
                                   IconButton(
                                     tooltip: 'حذف المهمة',
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.delete_outline,
-                                      color: AppTheme.dangerRed,
+                                      color: Theme.of(context).colorScheme.error,
                                       size: 20,
                                     ),
-                                    onPressed: () => _deleteTask(task),
+                                    onPressed: () =>
+                                        unawaited(_deleteTask(task)),
                                   ),
                               ],
                             ),
@@ -461,9 +430,9 @@ class _TasksScreenState extends State<TasksScreen> {
                                         margin: const EdgeInsets.only(top: 10),
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: Colors.amber.withValues(
-                                            alpha: 0.08,
-                                          ),
+                                          color: SemanticColors.of(
+                                            context,
+                                          ).warning.withValues(alpha: 0.1),
                                           borderRadius: BorderRadius.circular(
                                             10,
                                           ),
@@ -504,7 +473,9 @@ class _TasksScreenState extends State<TasksScreen> {
                                       child: OutlinedButton(
                                         onPressed: _savingScopeId == task.id
                                             ? null
-                                            : () => _saveTaskAudience(task),
+                                            : () => unawaited(
+                                                _saveTaskAudience(task),
+                                              ),
                                         child: Text(
                                           _savingScopeId == task.id
                                               ? 'جارٍ حفظ النطاق...'
@@ -533,16 +504,16 @@ class _TasksScreenState extends State<TasksScreen> {
                                         ),
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: Colors.green.withValues(
-                                            alpha: 0.06,
-                                          ),
+                                          color: SemanticColors.of(
+                                            context,
+                                          ).success.withValues(alpha: 0.08),
                                           borderRadius: BorderRadius.circular(
                                             10,
                                           ),
                                           border: Border.all(
-                                            color: Colors.green.withValues(
-                                              alpha: 0.18,
-                                            ),
+                                            color: SemanticColors.of(
+                                              context,
+                                            ).success.withValues(alpha: 0.22),
                                           ),
                                         ),
                                         child: Column(
@@ -579,7 +550,7 @@ class _TasksScreenState extends State<TasksScreen> {
                             ),
                             onChanged:
                                 userRole == 'student' && !task.isCompleted
-                                ? (_) => _submitTask(task)
+                                ? (_) => unawaited(_submitTask(task))
                                 : null,
                           ),
                         ),
@@ -589,6 +560,63 @@ class _TasksScreenState extends State<TasksScreen> {
               ),
         ),
       ),
+    );
+  }
+}
+
+class _SubmitTaskDialog extends StatefulWidget {
+  const _SubmitTaskDialog({required this.taskTitle});
+
+  final String taskTitle;
+
+  @override
+  State<_SubmitTaskDialog> createState() => _SubmitTaskDialogState();
+}
+
+class _SubmitTaskDialogState extends State<_SubmitTaskDialog> {
+  final _noteController = TextEditingController();
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('تسليم المهمة'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.taskTitle,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _noteController,
+            maxLength: 2000,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'ملاحظات التسليم (اختياري)',
+              alignLabelWithHint: true,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _noteController.text.trim()),
+          child: const Text('تسليم المهمة'),
+        ),
+      ],
     );
   }
 }

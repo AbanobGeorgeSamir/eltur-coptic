@@ -27,7 +27,13 @@ export function AuthProvider({ children }) {
   const authVersion = useRef(0);
   const lastRefreshAt = useRef(0);
   const [user, setUser] = useState(null);
+  const userRef = useRef(null);
   const [ready, setReady] = useState(() => typeof window === 'undefined');
+
+  const setUserState = useCallback((nextUser) => {
+    userRef.current = nextUser;
+    setUser(nextUser);
+  }, []);
 
   const refreshSession = useCallback(async (signal) => {
     if (typeof window === 'undefined') return;
@@ -36,21 +42,22 @@ export function AuthProvider({ children }) {
     try {
       const { user: currentUser } = await api.me({ signal });
       if (version !== authVersion.current) return;
-      setUser(currentUser);
+      setUserState(currentUser);
       notifyAuthChange(Boolean(currentUser));
     } catch (error) {
       if (error?.name === 'AbortError') return;
       // /auth/me returns 403 for a disabled account. Treat that as an invalid
       // session so stale state cannot keep the account in the app.
       if (version === authVersion.current && [401, 403].includes(error?.status)) {
+        invalidateMeetingGroupsCache();
         removeStorage(TOKEN_KEY);
         removeStorage(USER_KEY);
-        setUser(null);
+        setUserState(null);
       }
     } finally {
       if (version === authVersion.current) setReady(true);
     }
-  }, []);
+  }, [setUserState]);
 
   useEffect(() => {
     removeStorage(TOKEN_KEY);
@@ -58,6 +65,7 @@ export function AuthProvider({ children }) {
     void refreshSession(controller.signal);
 
     const handleFocus = () => {
+      if (!userRef.current) return;
       if (Date.now() - lastRefreshAt.current < FOCUS_REFRESH_THROTTLE_MS) return;
       void refreshSession();
     };
@@ -66,8 +74,9 @@ export function AuthProvider({ children }) {
       if (event.key !== USER_KEY) return;
       authVersion.current += 1;
       if (!event.newValue) {
+        invalidateMeetingGroupsCache();
         removeStorage(TOKEN_KEY);
-        setUser(null);
+        setUserState(null);
         setReady(true);
         return;
       }
@@ -79,7 +88,7 @@ export function AuthProvider({ children }) {
       invalidateMeetingGroupsCache();
       removeStorage(TOKEN_KEY);
       removeStorage(USER_KEY);
-      setUser(null);
+      setUserState(null);
       setReady(true);
     };
 
@@ -92,7 +101,7 @@ export function AuthProvider({ children }) {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
     };
-  }, [refreshSession]);
+  }, [refreshSession, setUserState]);
 
   const saveSession = useCallback((session) => {
     authVersion.current += 1;
@@ -100,17 +109,17 @@ export function AuthProvider({ children }) {
     // Browser authentication is carried by the HttpOnly session cookie.
     removeStorage(TOKEN_KEY);
     notifyAuthChange(Boolean(session?.user));
-    setUser(session.user);
+    setUserState(session.user);
     setReady(true);
     return session.user;
-  }, []);
+  }, [setUserState]);
 
   const login = useCallback(async (name, password) => saveSession(await api.login(name, password)), [saveSession]);
   const updateUser = useCallback((updatedUser) => {
     authVersion.current += 1;
     notifyAuthChange(Boolean(updatedUser));
-    setUser(updatedUser);
-  }, []);
+    setUserState(updatedUser);
+  }, [setUserState]);
   const logout = useCallback(async () => {
     authVersion.current += 1;
     invalidateMeetingGroupsCache();
@@ -123,9 +132,9 @@ export function AuthProvider({ children }) {
     }
     removeStorage(TOKEN_KEY);
     removeStorage(USER_KEY);
-    setUser(null);
+    setUserState(null);
     setReady(true);
-  }, []);
+  }, [setUserState]);
   const value = useMemo(
     () => ({ user, ready, login, logout, saveSession, updateUser, refreshSession }),
     [user, ready, login, logout, saveSession, updateUser, refreshSession],

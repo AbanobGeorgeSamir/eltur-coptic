@@ -11,8 +11,8 @@ class ChurchNameTitle extends StatelessWidget {
       label: value,
       child: const Text(
         value,
-        softWrap: true,
-        overflow: TextOverflow.visible,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 12, height: 1.2),
       ),
     );

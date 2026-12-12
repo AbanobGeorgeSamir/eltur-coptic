@@ -72,7 +72,19 @@ const safeIndexOptions = (index) => {
 
 async function main() {
     const directory = path.resolve(process.env.BACKUP_DIR || defaultBackupDirectory);
-    const backupPath = path.resolve(process.env.BACKUP_FILE || path.join(directory, latestBackupPath(directory) || ''));
+    let backupPath;
+    if (process.env.BACKUP_FILE) {
+        backupPath = path.resolve(process.env.BACKUP_FILE);
+    } else {
+        if (!fs.existsSync(directory)) {
+            throw new Error(`Backup directory does not exist: ${directory}`);
+        }
+        const latest = latestBackupPath(directory);
+        if (!latest) {
+            throw new Error(`No .db.enc backup archive found in ${directory}.`);
+        }
+        backupPath = path.resolve(directory, latest);
+    }
     const keyPath = path.resolve(process.env.BACKUP_KEY_FILE || `${backupPath}.key.dpapi`);
     if (!fs.existsSync(backupPath) || !fs.existsSync(keyPath)) {
         throw new Error('A backup archive and its protected key file are required.');
@@ -108,14 +120,40 @@ async function main() {
 
     // Decrypt and verify the AES-256-GCM authentication tag completely to a temp
     // file before inserting any records into MongoDB.
-    const verifiedTempPath = path.join(os.tmpdir(), `eltor_restore_${randomUUID()}.ndjson`);
+    const privateTempDir = process.platform === 'win32' && process.env.LOCALAPPDATA
+        ? path.join(process.env.LOCALAPPDATA, 'EltorCoptic', 'tmp')
+        : path.join(os.tmpdir(), 'eltor-coptic-restore-tmp');
+    fs.mkdirSync(privateTempDir, { recursive: true, mode: 0o700 });
+    try {
+        fs.chmodSync(privateTempDir, 0o700);
+    } catch {
+        // chmod is a no-op or restricted on some platforms.
+    }
+    const verifiedTempPath = path.join(privateTempDir, `eltor_restore_${randomUUID()}.ndjson`);
+    const cleanupTempFile = () => {
+        try {
+            fs.rmSync(verifiedTempPath, { force: true });
+        } catch {
+            // Best-effort cleanup on signal termination.
+        }
+    };
+    const onSignal = (signal) => {
+        cleanupTempFile();
+        process.exitCode = signal === 'SIGINT' ? 130 : 143;
+        process.exit();
+    };
+    process.once('SIGINT', onSignal);
+    process.once('SIGTERM', onSignal);
     const client = new mongoose.mongo.MongoClient(restoreUri, { serverSelectionTimeoutMS: 5000 });
     let database = null;
     let restoreStarted = false;
     try {
         restoreLog('Verifying encrypted backup archive integrity.');
         fs.writeFileSync(verifiedTempPath, '', { flag: 'wx', mode: 0o600 });
-        if (process.platform === 'win32' && process.env.USERNAME) {
+        if (process.platform === 'win32') {
+            if (!process.env.USERNAME) {
+                throw new Error('Cannot restrict temporary restore file permissions without USERNAME.');
+            }
             try {
                 execFileSync('icacls.exe', [
                     verifiedTempPath,
@@ -124,7 +162,7 @@ async function main() {
                     `${process.env.USERNAME}:(R,W)`,
                 ], { stdio: 'ignore', windowsHide: true });
             } catch {
-                // Best-effort NTFS ACL restriction on Windows.
+                throw new Error('Failed to restrict temporary restore file permissions with icacls.exe.');
             }
         }
         await pipeline(
@@ -221,7 +259,9 @@ async function main() {
         }
         throw error;
     } finally {
-        fs.rmSync(verifiedTempPath, { force: true });
+        process.removeListener('SIGINT', onSignal);
+        process.removeListener('SIGTERM', onSignal);
+        cleanupTempFile();
         await client.close().catch(() => {});
     }
 }

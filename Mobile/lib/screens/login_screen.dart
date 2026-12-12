@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -40,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen>
         Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
           CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
         );
-    _checkServerConnection();
+    unawaited(_checkServerConnection());
   }
 
   @override
@@ -51,7 +53,7 @@ class _LoginScreenState extends State<LoginScreen>
       if (MediaQuery.disableAnimationsOf(context)) {
         _animController.value = 1.0;
       } else {
-        _animController.forward();
+        unawaited(_animController.forward());
       }
     }
   }
@@ -78,8 +80,11 @@ class _LoginScreenState extends State<LoginScreen>
             AuthService.token!,
           );
           if (!mounted) return;
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+          unawaited(
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+              (_) => false,
+            ),
           );
           return;
         } on ApiResponseException catch (error) {
@@ -125,9 +130,12 @@ class _LoginScreenState extends State<LoginScreen>
 
       if (!mounted) return;
       routeReplaced = true;
-      Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => const HomeScreen()));
+      unawaited(
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+          (_) => false,
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -236,57 +244,60 @@ class _LoginScreenState extends State<LoginScreen>
                             horizontal: 20,
                             vertical: 24,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                controller: _usernameController,
-                                textInputAction: TextInputAction.next,
-                                autofillHints: const [AutofillHints.username],
-                                decoration: InputDecoration(
-                                  labelText:
-                                      'اسم المستخدم أو البريد الإلكتروني',
-                                  prefixIcon: Icon(
-                                    Icons.person_outline,
-                                    color: primaryColor,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              TextField(
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                textInputAction: TextInputAction.done,
-                                autofillHints: const [AutofillHints.password],
-                                onSubmitted: (_) => _handleLogin(),
-                                decoration: InputDecoration(
-                                  labelText: 'كلمة المرور',
-                                  prefixIcon: Icon(
-                                    Icons.lock_outline,
-                                    color: primaryColor,
-                                  ),
-                                  suffixIcon: IconButton(
-                                    tooltip: _obscurePassword
-                                        ? 'إظهار كلمة المرور'
-                                        : 'إخفاء كلمة المرور',
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off
-                                          : Icons.visibility,
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                  controller: _usernameController,
+                                  textInputAction: TextInputAction.next,
+                                  autofillHints: const [AutofillHints.username],
+                                  decoration: InputDecoration(
+                                    labelText:
+                                        'اسم المستخدم أو البريد الإلكتروني',
+                                    prefixIcon: Icon(
+                                      Icons.person_outline,
                                       color: primaryColor,
                                     ),
-                                    onPressed: () => setState(
-                                      () =>
-                                          _obscurePassword = !_obscurePassword,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                TextField(
+                                  controller: _passwordController,
+                                  obscureText: _obscurePassword,
+                                  textInputAction: TextInputAction.done,
+                                  autofillHints: const [AutofillHints.password],
+                                  onSubmitted: (_) {
+                                    if (!_isLoading) unawaited(_handleLogin());
+                                  },
+                                  decoration: InputDecoration(
+                                    labelText: 'كلمة المرور',
+                                    prefixIcon: Icon(
+                                      Icons.lock_outline,
+                                      color: primaryColor,
+                                    ),
+                                    suffixIcon: IconButton(
+                                      tooltip: _obscurePassword
+                                          ? 'إظهار كلمة المرور'
+                                          : 'إخفاء كلمة المرور',
+                                      icon: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_off
+                                            : Icons.visibility,
+                                        color: primaryColor,
+                                      ),
+                                      onPressed: () => setState(
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 24),
-                              ElevatedButton(
-                                onPressed: _isLoading
-                                    ? null
-                                    : () => _handleLogin(),
+                                const SizedBox(height: 24),
+                                ElevatedButton(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () => unawaited(_handleLogin()),
                                 child: _isLoading
                                     ? SizedBox(
                                         height: 20,
@@ -312,10 +323,12 @@ class _LoginScreenState extends State<LoginScreen>
                                   const Text('ليس لديك حساب؟'),
                                   TextButton(
                                     onPressed: () {
-                                      Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) =>
-                                              const RegisterScreen(),
+                                      unawaited(
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                const RegisterScreen(),
+                                          ),
                                         ),
                                       );
                                     },
@@ -330,6 +343,7 @@ class _LoginScreenState extends State<LoginScreen>
                                 ],
                               ),
                             ],
+                          ),
                           ),
                         ),
                       ),

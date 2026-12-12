@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -61,14 +64,15 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _isLoading = true;
   bool _refreshingLiturgies = false;
   bool _notificationPopupShown = false;
+  bool _launchingWhatsApp = false;
   String? _liturgyError;
   String? _dashboardError;
 
   @override
   void initState() {
     super.initState();
-    _loadDashboardData();
-    PushNotificationService.syncIfPermissionGranted();
+    unawaited(_loadDashboardData());
+    unawaited(PushNotificationService.syncIfPermissionGranted());
   }
 
   Future<void> _loadDashboardData() async {
@@ -214,6 +218,22 @@ class _HomeScreenState extends State<HomeScreen> {
       final notifications = await ApiService.getNotifications();
       if (!mounted || notifications.isEmpty) return;
       final latest = notifications.first;
+      final latestId =
+          (latest['_id'] ??
+                  latest['id'] ??
+                  latest['createdAt'] ??
+                  latest['title'] ??
+                  '')
+              .toString()
+              .trim();
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      if (latestId.isNotEmpty) {
+        final lastSeenId = prefs.getString('last_seen_notification_id');
+        if (lastSeenId == latestId) return;
+        await prefs.setString('last_seen_notification_id', latestId);
+        if (!mounted) return;
+      }
       final title = latest['title']?.toString().trim();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -227,8 +247,12 @@ class _HomeScreenState extends State<HomeScreen> {
             label: 'عرض',
             onPressed: () {
               if (!mounted) return;
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const NotificationsScreen()),
+              unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                ),
               );
             },
           ),
@@ -365,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(child: CircularProgressIndicator()),
           ),
           errorWidget: (_, _, _) => TextButton.icon(
-            onPressed: () => _openMedia(post),
+            onPressed: () => unawaited(_openMedia(post)),
             icon: const Icon(Icons.open_in_new),
             label: const Text('فتح الصورة'),
           ),
@@ -376,7 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: TextButton.icon(
-        onPressed: () => _openMedia(post),
+        onPressed: () => unawaited(_openMedia(post)),
         icon: Icon(isPdf ? Icons.picture_as_pdf_outlined : Icons.link),
         label: Text(isPdf ? 'فتح ملف PDF' : 'فتح الرابط'),
       ),
@@ -390,9 +414,11 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('المهام غير المكتملة'),
         subtitle: Text('$_openTaskCount'),
         trailing: const Icon(Icons.arrow_back_ios_new_rounded, size: 16),
-        onTap: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const TasksScreen())),
+        onTap: () => unawaited(
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const TasksScreen())),
+        ),
       ),
     );
   }
@@ -421,9 +447,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   : const Icon(Icons.refresh_rounded),
             ),
             TextButton(
-              onPressed: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute<void>(builder: (_) => const LiturgyScreen())),
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LiturgyScreen(),
+                  ),
+                ),
+              ),
               child: const Text('عرض الكل'),
             ),
           ],
@@ -491,8 +521,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const NewslettersScreen()),
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NewslettersScreen(),
+                  ),
+                ),
               ),
               child: const Text('عرض الكل'),
             ),
@@ -779,6 +813,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _launchWhatsApp() async {
+    if (_launchingWhatsApp) return;
+    _launchingWhatsApp = true;
     try {
       final contact = await ApiService.getContact();
       final url = contact['whatsappUrl']?.toString();
@@ -786,8 +822,10 @@ class _HomeScreenState extends State<HomeScreen> {
         throw Exception('رقم واتساب الكنيسة غير مهيأ في الخادم.');
       }
       final baseUri = Uri.tryParse(url);
+      const allowedHosts = {'wa.me', 'api.whatsapp.com', 'www.whatsapp.com'};
       if (baseUri == null ||
-          (baseUri.scheme != 'https' && baseUri.scheme != 'http')) {
+          baseUri.scheme != 'https' ||
+          !allowedHosts.contains(baseUri.host.toLowerCase())) {
         throw Exception('رابط واتساب غير صالح.');
       }
       final queryParameters = Map<String, String>.from(baseUri.queryParameters)
@@ -804,6 +842,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       }
+    } finally {
+      _launchingWhatsApp = false;
     }
   }
 
@@ -825,7 +865,11 @@ class _HomeScreenState extends State<HomeScreen> {
       default:
         return;
     }
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => destination!));
+    unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => destination!)),
+    );
   }
 
   @override
@@ -866,11 +910,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 } else if (value == 'logout') {
                   await ApiService.logout();
                   if (!context.mounted) return;
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const PublicHomeScreen(),
+                  unawaited(
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PublicHomeScreen(),
+                      ),
+                      (_) => false,
                     ),
-                    (_) => false,
                   );
                 }
               },
@@ -1611,9 +1657,11 @@ class _HomeScreenState extends State<HomeScreen> {
         color: color,
         onTap:
             onTap ??
-            () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => page)),
+            () => unawaited(
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => page)),
+            ),
       ));
     }
 
@@ -1724,7 +1772,7 @@ class _HomeScreenState extends State<HomeScreen> {
           : Icons.dark_mode_rounded,
       color: Colors.amber.shade700,
       onTap: () {
-        ThemeController.toggleTheme();
+        unawaited(ThemeController.toggleTheme());
       },
     ));
     options.add((
@@ -1734,7 +1782,8 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: _launchWhatsApp,
     ));
 
-    showModalBottomSheet<void>(
+    unawaited(
+      showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
@@ -1818,7 +1867,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisCount: columns,
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
-                        childAspectRatio: columns == 2 ? 1.55 : 1.5,
+                        mainAxisExtent: 112,
                       ),
                       itemBuilder: (context, index) {
                         final option = options[index];
@@ -1827,9 +1876,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           title: option.title,
                           color: option.color,
                           onTap: () {
-                            Navigator.of(sheetContext).maybePop().then((_) {
-                              if (mounted) option.onTap();
-                            });
+                            unawaited(
+                              Navigator.of(sheetContext).maybePop().then((_) {
+                                if (mounted) option.onTap();
+                              }),
+                            );
                           },
                         );
                       },
@@ -1841,6 +1892,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         );
       },
+      ),
     );
   }
 
@@ -1942,7 +1994,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    dense: true,
                     title: Text(
                       name,
                       maxLines: 1,
@@ -2045,8 +2096,12 @@ class _HomeScreenState extends State<HomeScreen> {
             const Divider(),
 
             ListTile(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const ConfessionScreen()),
+              onTap: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ConfessionScreen(),
+                  ),
+                ),
               ),
               trailing: const Icon(Icons.chevron_left),
               leading: Icon(
@@ -2103,9 +2158,11 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 ElevatedButton.icon(
                   onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AttendanceScreen(),
+                    unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AttendanceScreen(),
+                        ),
                       ),
                     );
                   },
@@ -2114,9 +2171,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 ElevatedButton.icon(
                   onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ConfessionScreen(),
+                    unawaited(
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ConfessionScreen(),
+                        ),
                       ),
                     );
                   },

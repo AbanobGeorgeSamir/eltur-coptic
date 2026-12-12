@@ -27,7 +27,7 @@ const quizSchema = new mongoose.Schema({
     published: { type: Boolean, default: true },
     admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     audienceMode: { type: String, enum: ['shared', 'grade'], index: true },
-    grade: { type: String, enum: [...gradeIds], default: null, index: true },
+    grade: { type: String, enum: [...gradeIds], default: null },
     meetingGroup: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetingGroup', default: null, index: true },
 }, { timestamps: true });
 

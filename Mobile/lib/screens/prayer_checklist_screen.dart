@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../utils/roles.dart';
@@ -36,7 +38,7 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -159,7 +161,6 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
               SizedBox(
                 width: itemWidth,
                 child: CheckboxListTile(
-                  dense: true,
                   contentPadding: EdgeInsets.zero,
                   value: checks[field] ?? false,
                   activeColor: Theme.of(context).colorScheme.primary,
@@ -203,7 +204,7 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
                             TextButton(
                               onPressed: _saving
                                   ? null
-                                  : () => _saveAdmin(studentId),
+                                  : () => unawaited(_saveAdmin(studentId)),
                               child: const Text('حفظ'),
                             ),
                             TextButton(
@@ -254,6 +255,13 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
         : _isStudent
         ? 'صلوات اليوم'
         : 'متابعة صلوات الأبناء';
+    final currentStudentId = AuthService.currentUser?.id;
+    final studentEntry = _isStudent
+        ? _entries.cast<Map<String, dynamic>?>().firstWhere(
+            (item) => item?['studentId']?.toString() == currentStudentId,
+            orElse: () => _entries.isNotEmpty ? _entries.first : null,
+          )
+        : null;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -296,13 +304,13 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
                           ),
                         ),
                       ),
-                    if (_isStudent && _entries.isNotEmpty) ...[
+                    if (_isStudent && studentEntry != null) ...[
                       Text(
                         'حدّد الصلوات التي أتممتها ثم احفظ اختياراتك.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                       const SizedBox(height: 8),
-                      _studentCard(_entries.first),
+                      _studentCard(studentEntry),
                       FilledButton.icon(
                         onPressed: _saving ? null : _saveStudent,
                         icon: const Icon(Icons.save_outlined),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../widgets/asset_pdf_viewer.dart';
 import '../widgets/ministry_feed.dart';
@@ -76,11 +78,13 @@ class _AgpeyaScreenState extends State<AgpeyaScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AgpeyaPdfScreen(
-                      title: _selected.name,
-                      initialPageNumber: _selected.page,
+                onPressed: () => unawaited(
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AgpeyaPdfScreen(
+                        title: _selected.name,
+                        initialPageNumber: _selected.page,
+                      ),
                     ),
                   ),
                 ),
@@ -89,11 +93,13 @@ class _AgpeyaScreenState extends State<AgpeyaScreen> {
               ),
             ),
             TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AgpeyaPdfScreen(
-                    title: 'الأجبية كاملة',
-                    initialPageNumber: 1,
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AgpeyaPdfScreen(
+                      title: 'الأجبية كاملة',
+                      initialPageNumber: 1,
+                    ),
                   ),
                 ),
               ),
@@ -118,13 +124,16 @@ class AgpeyaPdfScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
-    body: SafeArea(
-      top: false,
-      child: AssetPdfViewer(
-        assetPath: 'resources/books/agpeya.pdf',
-        initialPageNumber: initialPageNumber,
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: SafeArea(
+        top: false,
+        child: AssetPdfViewer(
+          assetPath: 'resources/books/agpeya.pdf',
+          initialPageNumber: initialPageNumber,
+        ),
       ),
     ),
   );

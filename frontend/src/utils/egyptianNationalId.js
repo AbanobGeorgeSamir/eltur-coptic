@@ -1,10 +1,20 @@
+const cairoTodayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Cairo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const VALID_GOVERNORATE_CODES = new Set([
+  '01', '02', '03', '04',
+  '11', '12', '13', '14', '15', '16', '17', '18', '19',
+  '21', '22', '23', '24', '25', '26', '27', '28', '29',
+  '31', '32', '33', '34', '35',
+  '88',
+]);
+
 function getCairoTodayIso(now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Cairo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
+  const parts = cairoTodayFormatter.formatToParts(now);
   const year = parts.find((part) => part.type === 'year')?.value;
   const month = parts.find((part) => part.type === 'month')?.value;
   const day = parts.find((part) => part.type === 'day')?.value;
@@ -12,9 +22,7 @@ function getCairoTodayIso(now = new Date()) {
 }
 
 export function isValidGovernorateCode(code) {
-  if (!/^\d{2}$/.test(code)) return false;
-  const numeric = Number(code);
-  return (numeric >= 1 && numeric <= 35) || numeric === 88;
+  return VALID_GOVERNORATE_CODES.has(String(code || ''));
 }
 
 export function getBirthDateFromNationalId(nationalId, now = new Date()) {

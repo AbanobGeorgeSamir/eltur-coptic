@@ -65,22 +65,11 @@ class EltorCopticApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
             value: AppTheme.overlayStyleFor(Theme.of(context).brightness),
-            child: ScrollConfiguration(
-              behavior: const ScrollBehavior().copyWith(
-                physics: const BouncingScrollPhysics(
-                  parent: AlwaysScrollableScrollPhysics(),
-                ),
-                scrollbars: true,
-              ),
-              child: child ?? const SizedBox.shrink(),
-            ),
+            child: child ?? const SizedBox.shrink(),
           ),
           locale: const Locale('ar', 'EG'),
           supportedLocales: const [Locale('ar', 'EG'), Locale('en', 'US')],
-          localizationsDelegates: const [
-            ...GlobalMaterialLocalizations.delegates,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: currentMode,

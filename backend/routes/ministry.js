@@ -157,11 +157,11 @@ const audienceForStudents = (students) => {
             grade: student.grade,
             meetingGroup: { $in: [null, ...(student.meetingGroup ? [student.meetingGroup] : [])] },
         });
-        scopes.push({ audienceMode: 'shared' });
     }
     if (!scopes.length) {
         return { _id: null };
     }
+    scopes.push({ audienceMode: 'shared' });
     return { $or: scopes };
 };
 
@@ -630,19 +630,29 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         if (scopeOrStatusChanged) {
             admin.sessionVersion = Number(admin.sessionVersion || 0) + 1;
         }
+        let adminCapExceeded = false;
         const session = await mongoose.startSession();
         try {
             await session.withTransaction(async () => {
                 if (promotesGlobalAdmin) {
+                    await mongoose.connection.collection('system_locks').findOneAndUpdate(
+                        { _id: 'global_admin_promotion' },
+                        { $inc: { seq: 1 } },
+                        { upsert: true, session },
+                    );
                     const activeGlobalAdmins = await User.countDocuments({ _id: { $ne: admin._id }, role: 'admin', isActive: { $ne: false } }).session(session);
                     if (activeGlobalAdmins >= 4) {
-                        throw Object.assign(new Error('Eltor Coptic supports a maximum of four global administrators.'), { statusCode: 409 });
+                        adminCapExceeded = true;
+                        return;
                     }
                 }
                 await admin.save({ session });
             });
         } finally {
             await session.endSession();
+        }
+        if (adminCapExceeded) {
+            return res.status(409).json({ message: 'Eltor Coptic supports a maximum of four global administrators.' });
         }
         return res.json({ message: 'Administrator updated.', data: sanitizeUser(admin) });
     } catch (error) {
@@ -828,12 +838,14 @@ const sanitizeMediaFilename = (value, contentType) => {
         .slice(0, 100) || 'church-file';
     return `${stem}.${extension}`;
 };
-const expectedBlobHost = String(process.env.BLOB_STORE_HOST || '').trim().toLowerCase();
 const validBlobUrlForAsset = (value, asset) => {
     try {
         const parsed = new URL(value);
-        const hostAllowed = expectedBlobHost
-            ? parsed.hostname.toLowerCase() === expectedBlobHost
+        const configuredBlobHost = String(process.env.BLOB_STORE_HOST || '').trim().toLowerCase();
+        const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+        if (isProduction && !configuredBlobHost) return false;
+        const hostAllowed = configuredBlobHost
+            ? parsed.hostname.toLowerCase() === configuredBlobHost
             : parsed.hostname.endsWith('.public.blob.vercel-storage.com');
         return parsed.protocol === 'https:'
             && !parsed.username
@@ -1082,6 +1094,9 @@ router.post('/media', auth, adminOnly, mediaUploadRateLimit, express.json({ limi
             return res.status(422).json({ message: 'صيغة الصورة غير مدعومة. استخدم JPEG أو PNG أو WebP أو GIF.' });
         }
         const filename = sanitizeMediaFilename(filenameInput, contentType);
+        if (!requestOrigin(req)) {
+            return res.status(400).json({ message: 'The upload URL could not be created securely.' });
+        }
         const asset = await PhotoAsset.create({ data, contentType, filename, owner: req.user._id });
         const id = String(asset._id);
         const url = mediaAssetUrl(req, id);
@@ -1489,8 +1504,8 @@ router.post('/students/:id/reject', auth, adminOnly, async (req, res, next) => {
     let deletedStudentId = '';
     let blobUrls = [];
     try {
-        session = await mongoose.startSession();
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Student not found.' });
+        session = await mongoose.startSession();
         await session.withTransaction(async () => {
             const student = await User.findOne({
                 _id: req.params.id,
@@ -1591,7 +1606,7 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
             }
         }
         if (req.body?.birthDate !== undefined) {
-            if (!req.body.birthDate || Number.isNaN(Date.parse(req.body.birthDate)) || new Date(req.body.birthDate) > new Date()) {
+            if (typeof req.body.birthDate !== 'string' || req.body.birthDate.trim().length === 0 || Number.isNaN(Date.parse(req.body.birthDate)) || new Date(req.body.birthDate) > new Date()) {
                 return res.status(422).json({ message: 'A valid birth date in the past is required.' });
             }
             student.birthDate = new Date(req.body.birthDate);
@@ -2126,6 +2141,9 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
             }
             post.assignedStudents = studentIds;
         }
+        if (post.type === 'trip' && post.assignToGroup === true) {
+            post.assignedStudents = [];
+        }
         if (post.type === 'trip' && post.assignToGroup === false && !post.assignedStudents.length) {
             return res.status(422).json({ message: 'Select at least one student for this trip.' });
         }
@@ -2140,7 +2158,7 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
                 return res.status(422).json({ message: 'Selected students must belong to the trip grade and meeting group.' });
             }
         }
-        if (req.body?.mediaUrl !== undefined && req.body.mediaUrl !== previousMediaUrl && !await validMediaUrl(req.body.mediaUrl, req)) {
+        if (req.body?.mediaUrl !== undefined && post.mediaUrl !== previousMediaUrl && !await validMediaUrl(post.mediaUrl, req)) {
             return res.status(422).json({ message: 'Media URL must use HTTPS.' });
         }
         await post.save();
@@ -2166,9 +2184,18 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
 router.delete('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Content not found.' });
-        const post = await MinistryPost.findOneAndDelete({ _id: req.params.id, ...adminScope(req.user) });
+        let post = null;
+        const session = await mongoose.startSession();
+        try {
+            await session.withTransaction(async () => {
+                post = await MinistryPost.findOneAndDelete({ _id: req.params.id, ...adminScope(req.user) }, { session });
+                if (!post) return;
+                if (post.type === 'trip') await TripRegistration.deleteMany({ trip: post._id }, { session });
+            });
+        } finally {
+            await session.endSession();
+        }
         if (!post) return res.status(404).json({ message: 'Content not found.' });
-        if (post.type === 'trip') await TripRegistration.deleteMany({ trip: post._id });
         const assetId = extractOwnedMediaAssetId(post.mediaUrl, req);
         if (assetId) {
             const stillReferenced = await MinistryPost.exists({ mediaUrl: new RegExp(`^${escapeRegex(mediaAssetUrl(req, assetId))}/?$`, 'i') });
@@ -2542,7 +2569,7 @@ router.post('/confessions', auth, async (req, res, next) => {
         if (!['admin', ...gradeAdminRoles, 'student'].includes(req.user.role)) {
             return res.status(403).json({ message: 'Only a student or administrator can record a confession date.' });
         }
-        if (!objectId(studentId) || !date || Number.isNaN(Date.parse(date)) || cairoDay(new Date(date)) > cairoDay(new Date())) {
+        if (!objectId(studentId) || typeof date !== 'string' || date.trim().length === 0 || Number.isNaN(Date.parse(date)) || cairoDay(new Date(date)) > cairoDay(new Date())) {
             return res.status(422).json({ message: 'A studentId and valid confession date are required.' });
         }
         if (req.user.role === 'student' && !req.user.assignedAdmin) {
@@ -2627,7 +2654,7 @@ router.patch('/confessions/:id', auth, async (req, res, next) => {
             }
         }
         if (req.body?.date !== undefined) {
-            if (!req.body.date || Number.isNaN(Date.parse(req.body.date)) || cairoDay(new Date(req.body.date)) > cairoDay(new Date())) {
+            if (typeof req.body.date !== 'string' || req.body.date.trim().length === 0 || Number.isNaN(Date.parse(req.body.date)) || cairoDay(new Date(req.body.date)) > cairoDay(new Date())) {
                 return res.status(422).json({ message: 'A valid confession date is required.' });
             }
             const dayKey = dateKeyFor(new Date(req.body.date));
@@ -2963,9 +2990,18 @@ router.delete('/quizzes/:id', auth, adminOnly, async (req, res, next) => {
         if (!isGlobalAdmin(req.user)) {
             Object.assign(filter, adminScope(req.user));
         }
-        const quiz = await Quiz.findOneAndDelete(filter);
+        let quiz = null;
+        const session = await mongoose.startSession();
+        try {
+            await session.withTransaction(async () => {
+                quiz = await Quiz.findOneAndDelete(filter, { session });
+                if (!quiz) return;
+                await QuizAttempt.deleteMany({ quiz: quiz._id }, { session });
+            });
+        } finally {
+            await session.endSession();
+        }
         if (!quiz) return res.status(404).json({ message: 'Quiz not found in your scope.' });
-        await QuizAttempt.deleteMany({ quiz: quiz._id });
         return res.json({ message: 'Quiz deleted.', id: quiz._id });
     } catch (error) {
         return next(error);
@@ -3016,6 +3052,9 @@ router.get('/quiz-attempts', auth, async (req, res, next) => {
     try {
         if (req.user.role !== 'student') {
             return res.status(403).json({ message: 'Student account required.' });
+        }
+        if (!req.user.assignedAdmin) {
+            return res.status(403).json({ message: 'Account pending administrator approval.' });
         }
         const attempts = await QuizAttempt.find({ student: req.user._id })
             .populate('quiz', 'title')

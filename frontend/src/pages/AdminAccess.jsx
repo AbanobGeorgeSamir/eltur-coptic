@@ -16,6 +16,7 @@ export default function AdminAccess() {
   const { user } = useAuth();
   const isGlobalAdmin = user?.role === 'admin';
   const [admins, setAdmins] = useState([]);
+  const [loadingAdmins, setLoadingAdmins] = useState(true);
   const [newAdmin, setNewAdmin] = useState(blankAdmin);
   const [creationMode, setCreationMode] = useState('existing');
   const [searchQuery, setSearchQuery] = useState('');
@@ -24,16 +25,27 @@ export default function AdminAccess() {
   const [selectedCandidate, setSelectedCandidate] = useState(null);
   const [searching, setSearching] = useState(false);
   const candidateSearchId = useRef(0);
+  const mountedRef = useRef(true);
   const [drafts, setDrafts] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [adminToDelete, setAdminToDelete] = useState(null);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
   const loadAdmins = useCallback(async () => {
-    if (!isGlobalAdmin) return;
+    if (!isGlobalAdmin) {
+      setLoadingAdmins(false);
+      return;
+    }
+    setLoadingAdmins(true);
     try {
       const data = await api.administrators();
+      if (!mountedRef.current) return;
       setAdmins(data);
       setDrafts(Object.fromEntries(data.map((admin) => [admin.id, {
         role: admin.role === 'admin' ? 'admin' : 'grade_admin',
@@ -42,7 +54,9 @@ export default function AdminAccess() {
         isActive: admin.isActive,
       }])));
     } catch (requestError) {
-      setError(requestError.message);
+      if (mountedRef.current) setError(requestError.message);
+    } finally {
+      if (mountedRef.current) setLoadingAdmins(false);
     }
   }, [isGlobalAdmin]);
 
@@ -86,7 +100,7 @@ export default function AdminAccess() {
     setSearching(true);
     try {
       const results = await api.administratorCandidates(query, candidates.length);
-      if (candidateSearchId.current === requestId) {
+      if (mountedRef.current && candidateSearchId.current === requestId) {
         setCandidates((current) => {
           const knownIds = new Set(current.map((candidate) => candidate.id));
           return [...current, ...results.data.filter((candidate) => !knownIds.has(candidate.id))];
@@ -94,9 +108,9 @@ export default function AdminAccess() {
         setHasMoreCandidates(results.hasMore);
       }
     } catch (requestError) {
-      if (candidateSearchId.current === requestId) setError(requestError.message);
+      if (mountedRef.current && candidateSearchId.current === requestId) setError(requestError.message);
     } finally {
-      if (candidateSearchId.current === requestId) setSearching(false);
+      if (mountedRef.current && candidateSearchId.current === requestId) setSearching(false);
     }
   };
 
@@ -200,8 +214,8 @@ export default function AdminAccess() {
             {searching && <p role="status" className="text-xs text-slate-400">جارٍ البحث عن الحسابات المسجلة...</p>}
             {searchQuery.trim().length >= 2 && !searching && !candidates.length && <p className="text-xs text-slate-400">لم يتم العثور على حساب مسجل بهذا البحث.</p>}
             <div className="grid gap-2 sm:grid-cols-2">
-              {candidates.map((candidate) => <button key={candidate.id} type="button" aria-pressed={selectedCandidate?.id === candidate.id} onClick={() => setSelectedCandidate(candidate)} className={`rounded-xl border p-3 text-right transition ${selectedCandidate?.id === candidate.id ? 'border-amber-400 bg-amber-400/10' : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'}`}>
-                <span dir="ltr" className="block text-left text-sm font-bold text-amber-200">{candidate.username}</span>
+              {candidates.map((candidate) => <button key={candidate.id} type="button" aria-pressed={selectedCandidate?.id === candidate.id} onClick={() => setSelectedCandidate(candidate)} className={`rounded-xl border p-3 text-start transition ${selectedCandidate?.id === candidate.id ? 'border-amber-400 bg-amber-400/10' : 'border-slate-800 bg-slate-950/60 hover:border-slate-600'}`}>
+                <span dir="ltr" className="block text-end text-sm font-bold text-amber-200">{candidate.username}</span>
                 <span className="mt-1 block text-sm font-semibold text-white">{candidate.name}</span>
                 <span className="mt-1 block text-xs text-slate-400">{candidate.role === 'parent' ? 'ولي أمر' : 'مخدوم'} · {candidate.phone}{candidate.isActive ? '' : ' · حساب معطل'}</span>
               </button>)}
@@ -225,7 +239,8 @@ export default function AdminAccess() {
 
       <section className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
         <div><h2 className="text-lg font-bold text-amber-300">حسابات المسؤولين</h2><p className="mt-1 text-sm text-slate-400">يمكنك تفعيل الحساب أو نقله بين الإدارة العامة وإدارة مرحلة.</p></div>
-        {admins.map((admin) => {
+        {loadingAdmins && <p role="status" className="rounded-xl bg-slate-950/60 p-4 text-sm text-slate-400">جارٍ تحميل حسابات المسؤولين...</p>}
+        {!loadingAdmins && admins.map((admin) => {
           const draft = drafts[admin.id] || {};
           return <article key={admin.id} className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-white">{admin.name}</h3><p className="text-xs text-slate-400" dir="ltr">{admin.phone} · {admin.username}</p></div><span className="text-xs text-slate-400">{admin.role === 'admin' ? 'مسؤول خدمة (أمين عام)' : `مسؤول ${gradeLabel(admin.grade)}${admin.meetingGroup ? ` · ${admin.meetingGroup.name}` : ''}`}</span></div>
@@ -235,7 +250,7 @@ export default function AdminAccess() {
                 <label className="text-xs text-slate-400">المرحلة<select value={draft.grade} onChange={(event) => updateAdminDraft(admin.id, 'grade', event.target.value)} className={inputClass}>{grades.map((item) => <option key={item.id} value={item.id} disabled={Boolean(activeStageAdmin(item.id, admin.id))}>{item.label}{activeStageAdmin(item.id, admin.id) ? ' — لها أدمن نشط' : ''}</option>)}{draft.grade === 'primary' && <option value="primary">ابتدائي (حساب سابق)</option>}</select></label>
                 <label className="text-xs text-slate-400 sm:col-span-2">الاجتماع (فارغ = المرحلة كاملة)<AdminGroupSelect grade={draft.grade} value={draft.meetingGroup} onChange={(value) => updateAdminDraft(admin.id, 'meetingGroup', value)} /></label>
               </>}
-              <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.isActive !== false} onChange={(event) => updateAdminDraft(admin.id, 'isActive', event.target.checked)} />الحساب مفعّل</label>
+              <label className="flex min-h-11 items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={draft.isActive !== false} onChange={(event) => updateAdminDraft(admin.id, 'isActive', event.target.checked)} className="h-5 w-5 accent-amber-400" />الحساب مفعّل</label>
               <div className="flex flex-wrap gap-2 sm:col-span-4">
                 <button type="button" disabled={saving} onClick={() => void saveAdmin(admin.id)} className="min-h-11 rounded-lg border border-amber-400/30 px-4 text-xs font-bold text-amber-200 disabled:opacity-50">حفظ الصلاحيات</button>
                 <button type="button" disabled={saving || admin.id === user?.id} onClick={() => setAdminToDelete(admin)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-rose-400/30 px-4 text-xs font-bold text-rose-200 disabled:opacity-50" aria-label={`حذف حساب ${admin.name}`}><Trash2 aria-hidden="true" className="h-4 w-4" />حذف المسؤول</button>

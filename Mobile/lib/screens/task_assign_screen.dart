@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models/user_model.dart';
@@ -31,7 +33,7 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
   @override
   void initState() {
     super.initState();
-    _loadStudents();
+    unawaited(_loadStudents());
   }
 
   Future<void> _loadStudents() async {

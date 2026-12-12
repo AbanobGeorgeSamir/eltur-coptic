@@ -4,7 +4,6 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/roles.dart';
 import '../models/ministry_post_model.dart';
-import '../theme/app_theme.dart';
 
 class SundaySchoolScreen extends StatefulWidget {
   const SundaySchoolScreen({super.key});
@@ -20,6 +19,7 @@ class _SundaySchoolScreenState extends State<SundaySchoolScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('حذف الدرس'),
         content: Text('هل أنت متأكد من حذف درس "${post.title}" نهائياً؟'),
         actions: [
@@ -32,8 +32,8 @@ class _SundaySchoolScreenState extends State<SundaySchoolScreen> {
             icon: const Icon(Icons.delete_outline),
             label: const Text('حذف'),
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.dangerRed,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
           ),
         ],

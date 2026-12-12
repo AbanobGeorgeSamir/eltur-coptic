@@ -182,8 +182,14 @@ class _PhoneFieldState extends State<PhoneField> {
                   return null;
                 },
                 onChanged: (value) {
-                  var local = _digits(value);
-                  if (local.startsWith(dialDigits)) {
+                  final trimmed = value.trim();
+                  final hasInternationalPrefix =
+                      trimmed.startsWith('+') || trimmed.startsWith('00');
+                  var local = _digits(trimmed);
+                  if (hasInternationalPrefix && local.startsWith('00')) {
+                    local = local.substring(2);
+                  }
+                  if (hasInternationalPrefix && local.startsWith(dialDigits)) {
                     local = local.substring(dialDigits.length);
                   }
                   local = local.replaceFirst(RegExp(r'^0+'), '');

@@ -10,6 +10,28 @@ const cairoDateFormatter = new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', {
   year: 'numeric',
 });
 
+const arabicNumberFormatter = new Intl.NumberFormat('ar-EG', {
+  useGrouping: false,
+});
+
+const cairoGregorianLongFormatter = new Intl.DateTimeFormat('ar-EG', {
+  timeZone: 'Africa/Cairo',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+const cairoWeekdayFormatter = new Intl.DateTimeFormat('ar-EG', {
+  timeZone: 'Africa/Cairo',
+  weekday: 'long',
+});
+
+const utcGregorianDayMonthFormatter = new Intl.DateTimeFormat('ar-EG', {
+  timeZone: 'UTC',
+  day: 'numeric',
+  month: 'long',
+});
+
 const numericParts = (formatter, date) => Object.fromEntries(
   formatter.formatToParts(date)
     .filter((part) => part.type !== 'literal' && part.type !== 'era')
@@ -41,30 +63,23 @@ function copticDate(date) {
 }
 
 const formatCopticDate = (year, month, day) => {
-  const formattedYear = new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(year);
-  return `${new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(day)} ${copticMonths[month - 1]} ${formattedYear} ش`;
+  const formattedYear = arabicNumberFormatter.format(year);
+  return `${arabicNumberFormatter.format(day)} ${copticMonths[month - 1]} ${formattedYear} ش`;
 };
 
 const relativeDayLabel = (offset) => {
   if (offset === 0) return 'اليوم';
   if (offset === 1) return 'غدًا';
   if (offset === 2) return 'بعد غد';
-  return `بعد ${new Intl.NumberFormat('ar-EG', { useGrouping: false }).format(offset)} أيام`;
+  const formatted = arabicNumberFormatter.format(offset);
+  return offset <= 10 ? `بعد ${formatted} أيام` : `بعد ${formatted} يوماً`;
 };
 
 export function getCairoDateLabels(now = new Date()) {
   const today = numericParts(cairoDateFormatter, now);
   const coptic = copticDate(new Date(Date.UTC(today.year, today.month - 1, today.day, 12)));
-  const gregorianLabel = new Intl.DateTimeFormat('ar-EG', {
-    timeZone: 'Africa/Cairo',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(now);
-  const weekday = new Intl.DateTimeFormat('ar-EG', {
-    timeZone: 'Africa/Cairo',
-    weekday: 'long',
-  }).format(now);
+  const gregorianLabel = cairoGregorianLongFormatter.format(now);
+  const weekday = cairoWeekdayFormatter.format(now);
 
   return {
     copticDate: `${weekday} ${formatCopticDate(coptic.year, coptic.month, coptic.day)}`,
@@ -93,11 +108,7 @@ export function getUpcomingSynaxariumObservances(now = new Date(), data, lookAhe
       .map((observance) => observance.name_ar.trim())
       .filter((name) => name.length > 0);
 
-    const gregorianDate = new Intl.DateTimeFormat('ar-EG', {
-      timeZone: 'UTC',
-      day: 'numeric',
-      month: 'long',
-    }).format(date);
+    const gregorianDate = utcGregorianDayMonthFormatter.format(date);
 
     names.forEach((name, index) => {
       observances.push({

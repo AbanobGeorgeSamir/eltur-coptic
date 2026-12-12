@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import PostMedia from '../components/PostMedia';
 import { useAuth } from '../contexts/useAuth';
@@ -14,18 +14,28 @@ export default function SundaySchool() {
   const [retryKey, setRetryKey] = useState(0);
   const [lessonToDelete, setLessonToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const confirmDeleteLesson = async () => {
     if (!lessonToDelete) return;
+    setError('');
     setDeleting(true);
     try {
       await api.deletePost(lessonToDelete._id);
+      if (!mountedRef.current) return;
       setLessons((current) => current.filter((item) => item._id !== lessonToDelete._id));
       setLessonToDelete(null);
     } catch (err) {
+      if (!mountedRef.current) return;
       setError(err.message || 'تعذر حذف الدرس.');
+      setLessonToDelete(null);
     } finally {
-      setDeleting(false);
+      if (mountedRef.current) setDeleting(false);
     }
   };
 
@@ -56,7 +66,7 @@ export default function SundaySchool() {
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-lg font-bold text-amber-300">{lesson.title}</h2>
             {isAdmin && (
-              <button type="button" onClick={() => setLessonToDelete(lesson)} className="min-h-11 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20">
+              <button type="button" aria-label={`حذف درس ${lesson.title}`} onClick={() => setLessonToDelete(lesson)} className="min-h-11 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20">
                 حذف
               </button>
             )}

@@ -12,9 +12,11 @@ const errorStatus = document.querySelector('#errorStatus');
 const viewerContainer = document.querySelector('#viewerContainer');
 
 function reportViewerError(error) {
-  loadingStatus.hidden = true;
-  errorStatus.textContent = 'تعذر عرض الكتاب. يمكنك تنزيل ملف الأجبية من الزر أعلى الصفحة.';
-  errorStatus.hidden = false;
+  if (loadingStatus) loadingStatus.hidden = true;
+  if (errorStatus) {
+    errorStatus.textContent = 'تعذر عرض الكتاب. يمكنك تنزيل ملف الأجبية من الزر أعلى الصفحة.';
+    errorStatus.hidden = false;
+  }
   if (import.meta.env?.DEV) {
     console.error('Agpeya PDF viewer error:', error);
   }
@@ -50,13 +52,13 @@ eventBus.on('pagesinit', () => {
 });
 
 eventBus.on('pagechanging', ({ pageNumber }) => {
-  pageInput.value = String(pageNumber);
-  if (pdfViewer.pagesCount > 0) {
+  if (pageInput) pageInput.value = String(pageNumber);
+  if (pdfViewer.pagesCount > 0 && pageCountLabel) {
     pageCountLabel.setAttribute('aria-label', `الصفحة ${pageNumber} من ${pdfViewer.pagesCount}`);
   }
 });
 
-pageInput.addEventListener('change', () => {
+pageInput?.addEventListener('change', () => {
   const requestedPage = Number(pageInput.value);
   if (Number.isInteger(requestedPage) && requestedPage > 0 && requestedPage <= pdfViewer.pagesCount) {
     pdfViewer.currentPageNumber = requestedPage;
@@ -99,10 +101,12 @@ const applyReaderTheme = (theme) => {
   const next = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
   document.documentElement.style.colorScheme = next;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', next === 'light' ? '#f5f7fb' : '#020617');
 };
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== window.location.origin) return;
+  if (event.origin !== window.location.origin || event.source !== window.parent) return;
   if (event.data?.type === 'setTheme') {
     applyReaderTheme(event.data.theme);
     return;

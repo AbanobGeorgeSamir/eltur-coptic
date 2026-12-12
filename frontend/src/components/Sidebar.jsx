@@ -30,7 +30,7 @@ function LinkItem({ item, compact = false, onClick }) {
       end={path === '/'}
       onClick={onClick}
       className={({ isActive }) =>
-        `group flex items-center gap-2.5 rounded-xl text-xs font-bold transition-colors duration-200 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+        `group flex items-center gap-2.5 rounded-xl text-xs font-bold transition-colors duration-200 ease-out ${
           compact ? 'min-h-11 px-3 py-2' : 'min-h-11 px-3 py-2.5'
         } ${
           isActive
@@ -195,7 +195,7 @@ export default function Sidebar() {
             onClick={openMore}
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
-            className="ms-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-bold text-slate-200 transition-all duration-200 ease-out hover:border-amber-400/40 hover:text-amber-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            className="ms-auto inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-white/10 px-3 text-xs font-bold text-slate-200 transition-all duration-200 ease-out hover:border-amber-400/40 hover:text-amber-200 hover:scale-105"
           >
             <span>المزيد</span>
             <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
@@ -213,7 +213,7 @@ export default function Sidebar() {
             to={path}
             end={path === '/'}
             className={({ isActive }) =>
-              `flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 ${
+              `flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold transition-colors ${
                 isActive ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
               }`
             }
@@ -232,7 +232,7 @@ export default function Sidebar() {
             onClick={openMore}
             aria-haspopup="dialog"
             aria-expanded={moreOpen}
-            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:bg-white/[0.07] hover:text-amber-200"
           >
             <MoreHorizontal aria-hidden="true" className="h-4 w-4 shrink-0 text-amber-400/90" />
             <span>المزيد</span>
@@ -247,11 +247,11 @@ export default function Sidebar() {
         triggerRef={moreTriggerRef}
         maxWidthClass="max-w-sm"
       >
-        <div className="grid max-h-[60vh] grid-cols-2 gap-1.5 overflow-y-auto">
+        <nav aria-label="روابط إضافية" className="grid max-h-[60vh] grid-cols-2 gap-1.5 overflow-y-auto">
           {secondaryLinks.map((item) => (
             <LinkItem key={item[0]} item={item} compact onClick={closeMore} />
           ))}
-        </div>
+        </nav>
       </Modal>
     </>
   );

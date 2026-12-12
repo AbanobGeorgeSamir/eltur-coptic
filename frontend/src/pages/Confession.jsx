@@ -6,7 +6,12 @@ import { isAdminRole } from '../data/grades';
 import Modal from '../components/Modal';
 
 const cairoIsoDate = (value = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(value));
-const formatCairoDate = (value) => new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo' }).format(new Date(value));
+const formatCairoDate = (value) => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo' }).format(date);
+};
 const today = () => cairoIsoDate();
 
 export default function Confession({ showToast }) {
@@ -124,19 +129,25 @@ export default function Confession({ showToast }) {
       </header>
       {canRecord && <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="font-bold text-amber-300">إضافة موعد آخر اعتراف</h2>
-        {isAdmin && <select required aria-label="اختر الطالب" value={studentId} onChange={(event) => setStudentId(event.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30">
-          <option value="">اختر الطالب</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
-        </select>}
+        {isAdmin && (
+          <label className="block text-sm text-slate-300">الطالب
+            <select required value={studentId} onChange={(event) => setStudentId(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30">
+              <option value="">اختر الطالب</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}</option>)}
+            </select>
+          </label>
+        )}
         <label className="block text-sm text-slate-300">التاريخ
           <input required type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
         </label>
-        <textarea aria-label="ملاحظة اختيارية" value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="ملاحظة اختيارية" className="min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        <label className="block text-sm text-slate-300">ملاحظة اختيارية
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="ملاحظة اختيارية" className="mt-1 min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        </label>
         <button disabled={saving || (isAdmin && !students.length)} className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ الموعد'}</button>
       </form>}
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
       {loading && <p role="status" className="rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل سجلات الاعتراف...</p>}
       {!loading && !records.length && !error && <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">لا توجد سجلات اعتراف محفوظة.</p>}
-      {!loading && (isAdmin ? <>
+      {!loading && (isAdmin ? (students.length > 0 && <>
         <div className="grid gap-4 sm:hidden">
           {students.map((student) => {
             const record = latestByStudent.get(String(student.id));
@@ -152,18 +163,19 @@ export default function Confession({ showToast }) {
         </div>
         <div className="hidden overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900 sm:block">
         <table className="w-full min-w-[600px] text-right text-sm">
-          <thead className="bg-slate-800 text-amber-300"><tr><th className="p-3">الطالب</th><th className="p-3">آخر موعد اعتراف</th><th className="p-3">ملاحظة</th><th className="p-3">إجراء</th></tr></thead>
+          <caption className="sr-only">سجلات الاعتراف للطلاب</caption>
+          <thead className="bg-slate-800 text-amber-300"><tr><th scope="col" className="p-3">الطالب</th><th scope="col" className="p-3">آخر موعد اعتراف</th><th scope="col" className="p-3">ملاحظة</th><th scope="col" className="p-3">إجراء</th></tr></thead>
           <tbody>{students.map((student) => {
             const record = latestByStudent.get(String(student.id));
             return <tr key={student.id} className="border-t border-slate-800 text-slate-200">
-            <td className="p-3">{student.name}</td>
+            <th scope="row" className="p-3 font-semibold">{student.name}</th>
             <td className="p-3">{record ? formatCairoDate(record.date) : 'لم يسجل بعد'}</td>
             <td className="whitespace-pre-wrap p-3">{record?.note || '—'}</td>
             <td className="p-3">{record && <button type="button" onClick={() => startEdit(record)} className="min-h-11 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/10">تعديل</button>}</td>
           </tr>; })}</tbody>
         </table>
         </div>
-      </> : <div className="space-y-3">
+      </>) : <div className="space-y-3">
         {records.map((record, index) => <article key={record._id} className={`rounded-2xl border bg-slate-900 p-5 ${index === 0 ? 'border-amber-500/35' : 'border-slate-800'}`}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>

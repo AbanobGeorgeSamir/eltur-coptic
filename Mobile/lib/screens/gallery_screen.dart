@@ -49,6 +49,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
             child: const Text('إلغاء'),
           ),
           FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             icon: const Icon(Icons.delete_outline),
             label: const Text('حذف الصورة'),

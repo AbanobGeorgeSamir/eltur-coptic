@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -20,7 +22,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -92,15 +94,17 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
   }
 
   Color _statusColor(Object? raw) {
+    final semantic = SemanticColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     switch (raw?.toString()) {
       case 'present':
-        return Colors.green.shade700;
+        return semantic.success;
       case 'late':
-        return Colors.blue.shade700;
+        return isDark ? const Color(0xFF60A5FA) : Colors.blue.shade700;
       case 'excused':
-        return Colors.orange.shade800;
+        return semantic.warning;
       default:
-        return Colors.red.shade700;
+        return Theme.of(context).colorScheme.error;
     }
   }
 
@@ -117,6 +121,7 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
               : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   children: [
                     Card(

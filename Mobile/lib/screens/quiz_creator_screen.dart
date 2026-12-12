@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
 import '../widgets/grade_scope_fields.dart';
 
 class QuizCreatorScreen extends StatefulWidget {
@@ -68,7 +67,9 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
     setState(() {
       _questions.removeAt(index);
     });
-    _disposeQuestion(removed);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _disposeQuestion(removed),
+    );
   }
 
   Future<void> _saveQuiz() async {
@@ -205,9 +206,9 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                                 IconButton(
                                   tooltip: 'حذف السؤال',
                                   onPressed: () => _removeQuestion(idx),
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.delete_outline,
-                                    color: AppTheme.dangerRed,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                 ),
                             ],

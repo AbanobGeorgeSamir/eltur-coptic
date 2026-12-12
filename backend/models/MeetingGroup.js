@@ -3,7 +3,7 @@ const { gradeIds } = require('../config/grades');
 
 const meetingGroupSchema = new mongoose.Schema({
     name: { type: String, required: true, trim: true, minlength: 2, maxlength: 80 },
-    grade: { type: String, enum: [...gradeIds], required: true, index: true },
+    grade: { type: String, enum: [...gradeIds], required: true },
     isActive: { type: Boolean, default: true, index: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
 }, { timestamps: true });

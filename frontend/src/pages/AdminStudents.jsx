@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Filter, RotateCcw, Search, GraduationCap, Building2 } from 'lucide-react';
 import { API_URL, api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
@@ -12,6 +12,9 @@ import { isValidEgyptianNationalId, maskNationalId } from '../utils/egyptianNati
 import ConfirmModal from '../components/ConfirmModal';
 import { useMeetingGroups } from '../hooks/useMeetingGroups';
 
+const PAGE_SIZE = 24;
+const VISIBILITY_THROTTLE_MS = 30_000;
+
 export default function AdminStudents() {
   const { user } = useAuth();
   const [students, setStudents] = useState([]);
@@ -24,6 +27,8 @@ export default function AdminStudents() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
+  const [page, setPage] = useState(1);
   const [filterGrade, setFilterGrade] = useState('');
   const [filterAcademicYear, setFilterAcademicYear] = useState('');
   const [filterCollege, setFilterCollege] = useState('');
@@ -34,22 +39,26 @@ export default function AdminStudents() {
   const [savingId, setSavingId] = useState('');
   const [loading, setLoading] = useState(true);
   const mountedRef = useRef(true);
+  const loadRequestIdRef = useRef(0);
+  const lastLoadedAtRef = useRef(0);
 
   const load = useCallback(async () => {
+    const reqId = ++loadRequestIdRef.current;
     try {
       const [assignedStudents, unassignedStudents, parents] = await Promise.all([
         api.students(),
         api.unassignedStudents(),
         api.pendingParents(),
       ]);
-      if (!mountedRef.current) return;
+      if (!mountedRef.current || reqId !== loadRequestIdRef.current) return;
+      lastLoadedAtRef.current = Date.now();
       setStudents([...new Map([...unassignedStudents, ...assignedStudents].map((student) => [student.id, student])).values()]);
       setPendingParents(parents);
       setError('');
     } catch (requestError) {
-      if (mountedRef.current) setError(requestError.message);
+      if (mountedRef.current && reqId === loadRequestIdRef.current) setError(requestError.message);
     } finally {
-      if (mountedRef.current) setLoading(false);
+      if (mountedRef.current && reqId === loadRequestIdRef.current) setLoading(false);
     }
   }, []);
 
@@ -62,7 +71,9 @@ export default function AdminStudents() {
     mountedRef.current = true;
     void refresh();
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') void load();
+      if (document.visibilityState === 'visible' && Date.now() - lastLoadedAtRef.current >= VISIBILITY_THROTTLE_MS) {
+        void load();
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
@@ -72,7 +83,7 @@ export default function AdminStudents() {
   }, [load, refresh]);
 
   const visibleStudents = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase('ar');
+    const normalized = deferredQuery.trim().toLocaleLowerCase('ar');
     return students.filter((student) => {
       if (filterGrade && student.grade !== filterGrade) return false;
       if (filterAcademicYear && student.academicYear !== filterAcademicYear) return false;
@@ -83,7 +94,14 @@ export default function AdminStudents() {
       return [student.name, student.email, student.phone, student.whatsappNumber, student.academicYear, student.college, student.governorate, student.city]
         .some((value) => String(value || '').toLocaleLowerCase('ar').includes(normalized));
     });
-  }, [students, query, filterGrade, filterAcademicYear, filterCollege, filterGovernorate, filterCity]);
+  }, [students, deferredQuery, filterGrade, filterAcademicYear, filterCollege, filterGovernorate, filterCity]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleStudents.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedStudents = useMemo(
+    () => visibleStudents.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [visibleStudents, currentPage],
+  );
 
   const filterAcademicYearOptions = ACADEMIC_YEARS;
   const filterCollegeOptions = useMemo(() => [...new Set([...COLLEGES.filter((college) => college !== 'أخرى'), ...students.map((student) => student.college).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ar')), [students]);
@@ -111,6 +129,7 @@ export default function AdminStudents() {
     setFilterGovernorate('');
     setFilterCity('');
     setQuery('');
+    setPage(1);
   };
 
   const assign = async (id, meetingGroup) => {
@@ -303,7 +322,7 @@ export default function AdminStudents() {
               <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => { setQuery(event.target.value); setPage(1); }}
                 type="search"
                 placeholder="ابحث بالاسم أو الهاتف..."
                 className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 ps-9 pe-3 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30"
@@ -315,7 +334,7 @@ export default function AdminStudents() {
             المرحلة الدراسية
             <select
               value={filterGrade}
-              onChange={(e) => setFilterGrade(e.target.value)}
+              onChange={(e) => { setFilterGrade(e.target.value); setPage(1); }}
               className={filterSelectClass}
             >
               <option value="">كل المراحل</option>
@@ -329,7 +348,7 @@ export default function AdminStudents() {
             <span className="flex items-center gap-1"><GraduationCap aria-hidden="true" className="h-3.5 w-3.5 text-amber-400" /> الفرقة (المغتربين)</span>
             <select
               value={filterAcademicYear}
-              onChange={(e) => setFilterAcademicYear(e.target.value)}
+              onChange={(e) => { setFilterAcademicYear(e.target.value); setPage(1); }}
               className={filterSelectClass}
             >
               <option value="">كل الفرق</option>
@@ -343,7 +362,7 @@ export default function AdminStudents() {
             <span className="flex items-center gap-1"><Building2 aria-hidden="true" className="h-3.5 w-3.5 text-blue-400" /> الكلية (المغتربين)</span>
             <select
               value={filterCollege}
-              onChange={(e) => setFilterCollege(e.target.value)}
+              onChange={(e) => { setFilterCollege(e.target.value); setPage(1); }}
               className={filterSelectClass}
             >
               <option value="">كل الكليات</option>
@@ -355,7 +374,7 @@ export default function AdminStudents() {
 
           <label className="block text-xs font-semibold text-slate-400">
             المحافظة
-            <select value={filterGovernorate} onChange={(event) => { setFilterGovernorate(event.target.value); setFilterCity(''); }} className={filterSelectClass}>
+            <select value={filterGovernorate} onChange={(event) => { setFilterGovernorate(event.target.value); setFilterCity(''); setPage(1); }} className={filterSelectClass}>
               <option value="">كل المحافظات</option>
               {filterGovernorateOptions.map((governorate) => <option key={governorate} value={governorate}>{governorate}</option>)}
             </select>
@@ -363,7 +382,7 @@ export default function AdminStudents() {
 
           <label className="block text-xs font-semibold text-slate-400">
             المدينة أو الحي أو المركز
-            <select value={filterCity} onChange={(event) => setFilterCity(event.target.value)} className={filterSelectClass}>
+            <select value={filterCity} onChange={(event) => { setFilterCity(event.target.value); setPage(1); }} className={filterSelectClass}>
               <option value="">كل الأماكن</option>
               {filterCityOptions.map((city) => <option key={city} value={city}>{city}</option>)}
             </select>
@@ -412,6 +431,12 @@ export default function AdminStudents() {
         </section>
       )}
 
+      {loading && students.length === 0 && (
+        <p role="status" className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center text-sm text-slate-400">
+          جارٍ تحميل قائمة الطلاب...
+        </p>
+      )}
+
       {!error && !loading && students.length === 0 && (
         <p className="bg-slate-900 p-5 rounded-2xl text-slate-400 text-center">لا يوجد طلاب مسجلون حاليًا.</p>
       )}
@@ -437,7 +462,7 @@ export default function AdminStudents() {
       )}
 
       <div className="grid sm:grid-cols-2 gap-4">
-        {visibleStudents.map((student) => {
+        {paginatedStudents.map((student) => {
           const safeAvatarUrl = resolveSafeMediaUrl(student.picture, API_URL)?.href || '';
           return (
           <article key={student.id} className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700 transition">
@@ -500,7 +525,7 @@ export default function AdminStudents() {
                   <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-emerald-300">
                     <span>واتساب:</span><span dir="ltr" className="font-mono">{student.whatsappNumber}</span>
                     {digits.length >= 10 && (
-                      <a className="hover:underline font-bold" href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">فتح المحادثة</a>
+                      <a className="inline-flex min-h-11 items-center hover:underline font-bold" href={`https://wa.me/${digits}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">فتح المحادثة</a>
                     )}
                   </div>
                 );
@@ -510,6 +535,7 @@ export default function AdminStudents() {
             <div className="mt-4 pt-3 border-t border-slate-800/80">
               {!student.assignedAdmin && (
                 <PendingStudentActions
+                  studentName={student.name}
                   groups={pendingGroups.filter((group) => !student.grade || !group.grade || group.grade === student.grade)}
                   user={user}
                   busy={loading || Boolean(assigningId || rejectingId)}
@@ -522,6 +548,7 @@ export default function AdminStudents() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  aria-label={editingId === student.id ? `إلغاء تعديل بيانات ${student.name}` : `تعديل بيانات ${student.name}`}
                   onClick={() => editingId === student.id ? (setEditingId(''), setDraft(null)) : edit(student)}
                   className="min-h-11 rounded-xl border border-amber-400/40 px-3.5 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/10"
                 >
@@ -529,6 +556,7 @@ export default function AdminStudents() {
                 </button>
                 <button
                   type="button"
+                  aria-label={`حذف حساب ${student.name}`}
                   disabled={deletingId === student.id}
                   onClick={() => requestDeleteStudent(student)}
                   className="min-h-11 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
@@ -612,8 +640,8 @@ export default function AdminStudents() {
 
                     <StudentGroupSelector user={user} grade={draft.grade} value={draft.meetingGroup} onChange={(value) => updateDraft('meetingGroup', value)} />
                   </div>
-                  <label className="flex items-center gap-2 text-sm text-slate-300">
-                    <input type="checkbox" checked={draft.isDeacon} onChange={(event) => updateDraft('isDeacon', event.target.checked)} />شماس
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
+                    <input type="checkbox" checked={draft.isDeacon} onChange={(event) => updateDraft('isDeacon', event.target.checked)} className="h-5 w-5 accent-amber-400" />شماس
                   </label>
                   <button
                     disabled={savingId === student.id}
@@ -628,6 +656,28 @@ export default function AdminStudents() {
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <nav aria-label="ترقيم صفحات الطلاب" className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+            className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40"
+          >
+            السابق
+          </button>
+          <span className="text-sm text-slate-400">صفحة {currentPage} من {totalPages}</span>
+          <button
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage((value) => Math.min(totalPages, value + 1))}
+            className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40"
+          >
+            التالي
+          </button>
+        </nav>
+      )}
 
       <ConfirmModal
         open={Boolean(confirmAction)}
@@ -662,7 +712,7 @@ function StudentGroupSelector({ user, grade, value, onChange }) {
   );
 }
 
-function PendingStudentActions({ groups = [], user, busy, assigning, rejecting, onAssign, onReject }) {
+function PendingStudentActions({ studentName, groups = [], user, busy, assigning, rejecting, onAssign, onReject }) {
   const [selectedGroup, setSelectedGroup] = useState('');
   const meetingGroup = isGradeAdminRole(user?.role) ? user?.meetingGroup || '' : '';
   const allowedGroups = meetingGroup ? groups.filter((group) => group.id === meetingGroup) : groups;
@@ -685,6 +735,7 @@ function PendingStudentActions({ groups = [], user, busy, assigning, rejecting, 
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"
+          aria-label={`قبول وضم ${studentName}`}
           disabled={busy}
           onClick={() => onAssign(selectedGroup)}
           className="min-h-11 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
@@ -693,6 +744,7 @@ function PendingStudentActions({ groups = [], user, busy, assigning, rejecting, 
         </button>
         <button
           type="button"
+          aria-label={`رفض طلب تسجيل ${studentName}`}
           disabled={busy}
           onClick={onReject}
           className="min-h-11 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 disabled:opacity-50"

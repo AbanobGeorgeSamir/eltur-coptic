@@ -18,7 +18,7 @@ void main() {
     expect(identical(AppTheme.lightTheme, AppTheme.lightTheme), isTrue);
     expect(identical(AppTheme.darkTheme, AppTheme.darkTheme), isTrue);
     expect(AppTheme.lightTheme.colorScheme.error, AppTheme.dangerRed);
-    expect(AppTheme.darkTheme.colorScheme.error, AppTheme.dangerRed);
+    expect(AppTheme.darkTheme.colorScheme.error, AppTheme.darkDangerRed);
     expect(AppTheme.textMuted, const Color(0xFF556074));
     expect(AppTheme.accentGoldText, const Color(0xFF8C5E00));
   });

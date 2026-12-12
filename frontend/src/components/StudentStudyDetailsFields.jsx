@@ -1,20 +1,22 @@
+import { useId } from 'react';
 import { academicYears, collegeGroups } from '../data/colleges';
 import { EGYPT_GOVERNORATES, EGYPT_PLACES_BY_GOVERNORATE } from '../data/residenceOptions';
 import { OTHER_COLLEGE_LABEL, OTHER_COLLEGE_VALUE } from '../utils/studyDetails';
 
-const selectClass = 'mt-1.5 min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 transition focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20';
+const selectClass = 'mt-1.5 min-h-12 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white transition focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20';
 const labelClass = 'block text-sm font-semibold text-amber-200';
 
 export default function StudentStudyDetailsFields({ value, onChange }) {
+  const headingId = useId();
   const chooseCollege = (choice) => {
     onChange('collegeChoice', choice);
     onChange('college', choice === OTHER_COLLEGE_VALUE ? '' : choice);
   };
 
   return (
-    <section className="grid animate-fade-in gap-4 rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 sm:grid-cols-2 sm:p-5">
+    <section aria-labelledby={headingId} className="grid animate-fade-in gap-4 rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4 sm:grid-cols-2 sm:p-5">
       <div className="sm:col-span-2">
-        <h3 className="font-bold text-amber-200">بيانات الدراسة والإقامة</h3>
+        <h3 id={headingId} className="font-bold text-amber-200">بيانات الدراسة والإقامة</h3>
         <p className="mt-1 text-xs leading-5 text-slate-400">اختر بيانات دراستك ومكان إقامتك الحالية.</p>
       </div>
 
@@ -48,7 +50,7 @@ export default function StudentStudyDetailsFields({ value, onChange }) {
           <input
             required
             maxLength={160}
-            autoComplete="organization-title"
+            autoComplete="organization"
             value={value.college}
             onChange={(event) => onChange('college', event.target.value)}
             placeholder="اسم الكلية أو المعهد"

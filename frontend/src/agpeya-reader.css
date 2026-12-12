@@ -84,7 +84,7 @@ body {
   padding: 6px 10px;
   color: #f8fafc;
   background: #1e293b;
-  border: 1px solid #475569;
+  border: 1px solid #64748b;
   border-radius: 7px;
   font: inherit;
   text-decoration: none;
@@ -119,7 +119,7 @@ body {
   padding: 4px 6px;
   color: #0f172a;
   background: #ffffff;
-  border: 1px solid #94a3b8;
+  border: 1px solid #64748b;
   border-radius: 6px;
   text-align: center;
 }
@@ -184,7 +184,7 @@ html[data-theme="light"] .reader-toolbar button,
 html[data-theme="light"] .reader-download {
   color: #0f172a;
   background: #f1f5f9;
-  border-color: #cbd5e1;
+  border-color: #64748b;
 }
 
 html[data-theme="light"] .reader-toolbar button:hover,
@@ -207,7 +207,7 @@ html[data-theme="light"] .page-control {
 html[data-theme="light"] .page-control input {
   color: #0f172a;
   background: #ffffff;
-  border-color: #94a3b8;
+  border-color: #64748b;
 }
 
 html[data-theme="light"] .viewer-container {

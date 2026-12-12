@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 
 const confessionSchema = new mongoose.Schema({
-    student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
     date: { type: Date, required: true },
     dayKey: { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },

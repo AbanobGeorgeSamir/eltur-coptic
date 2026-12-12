@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../services/api_service.dart';
@@ -15,6 +17,7 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen> {
   List<UserModel> _students = [];
   final Map<String, String> _attendanceMap = {};
+  final Set<String> _savingStudentIds = {};
   List<AttendanceModel> _records = [];
   Map<String, dynamic> _summary = {};
   bool _isLoading = true;
@@ -24,7 +27,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   void initState() {
     super.initState();
-    _loadData();
+    unawaited(_loadData());
   }
 
   Future<void> _loadData() async {
@@ -67,6 +70,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _saveAttendance(UserModel student, String status) async {
+    if (_savingStudentIds.contains(student.id)) return;
+    setState(() => _savingStudentIds.add(student.id));
     try {
       await ApiService.recordAttendance(
         studentId: student.id,
@@ -100,6 +105,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             content: Text(error.toString().replaceFirst('Exception: ', '')),
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _savingStudentIds.remove(student.id));
       }
     }
   }
@@ -446,7 +455,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                         key: ValueKey(
                                           '${student.id}-$currentStatus',
                                         ),
-                                        initialValue: currentStatus,
+                                        initialValue: const {
+                                          'present',
+                                          'absent',
+                                          'late',
+                                          'excused',
+                                        }.contains(currentStatus)
+                                            ? currentStatus
+                                            : null,
                                         isExpanded: true,
                                         decoration: const InputDecoration(
                                           labelText: 'حالة الحضور',
@@ -472,12 +488,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                             child: Text('بعذر'),
                                           ),
                                         ],
-                                        onChanged: (value) {
-                                          if (value != null &&
-                                              value != currentStatus) {
-                                            _saveAttendance(student, value);
-                                          }
-                                        },
+                                        onChanged:
+                                            _savingStudentIds.contains(
+                                              student.id,
+                                            )
+                                            ? null
+                                            : (value) {
+                                                if (value != null &&
+                                                    value != currentStatus) {
+                                                  unawaited(
+                                                    _saveAttendance(
+                                                      student,
+                                                      value,
+                                                    ),
+                                                  );
+                                                }
+                                              },
                                       ),
                                       const SizedBox(height: 14),
                                       Row(

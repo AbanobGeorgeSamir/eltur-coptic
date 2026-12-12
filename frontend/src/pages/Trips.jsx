@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/useAuth';
 import { Trash2 } from 'lucide-react';
 import PostMedia from '../components/PostMedia';
@@ -42,26 +42,42 @@ export default function Trips({ showToast }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     try {
       const [postData, registrationData, studentData] = await Promise.all([
         api.posts('trip'), api.tripRegistrations(), isAdmin ? api.students() : Promise.resolve([]),
       ]);
+      if (!mountedRef.current) return;
       setTrips(postData);
       setRegistrations(registrationData);
       setStudents(studentData);
       setError('');
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [isAdmin]);
 
   useEffect(() => { void load(); }, [load]);
 
   const registrationByTrip = useMemo(() => new Set(registrations.map((item) => tripIdFor(item.trip))), [registrations]);
+  const registrationCountByTrip = useMemo(() => {
+    const counts = new Map();
+    for (const item of registrations) {
+      const id = tripIdFor(item.trip);
+      if (id) counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return counts;
+  }, [registrations]);
   const totalDue = registrations.reduce((sum, item) => sum + Number(item.amountDue || 0), 0);
   const totalPaid = registrations.reduce((sum, item) => sum + Number(item.amountPaid || 0), 0);
 
@@ -281,7 +297,13 @@ export default function Trips({ showToast }) {
       : current.studentIds.length < 200 ? [...current.studentIds, id] : current.studentIds,
   }));
 
-  const eventLabel = (value) => value ? new Date(value).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }) : 'الموعد يحدد لاحقاً';
+  const eventLabel = (value) => {
+    if (!value) return 'الموعد يحدد لاحقاً';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? 'الموعد يحدد لاحقاً'
+      : date.toLocaleString('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' });
+  };
 
   const toggleStudent = (id) => setSelectedStudents((current) => current.includes(id)
     ? current.filter((item) => item !== id)
@@ -302,8 +324,12 @@ export default function Trips({ showToast }) {
       {isAdmin && <form onSubmit={createTrip} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
         <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="trip-audience" />
         <h2 className="font-bold text-amber-300">إضافة رحلة</h2>
-        <input required maxLength={200} aria-label="اسم الرحلة" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="اسم الرحلة" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
-        <textarea aria-label="التفاصيل ومكان التجمع" value={body} onChange={(event) => setBody(event.target.value)} placeholder="التفاصيل ومكان التجمع" className="min-h-24 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        <label className="block text-sm text-slate-300">اسم الرحلة
+          <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="اسم الرحلة" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        </label>
+        <label className="block text-sm text-slate-300">التفاصيل ومكان التجمع
+          <textarea maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} placeholder="التفاصيل ومكان التجمع" className="mt-1 min-h-24 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm text-slate-300">الموعد<input type="date" value={eventAt} onChange={(event) => setEventAt(event.target.value)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white" /></label>
           <label className="text-sm text-slate-300">رسوم الطالب (ج.م)<input required type="number" min="0" max="1000000" step="0.01" value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white" /></label>
@@ -319,7 +345,7 @@ export default function Trips({ showToast }) {
           <legend className="px-1 text-sm font-semibold text-slate-300">اختر الطلاب ({selectedStudents.length}/200)</legend>
           <input aria-label="ابحث باسم الطالب" value={studentQuery} onChange={(event) => setStudentQuery(event.target.value)} placeholder="ابحث باسم الطالب" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
           <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
-            {matchingStudents.map((student) => <label key={student.id} className="flex items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
+            {matchingStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
               <input type="checkbox" checked={selectedStudents.includes(student.id)} disabled={!selectedStudents.includes(student.id) && selectedStudents.length >= 200} onChange={() => toggleStudent(student.id)} />{student.name}
             </label>)}
             {!matchingStudents.length && <p className="text-xs text-slate-400">لا يوجد طلاب مطابقون.</p>}
@@ -339,13 +365,11 @@ export default function Trips({ showToast }) {
         <h2 className="font-bold text-white">الرحلات المعلنة</h2>
         {loading ? <p className="text-sm text-slate-400">جارٍ تحميل الرحلات...</p> : trips.length ? trips.map((trip) => {
           const registered = registrationByTrip.has(trip._id);
-          const tripRegistrationCount = isAdmin
-            ? registrations.filter((item) => tripIdFor(item.trip) === trip._id).length
-            : 0;
+          const tripRegistrationCount = isAdmin ? (registrationCountByTrip.get(trip._id) || 0) : 0;
           return <article key={trip._id} className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0"><h3 className="font-bold text-amber-300">{trip.title}</h3>{!trip.audienceMode && <p role="status" className="mt-1 text-xs text-amber-200">رحلة قديمة بلا نطاق مرحلة؛ مخفية عن الطلاب حتى مراجعتها.</p>}<p className="mt-1 text-xs text-slate-400">{eventLabel(trip.eventAt)} · الرسوم: {money(trip.feeAmount)}</p><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-200">{trip.body}</p><PostMedia mediaUrl={trip.mediaUrl} mediaKind={trip.mediaKind} title={trip.title} /></div>
-              {isStudent && <button disabled={saving || registered} onClick={() => register(trip)} className="min-h-11 shrink-0 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-default disabled:opacity-50">{registered ? 'تم التسجيل' : 'سجل في الرحلة'}</button>}
+              {isStudent && <button type="button" disabled={saving || registered} onClick={() => register(trip)} className="min-h-11 shrink-0 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-default disabled:opacity-50">{registered ? 'تم التسجيل' : 'سجل في الرحلة'}</button>}
               {isAdmin && <div className="flex shrink-0 flex-wrap gap-2">
                 <button type="button" onClick={() => editingTripId === trip._id ? (setEditingTripId(''), setEditDraft(null), setEditFile(null), setEditAudienceNeedsReview(false), setEditAudienceReviewed(false)) : startEditing(trip)} className="min-h-11 rounded-xl border border-amber-400/40 px-4 py-2 text-sm font-bold text-amber-200 hover:bg-amber-400/10">
                   {editingTripId === trip._id ? 'إلغاء التعديل' : 'تعديل الرحلة'}
@@ -395,7 +419,7 @@ export default function Trips({ showToast }) {
                 <legend className="px-1 text-sm font-semibold text-slate-300">اختر الطلاب ({editDraft.studentIds.length}/200)</legend>
                 <input aria-label="ابحث باسم الطالب" value={editStudentQuery} onChange={(event) => setEditStudentQuery(event.target.value)} placeholder="ابحث باسم الطالب" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
                 <div className="grid max-h-52 gap-2 overflow-y-auto sm:grid-cols-2">
-                  {matchingEditStudents.map((student) => <label key={student.id} className="flex items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
+                  {matchingEditStudents.map((student) => <label key={student.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-slate-800/70 p-2.5 text-sm text-white">
                     <input type="checkbox" checked={editDraft.studentIds.includes(student.id)} disabled={!editDraft.studentIds.includes(student.id) && editDraft.studentIds.length >= 200} onChange={() => toggleEditStudent(student.id)} />{student.name}
                   </label>)}
                   {!matchingEditStudents.length && <p className="text-xs text-slate-400">لا يوجد طلاب مطابقون.</p>}

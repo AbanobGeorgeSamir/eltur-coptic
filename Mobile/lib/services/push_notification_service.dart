@@ -18,10 +18,20 @@ import 'auth_service.dart';
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
 @pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  final options = AppFirebaseOptions.forPlatform(defaultTargetPlatform);
+  if (options != null && Firebase.apps.isEmpty) {
+    await Firebase.initializeApp(options: options);
+  }
+}
+
+@pragma('vm:entry-point')
 void ayahUpdateBackgroundDispatcher() {
   Workmanager().executeTask((task, inputData) async {
-    DartPluginRegistrant.ensureInitialized();
     WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
     if (task != PushNotificationService.backgroundTaskName) return true;
 
     try {
@@ -149,6 +159,9 @@ class PushNotificationService {
 
     try {
       await Firebase.initializeApp(options: options);
+      FirebaseMessaging.onBackgroundMessage(
+        _firebaseMessagingBackgroundHandler,
+      );
       _firebaseInitialized = true;
       await _foregroundSubscription?.cancel();
       await _tapSubscription?.cancel();
@@ -263,7 +276,9 @@ class PushNotificationService {
     await _seedCurrentVerseIfNeeded();
 
     if (_firebaseInitialized) {
-      await Workmanager().cancelByUniqueName(_backgroundTaskId);
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await Workmanager().cancelByUniqueName(_backgroundTaskId);
+      }
       _foregroundTimer?.cancel();
       _foregroundTimer = null;
       return;
@@ -516,5 +531,7 @@ class PushNotificationService {
     _foregroundTimer = null;
     _lifecycleListener?.dispose();
     _lifecycleListener = null;
+    _initialized = false;
+    _firebaseInitialized = false;
   }
 }

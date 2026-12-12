@@ -62,7 +62,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
     _grade = _grades.any((item) => item.id == userGrade)
         ? userGrade
         : _grades.first.id;
-    _load();
+    unawaited(_load());
   }
 
   @override
@@ -91,7 +91,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
     if (query.length < 2) return;
     _candidateSearchTimer = Timer(
       const Duration(milliseconds: 300),
-      () => _loadCandidatePage(query, 0, version),
+      () => unawaited(_loadCandidatePage(query, 0, version)),
     );
   }
 
@@ -309,6 +309,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
           }
 
           return AlertDialog(
+            scrollable: true,
             title: const Text('تعديل صلاحيات المسؤول'),
             content: SingleChildScrollView(
               child: Column(
@@ -451,6 +452,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('حذف المسؤول'),
         content: Text(
           'سيُحذف حساب «${administrator['name'] ?? ''}» من قاعدة البيانات. ستُنقل سجلاته الإدارية إلى حسابك، وستعود حسابات الطلاب المعيّنة إليه إلى قائمة غير المعيّنين. لا يمكن التراجع.',
@@ -460,7 +462,11 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
-          FilledButton.tonal(
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('حذف المسؤول'),
           ),
@@ -511,6 +517,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
               : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(16),
                   children: [
                     if (_error != null)
@@ -656,9 +663,14 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                       ),
                                     ),
                                   ..._candidates.map((candidate) {
+                                    final candidateId =
+                                        candidate['id'] ?? candidate['_id'];
+                                    final selectedId =
+                                        _selectedCandidate?['id'] ??
+                                        _selectedCandidate?['_id'];
                                     final selected =
-                                        _selectedCandidate?['id'] ==
-                                        candidate['id'];
+                                        selectedId != null &&
+                                        selectedId == candidateId;
                                     return Card(
                                       margin: const EdgeInsets.only(top: 8),
                                       child: ListTile(
@@ -685,11 +697,13 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                     TextButton(
                                       onPressed: _candidateLoading
                                           ? null
-                                          : () => _loadCandidatePage(
-                                              _candidateQuery.trim(),
-                                              _candidates.length,
-                                              _candidateSearchVersion,
-                                              append: true,
+                                          : () => unawaited(
+                                              _loadCandidatePage(
+                                                _candidateQuery.trim(),
+                                                _candidates.length,
+                                                _candidateSearchVersion,
+                                                append: true,
+                                              ),
                                             ),
                                       child: const Text('عرض نتائج أخرى'),
                                     ),
@@ -899,8 +913,9 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                         ),
                                         trailing: IconButton(
                                           tooltip: 'تعديل الصلاحيات',
-                                          onPressed: () =>
-                                              _editAdministrator(administrator),
+                                          onPressed: () => unawaited(
+                                            _editAdministrator(administrator),
+                                          ),
                                           icon: const Icon(Icons.edit_outlined),
                                         ),
                                       ),
@@ -919,8 +934,10 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                                     administrator['id'] ==
                                                         _user?.id
                                                 ? null
-                                                : () => _deleteAdministrator(
-                                                    administrator,
+                                                : () => unawaited(
+                                                    _deleteAdministrator(
+                                                      administrator,
+                                                    ),
                                                   ),
                                             icon: const Icon(
                                               Icons.delete_outline_rounded,

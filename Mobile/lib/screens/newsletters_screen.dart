@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../utils/roles.dart';
@@ -23,7 +25,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
   @override
   void initState() {
     super.initState();
-    _loadPosts();
+    unawaited(_loadPosts());
   }
 
   Future<void> _loadPosts() async {
@@ -62,7 +64,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
     final updated = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(builder: (_) => PostCreatorScreen(postToEdit: post)),
     );
-    if (updated == true && mounted) _loadPosts();
+    if (updated == true && mounted) unawaited(_loadPosts());
   }
 
   Future<void> _deletePost(MinistryPostModel post) async {
@@ -77,7 +79,11 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('إلغاء'),
           ),
-          FilledButton.tonal(
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('حذف'),
           ),
@@ -146,7 +152,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                       builder: (_) => const PostCreatorScreen(),
                     ),
                   );
-                  if (res == true && mounted) _loadPosts();
+                  if (res == true && mounted) unawaited(_loadPosts());
                 },
                 icon: const Icon(Icons.add),
                 label: const Text('إضافة إعلان أو درس'),
@@ -225,15 +231,15 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                                 if (canPublish) ...[
                                   IconButton(
                                     tooltip: 'تعديل الإعلان',
-                                    onPressed: () => _editPost(post),
+                                    onPressed: () => unawaited(_editPost(post)),
                                     icon: const Icon(Icons.edit_outlined),
                                   ),
                                   IconButton(
                                     tooltip: 'حذف الإعلان',
-                                    onPressed: () => _deletePost(post),
-                                    icon: const Icon(
+                                    onPressed: () => unawaited(_deletePost(post)),
+                                    icon: Icon(
                                       Icons.delete_outline,
-                                      color: Colors.red,
+                                      color: Theme.of(context).colorScheme.error,
                                     ),
                                   ),
                                 ],
@@ -254,7 +260,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                             if (post.mediaUrl.isNotEmpty) ...[
                               if (post.mediaKind.toLowerCase() == 'image')
                                 InkWell(
-                                  onTap: () => _openMedia(post.mediaUrl),
+                                  onTap: () => unawaited(_openMedia(post.mediaUrl)),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
                                     child: CachedNetworkImage(
@@ -279,7 +285,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                                 )
                               else
                                 OutlinedButton.icon(
-                                  onPressed: () => _openMedia(post.mediaUrl),
+                                  onPressed: () => unawaited(_openMedia(post.mediaUrl)),
                                   icon: Icon(
                                     post.mediaKind == 'pdf'
                                         ? Icons.picture_as_pdf

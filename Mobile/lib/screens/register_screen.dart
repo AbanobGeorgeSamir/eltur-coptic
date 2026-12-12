@@ -72,15 +72,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
   ];
   Future<void> _selectBirthDate() async {
     final today = DateTime.now();
+    final firstDate = DateTime(1900);
+    final lastDate = DateTime(today.year, today.month, today.day);
     final existingDate = DateTime.tryParse(_birthDateController.text);
-    final initialDate = existingDate != null && !existingDate.isAfter(today)
-        ? existingDate
-        : DateTime(today.year - 18, today.month, today.day);
+    var initialDate =
+        existingDate ?? DateTime(today.year - 18, today.month, today.day);
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
     final selectedDate = await showDatePicker(
       context: context,
       initialDate: initialDate,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(today.year, today.month, today.day),
+      firstDate: firstDate,
+      lastDate: lastDate,
     );
     if (selectedDate == null || !mounted) return;
     setState(() {
@@ -211,9 +214,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       routeReplaced = true;
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-        (_) => false,
+      unawaited(
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+          (_) => false,
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -246,9 +251,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
           top: false,
           child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
+          child: AutofillGroup(
+            child: Form(
+              key: _formKey,
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -723,7 +729,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ],
                         ),
                         const Divider(),
-                        SwitchListTile(
+                        SwitchListTile.adaptive(
                           title: const Text(
                             'هل المتقدم شماس بالمذبح المبارك؟ (شماس)',
                           ),
@@ -755,9 +761,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
                         onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const PrivacyPolicyScreen(),
+                          unawaited(
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const PrivacyPolicyScreen(),
+                              ),
                             ),
                           );
                         },
@@ -777,6 +785,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                 const SizedBox(height: 24),
               ],
+            ),
             ),
           ),
         ),

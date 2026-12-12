@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { isAdminRole } from '../data/grades';
 import GradeScopeFields from '../components/GradeScopeFields';
 import ConfirmModal from '../components/ConfirmModal';
 
-const emptyQuestion = () => ({ clientId: crypto.randomUUID(), prompt: '', options: ['', '', '', ''], answerIndex: 0 });
+const generateClientId = () => (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+  ? crypto.randomUUID()
+  : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+const emptyQuestion = () => ({ clientId: generateClientId(), prompt: '', options: ['', '', '', ''], answerIndex: 0 });
 
 const resultsFromAttempts = (attempts) => attempts.reduce((results, attempt) => {
   const quizId = typeof attempt.quiz === 'object'
@@ -37,7 +41,7 @@ export default function Quizzes() {
   const [parentAttempts, setParentAttempts] = useState([]);
   const [adminResults, setAdminResults] = useState({});
   const [expandedResults, setExpandedResults] = useState({});
-  const [loadingResultsId, setLoadingResultsId] = useState('');
+  const [loadingResultsIds, setLoadingResultsIds] = useState({});
   const [quizAudiences, setQuizAudiences] = useState({});
   const [savingAudienceId, setSavingAudienceId] = useState('');
   const [error, setError] = useState('');
@@ -50,6 +54,12 @@ export default function Quizzes() {
   const [savingQuiz, setSavingQuiz] = useState(false);
   const [quizToDelete, setQuizToDelete] = useState(null);
   const [deletingQuiz, setDeletingQuiz] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const load = useCallback(async () => {
     if (userRole !== 'student' && userRole !== 'parent' && !isAdminRole(userRole)) {
@@ -60,6 +70,7 @@ export default function Quizzes() {
     setError('');
     try {
       const quizData = await api.quizzes();
+      if (!mountedRef.current) return;
       setQuizzes(quizData);
       setQuizAudiences(Object.fromEntries(quizData.map((quiz) => [quiz._id || quiz.id, {
         grade: quiz.grade || '',
@@ -69,14 +80,19 @@ export default function Quizzes() {
         setAdminResults({});
         setExpandedResults({});
       } else if (userRole === 'parent') {
-        setParentAttempts(await api.parentQuizAttempts());
+        const attempts = await api.parentQuizAttempts();
+        if (!mountedRef.current) return;
+        setParentAttempts(attempts);
       } else {
-        setResults(resultsFromAttempts(await api.quizAttempts()));
+        const attempts = await api.quizAttempts();
+        if (!mountedRef.current) return;
+        setResults(resultsFromAttempts(attempts));
       }
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setError(requestError.message || 'تعذر تحميل الاختبارات والنتائج.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current) setLoading(false);
     }
   }, [userRole]);
 
@@ -90,15 +106,23 @@ export default function Quizzes() {
     }
     setExpandedResults((current) => ({ ...current, [quizId]: true }));
     if (adminResults[quizId]) return;
-    setLoadingResultsId(quizId);
+    setLoadingResultsIds((current) => ({ ...current, [quizId]: true }));
     setError('');
     try {
       const data = await api.quizResults(quizId);
+      if (!mountedRef.current) return;
       setAdminResults((current) => ({ ...current, [quizId]: data }));
     } catch (requestError) {
+      if (!mountedRef.current) return;
       setError(requestError.message || 'تعذر تحميل نتائج هذا الاختبار.');
     } finally {
-      setLoadingResultsId((current) => (current === quizId ? '' : current));
+      if (mountedRef.current) {
+        setLoadingResultsIds((current) => {
+          const next = { ...current };
+          delete next[quizId];
+          return next;
+        });
+      }
     }
   };
 
@@ -194,12 +218,18 @@ export default function Quizzes() {
 
       <form onSubmit={createQuiz} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="text-lg font-bold text-amber-300">إنشاء اختبار</h2>
-        <input required maxLength={200} aria-label="عنوان الاختبار" value={quizForm.title} onChange={(event) => setQuizForm((current) => ({ ...current, title: event.target.value }))} placeholder="عنوان الاختبار" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
-        <textarea maxLength={2000} aria-label="وصف الاختبار (اختياري)" value={quizForm.description} onChange={(event) => setQuizForm((current) => ({ ...current, description: event.target.value }))} placeholder="وصف الاختبار (اختياري)" className="min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        <label className="block text-sm text-slate-300">عنوان الاختبار
+          <input required maxLength={200} value={quizForm.title} onChange={(event) => setQuizForm((current) => ({ ...current, title: event.target.value }))} placeholder="عنوان الاختبار" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        </label>
+        <label className="block text-sm text-slate-300">وصف الاختبار (اختياري)
+          <textarea maxLength={2000} value={quizForm.description} onChange={(event) => setQuizForm((current) => ({ ...current, description: event.target.value }))} placeholder="وصف الاختبار (اختياري)" className="mt-1 min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        </label>
         <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="quiz-audience" />
         {questions.map((question, index) => <fieldset key={question.clientId} className="space-y-3 rounded-xl border border-slate-700 p-4">
           <legend className="px-2 text-sm text-slate-300">السؤال {index + 1}</legend>
-          <input required maxLength={1000} aria-label={`نص السؤال ${index + 1}`} value={question.prompt} onChange={(event) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt: event.target.value } : item))} placeholder="نص السؤال" className="w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+          <label className="block text-sm text-slate-300">نص السؤال
+            <input required maxLength={1000} value={question.prompt} onChange={(event) => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, prompt: event.target.value } : item))} placeholder="نص السؤال" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+          </label>
           {question.options.map((option, optionIndex) => <div key={optionIndex} className="flex items-center gap-2">
             <label className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-slate-800">
               <input type="radio" aria-label={`الإجابة الصحيحة: الخيار ${optionIndex + 1}`} name={`correct-${question.clientId}`} checked={question.answerIndex === optionIndex} onChange={() => setQuestions((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, answerIndex: optionIndex } : item))} className="h-5 w-5 accent-amber-400" />
@@ -223,7 +253,7 @@ export default function Quizzes() {
           const isExpanded = Boolean(expandedResults[quizId]);
           const hasLoadedResults = Object.prototype.hasOwnProperty.call(adminResults, quizId);
           const quizResults = adminResults[quizId] || [];
-          const isLoadingResults = loadingResultsId === quizId;
+          const isLoadingResults = Boolean(loadingResultsIds[quizId]);
           return <article key={quizId} className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 p-4">
               <div>
@@ -254,13 +284,14 @@ export default function Quizzes() {
                 <p role="status" className="px-4 py-5 text-center text-sm text-slate-400">جارٍ تحميل نتائج الاختبار...</p>
               ) : (
                 <table className="w-full min-w-[620px] text-right text-sm">
+                  <caption className="sr-only">نتائج الطلاب في {quiz.title}</caption>
                   <thead className="bg-slate-800/70 text-amber-200">
                     <tr><th scope="col" className="px-4 py-3">#</th><th scope="col" className="px-4 py-3">الطالب</th><th scope="col" className="px-4 py-3">النتيجة</th><th scope="col" className="px-4 py-3">تاريخ التقديم</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-800">
                     {quizResults.map((result, index) => <tr key={result._id} className="text-slate-200">
                       <td className="px-4 py-3 text-slate-400">{index + 1}</td>
-                      <td className="px-4 py-3 font-semibold">{result.student?.name || result.student?.username || '—'}</td>
+                      <th scope="row" className="px-4 py-3 font-semibold">{result.student?.name || result.student?.username || '—'}</th>
                       <td className="px-4 py-3"><span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">{result.score} / {result.total}</span></td>
                       <td className="px-4 py-3 text-slate-400">{submittedAtLabel(result.submittedAt)}</td>
                     </tr>)}
@@ -339,7 +370,7 @@ export default function Quizzes() {
               <fieldset key={`${quizId}-${index}`} className="space-y-2">
                 <legend className="text-sm font-semibold text-slate-200">{index + 1}. {question.prompt}</legend>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {question.options.map((option, optionIndex) => <label key={optionIndex} className="flex items-center gap-2 rounded-xl bg-slate-800 p-3 text-sm text-slate-200">
+                  {question.options.map((option, optionIndex) => <label key={optionIndex} className="flex min-h-11 items-center gap-2 rounded-xl bg-slate-800 p-3 text-sm text-slate-200">
                     <input type="radio" name={`${quizId}-${index}`} checked={answers[quizId]?.[index] === optionIndex} disabled={submitting === quizId}
                       onChange={() => setAnswers((current) => {
                         const selected = [...(current[quizId] || [])];

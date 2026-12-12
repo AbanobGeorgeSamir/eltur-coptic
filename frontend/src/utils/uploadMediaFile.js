@@ -13,6 +13,38 @@ const contentTypeForExtension = {
   gif: 'image/gif',
 };
 
+const normalizeMimeType = (mimeType) => {
+  const normalized = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  if (normalized === 'image/jpg') return 'image/jpeg';
+  return normalized;
+};
+
+async function hasExpectedMagicBytes(blob, contentType) {
+  if (typeof blob.slice !== 'function' || typeof blob.slice(0, 12).arrayBuffer !== 'function') {
+    return true;
+  }
+  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  if (contentType === 'image/jpeg') {
+    return bytes.length >= 3 && bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF;
+  }
+  if (contentType === 'image/png') {
+    return bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4E && bytes[3] === 0x47;
+  }
+  if (contentType === 'image/gif') {
+    return bytes.length >= 4 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38;
+  }
+  if (contentType === 'image/webp') {
+    return bytes.length >= 12
+      && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
+      && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+  }
+  if (contentType === 'application/pdf') {
+    return bytes.length >= 5
+      && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2D;
+  }
+  return false;
+}
+
 const isAllowedBlobHost = (hostname) => {
   const normalized = String(hostname || '').toLowerCase();
   return normalized === 'blob.vercel-storage.com' || normalized.endsWith('.blob.vercel-storage.com');
@@ -42,7 +74,7 @@ async function readSelectedFile(file, requestedName) {
   }
   if (!filename.trim()) {
     const extension = Object.entries(contentTypeForExtension)
-      .find(([, type]) => type === selected.type)?.[0] || '';
+      .find(([, type]) => type === normalizeMimeType(selected.type))?.[0] || '';
     filename = `church-file${extension ? `.${extension}` : ''}`;
   }
   return { selected, filename };
@@ -60,6 +92,15 @@ export async function uploadMediaFile(file, requestedName = '') {
   const contentType = contentTypeForExtension[extension];
   if (!contentType) {
     throw new Error('يرجى اختيار ملف بصيغة JPEG أو PNG أو WebP أو GIF أو PDF.');
+  }
+
+  const declaredType = normalizeMimeType(selected.type);
+  if (declaredType && declaredType !== contentType) {
+    throw new Error('نوع الملف لا يطابق امتداده. يرجى اختيار ملف بصيغة JPEG أو PNG أو WebP أو GIF أو PDF.');
+  }
+
+  if (!(await hasExpectedMagicBytes(selected, contentType))) {
+    throw new Error('محتوى الملف لا يطابق صيغته المعلنة. يرجى اختيار ملف صالح.');
   }
 
   let session;
@@ -82,7 +123,7 @@ export async function uploadMediaFile(file, requestedName = '') {
     if (!safeUrl || safeUrl.protocol === 'blob:') {
       throw new Error('تعذر إنشاء رابط آمن للملف المرفوع.');
     }
-    return response.data.url;
+    return safeUrl.href;
   }
 
   // The API has already issued a narrowly scoped, short-lived PUT URL. Upload
@@ -124,11 +165,21 @@ export async function uploadMediaFile(file, requestedName = '') {
     throw new Error(uploaded.message || 'فشل رفع الملف. يرجى المحاولة مرة أخرى.');
   }
 
-  const asset = await api.completeMediaUpload(session.id, uploaded.url);
+  let uploadedUrl;
+  try {
+    uploadedUrl = new URL(uploaded.url);
+  } catch {
+    throw new Error('رابط الملف المرفوع غير صالح.');
+  }
+  if (uploadedUrl.protocol !== 'https:' || !isAllowedBlobHost(uploadedUrl.hostname)) {
+    throw new Error('رابط الملف المرفوع غير صالح.');
+  }
+
+  const asset = await api.completeMediaUpload(session.id, uploadedUrl.href);
   const storedUrl = asset?.url || `${API_URL}/media/${asset?.id || ''}`;
   const safeUrl = resolveSafeMediaUrl(storedUrl, API_URL);
   if (!safeUrl || safeUrl.protocol === 'blob:') {
     throw new Error('تعذر إنشاء رابط آمن للملف المرفوع.');
   }
-  return storedUrl;
+  return safeUrl.href;
 }

@@ -29,6 +29,7 @@ export default function Modal({
   const dialogRef = useRef(null);
   const previousFocusRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const pointerDownOnScrimRef = useRef(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -56,7 +57,7 @@ export default function Modal({
     }
 
     const dialog = dialogRef.current;
-    const autofocusTarget = dialog?.querySelector('[data-autofocus]');
+    const autofocusTarget = dialog?.querySelector('[data-autofocus]:not([disabled])');
     (autofocusTarget || dialog)?.focus();
 
     const onKeyDown = (event) => {
@@ -78,6 +79,11 @@ export default function Modal({
       }
       const first = items[0];
       const last = items[items.length - 1];
+      if (!dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
         event.preventDefault();
         last.focus();
@@ -111,7 +117,13 @@ export default function Modal({
   const modalNode = (
     <div
       className={`modal-scrim fixed inset-0 z-50 flex p-3 backdrop-blur-sm animate-fade-in ${alignClass}`}
-      onClick={() => onCloseRef.current?.()}
+      onPointerDown={(event) => { pointerDownOnScrimRef.current = event.target === event.currentTarget; }}
+      onClick={(event) => {
+        if (pointerDownOnScrimRef.current && event.target === event.currentTarget) {
+          onCloseRef.current?.();
+        }
+        pointerDownOnScrimRef.current = false;
+      }}
     >
       <div
         ref={dialogRef}
@@ -119,7 +131,7 @@ export default function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-2xl border border-white/10 bg-slate-900 p-4 shadow-2xl animate-scale-in focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400`}
+        className={`max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-2xl border border-white/10 bg-slate-900 p-4 shadow-2xl animate-scale-in`}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
@@ -131,7 +143,7 @@ export default function Modal({
             aria-label="إغلاق"
             disabled={!onClose}
             onClick={() => onCloseRef.current?.()}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X aria-hidden="true" className="h-5 w-5" />
           </button>

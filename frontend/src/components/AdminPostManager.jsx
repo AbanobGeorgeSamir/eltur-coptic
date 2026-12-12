@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, ImagePlus, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
-import { api } from '../services/api';
+import { API_URL, api } from '../services/api';
 import PostMedia from './PostMedia';
 import ConfirmModal from './ConfirmModal';
 import { useAuth } from '../contexts/useAuth';
 import GradeScopeFields from './GradeScopeFields';
 import { MAX_FILE_BYTES, uploadMediaFile } from '../utils/uploadMediaFile';
+import { resolveSafeMediaUrl } from '../utils/mediaUrl';
 import { compareUpcomingLiturgies, isPermanentLiturgy } from '../utils/liturgySchedule';
 
 const cairoDateTimeParts = new Intl.DateTimeFormat('en-CA', {
@@ -29,6 +30,12 @@ const asCairoDateTimeLocal = (value) => {
 const cairoParts = (value) => {
   const localValue = asCairoDateTimeLocal(value);
   return localValue ? localValue.split('T') : ['', ''];
+};
+
+const addDaysToDateInput = (dateValue, days) => {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
 };
 
 const cairoDateTimeLocalToIso = (value) => {
@@ -102,6 +109,10 @@ const prepareImage = async (file) => {
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext('2d');
+  if (!context) {
+    bitmap.close();
+    throw new Error('تعذر تجهيز الصورة في هذا المتصفح.');
+  }
   context.fillStyle = '#fff';
   context.fillRect(0, 0, canvas.width, canvas.height);
   try {
@@ -139,6 +150,7 @@ export default function AdminPostManager({ type, title, description, showToast }
   const [originalAudience, setOriginalAudience] = useState(null);
   const [audienceNeedsReview, setAudienceNeedsReview] = useState(false);
   const [audienceReviewed, setAudienceReviewed] = useState(false);
+  const loadControllerRef = useRef(null);
 
   useEffect(() => {
     if (!filePreview) return undefined;
@@ -146,37 +158,34 @@ export default function AdminPostManager({ type, title, description, showToast }
   }, [filePreview]);
 
   const load = useCallback(async (refresh = false) => {
+    loadControllerRef.current?.abort();
+    const controller = new AbortController();
+    loadControllerRef.current = controller;
     if (refresh) {
       setLoading(true);
       setError('');
     }
     try {
-      const items = await api.posts(type, { includeUnpublished: isSchedule });
+      const items = await api.posts(type, { includeUnpublished: isSchedule, signal: controller.signal });
+      if (controller.signal.aborted) return;
       const now = Date.now();
       if (isSchedule) setScheduleCheckedAt(now);
       setPosts(sortPosts(items, isSchedule, now));
       setError('');
     } catch (requestError) {
+      if (requestError?.name === 'AbortError' || controller.signal.aborted) return;
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [type, isSchedule]);
 
   useEffect(() => {
-    let active = true;
-    api.posts(type, { includeUnpublished: isSchedule })
-      .then((items) => {
-        if (!active) return;
-        const now = Date.now();
-        if (isSchedule) setScheduleCheckedAt(now);
-        setPosts(sortPosts(items, isSchedule, now));
-        setError('');
-      })
-      .catch((requestError) => { if (active) setError(requestError.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [type, isSchedule]);
+    void load(true);
+    return () => {
+      loadControllerRef.current?.abort();
+    };
+  }, [load]);
 
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const reset = () => {
@@ -244,23 +253,32 @@ export default function AdminPostManager({ type, title, description, showToast }
       if (isGallery && imageSource === 'file' && selectedFile) {
         const upload = await prepareImage(selectedFile);
         mediaUrl = await uploadMediaFile(upload);
-      }
-      if (mediaUrl.startsWith('blob:')) {
-        mediaUrl = await uploadMediaFile(mediaUrl);
+      } else if (mediaUrl) {
+        if (mediaUrl.toLowerCase().startsWith('blob:')) {
+          throw new Error('لا يمكن استخدام رابط blob مباشرة. يرجى رفع الصورة من جهازك أو إدخال رابط HTTPS موثوق.');
+        }
+        const safeUrl = resolveSafeMediaUrl(mediaUrl, API_URL);
+        if (!safeUrl || safeUrl.protocol === 'blob:') {
+          throw new Error('رابط الصورة غير صالح أو من نطاق غير موثوق. استخدم رابط HTTPS موثوق أو ارفع الصورة من جهازك.');
+        }
+        mediaUrl = safeUrl.href;
       }
       if (isGallery && !mediaUrl) throw new Error('اختر صورة من الجهاز أو أدخل رابط الصورة.');
       let schedulePayload = {};
       if (isSchedule) {
         schedulePayload = { liturgyType: form.liturgyType };
         if (!form.startTime || !form.endTime) throw new Error('أكمل وقت البدء والانتهاء.');
+        if (form.endTime === form.startTime) throw new Error('يجب أن يختلف وقت الانتهاء عن وقت البدء.');
         if (form.liturgyType === 'temporary') {
           if (!form.liturgyDate) throw new Error('حدد تاريخ القداس المؤقت.');
+          const endDate = form.endTime < form.startTime
+            ? addDaysToDateInput(form.liturgyDate, 1)
+            : form.liturgyDate;
           const startAt = cairoDateTimeLocalToIso(`${form.liturgyDate}T${form.startTime}`);
-          const endAt = cairoDateTimeLocalToIso(`${form.liturgyDate}T${form.endTime}`);
-          if (new Date(endAt) <= new Date(startAt)) throw new Error('يجب أن يكون وقت الانتهاء بعد وقت البدء في اليوم نفسه.');
+          const endAt = cairoDateTimeLocalToIso(`${endDate}T${form.endTime}`);
+          if (new Date(endAt) <= new Date(startAt)) throw new Error('يجب أن يكون وقت الانتهاء بعد وقت البدء.');
           schedulePayload = { liturgyType: 'temporary', startAt, endAt, autoDeleteAt: endAt, eventAt: startAt };
         } else {
-          if (form.endTime <= form.startTime) throw new Error('يجب أن يكون وقت الانتهاء بعد وقت البدء.');
           schedulePayload = { liturgyType: 'permanent', dayOfWeek: form.dayOfWeek, startTime: form.startTime, endTime: form.endTime };
         }
       }
@@ -375,7 +393,7 @@ export default function AdminPostManager({ type, title, description, showToast }
                 <input required type="time" value={form.endTime} onChange={(event) => update('endTime', event.target.value)} className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" />
               </label>
           </div>
-          <p className="text-xs leading-5 text-slate-400">جميع الأوقات بتوقيت القاهرة. القداس الدائم يُحفظ بيوم التشغيل ووقتَي البدء والانتهاء، والقداس المؤقت يُخفى عند وقت الانتهاء.</p>
+          <p className="text-xs leading-5 text-slate-400">جميع الأوقات بتوقيت القاهرة. القداس الدائم يُحفظ بيوم التشغيل ووقتَي البدء والانتهاء، والقداس المؤقت يُخفى عند وقت الانتهاء (ويدعم قداسات السهرة الممتدة لليوم التالي).</p>
         </div>}
         {isGallery && <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
           <span className="block text-sm font-semibold text-slate-300">طريقة إضافة الصورة</span>
@@ -432,15 +450,17 @@ export default function AdminPostManager({ type, title, description, showToast }
                 {isSchedule && (() => {
                   const temporary = post.liturgyType === 'temporary' || (!post.liturgyType && Boolean(post.eventAt));
                   const startAt = post.startAt || post.eventAt;
+                  const startMs = startAt ? new Date(startAt).getTime() : Number.NaN;
                   const expiresAt = post.endAt || post.autoDeleteAt;
-                  const expired = expiresAt && new Date(expiresAt).getTime() <= scheduleCheckedAt;
+                  const expiresMs = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+                  const expired = Number.isFinite(expiresMs) && expiresMs <= scheduleCheckedAt;
                   const [, legacyStartTime] = cairoParts(startAt);
                   const [, legacyEndTime] = cairoParts(post.endAt);
                   return <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/15 bg-amber-400/[0.06] p-3">
                     <CalendarDays aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                     <div>
                       <p className="text-xs font-semibold text-amber-200">
-                        {!temporary ? 'قداس دائم' : expired ? 'مؤقت • منتهٍ ومخفي' : !post.published ? 'قداس مؤقت • مخفي' : new Date(startAt).getTime() >= scheduleCheckedAt ? 'قداس مؤقت • قادم' : 'قداس مؤقت • سابق'}
+                        {!temporary ? 'قداس دائم' : expired ? 'مؤقت • منتهٍ ومخفي' : !post.published ? 'قداس مؤقت • مخفي' : Number.isFinite(startMs) && startMs >= scheduleCheckedAt ? 'قداس مؤقت • قادم' : 'قداس مؤقت • سابق'}
                       </p>
                       {!temporary ? <p className="mt-1 text-sm font-semibold text-white">وقت القداس: {post.startTime || legacyStartTime || 'غير محدد'}{(post.endTime || legacyEndTime) ? ` – ${post.endTime || legacyEndTime}` : ''}</p>
                         : startAt && <p className="mt-1 text-sm font-semibold text-white">التاريخ ووقت البدء: {cairoDateTime(startAt)}</p>}

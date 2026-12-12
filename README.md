@@ -15,7 +15,6 @@ Ministry management platform with a React web app, a Flutter mobile app and a sh
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
 
-<!-- Add screenshots here, for example: ![Home](docs/home.png) -->
 
 ## Architecture
 

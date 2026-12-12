@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
@@ -49,9 +49,17 @@ export default function Register() {
   const [showPassword, setShowPassword] = useState(false);
   const fatherNameManuallyEdited = useRef(false);
   const usernameManuallyEdited = useRef(false);
+  const errorRef = useRef(null);
   const passwordId = useId();
   const navigate = useNavigate();
   const { saveSession } = useAuth();
+
+  useEffect(() => {
+    if (error && errorRef.current) {
+      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errorRef.current.focus();
+    }
+  }, [error]);
 
   const updateField = (key, value) => {
     if (key === 'fatherName') fatherNameManuallyEdited.current = true;
@@ -85,6 +93,15 @@ export default function Register() {
     setError('');
     if (form.name.trim().split(/\s+/).length < 4) {
       setError('يرجى إدخال الاسم رباعياً.');
+      return;
+    }
+    const trimmedUsername = form.username.trim();
+    if (!trimmedUsername || /\s/.test(trimmedUsername)) {
+      setError('يجب أن يكون اسم المستخدم بدون مسافات.');
+      return;
+    }
+    if (form.password.length < 8) {
+      setError('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.');
       return;
     }
     if (form.email.trim() && !isValidEmail(form.email)) {
@@ -127,7 +144,7 @@ export default function Register() {
       const registration = {
         ...form,
         name: form.name.trim().replace(/\s+/g, ' '),
-        username: form.username.trim().toLowerCase(),
+        username: trimmedUsername.toLowerCase(),
         email: normalizeEmail(form.email),
         interests: form.interests.trim(),
         academicYear: isHigherEducationGrade(form.grade) ? form.academicYear : undefined,
@@ -211,6 +228,8 @@ export default function Register() {
                 <input
                   required={key !== 'email'}
                   type={type}
+                  dir={key === 'email' || key === 'username' || key === 'nationalId' ? 'ltr' : undefined}
+                  autoCapitalize={key === 'email' || key === 'username' ? 'none' : undefined}
                   autoComplete={key === 'nationalId' ? 'off' : key === 'username' ? 'username' : key === 'email' ? 'email' : key === 'name' ? 'name' : undefined}
                   spellCheck={key === 'nationalId' ? false : undefined}
                   inputMode={key === 'nationalId' ? 'numeric' : undefined}
@@ -239,11 +258,14 @@ export default function Register() {
             <p className="mt-1 text-end text-xs text-slate-400">{form.interests.length}/500</p>
           </div>
         </div>
-        <label className="mt-5 flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-slate-950/60 p-4 text-sm leading-6 text-slate-300">
-          <input required type="checkbox" checked={form.privacyAccepted} onChange={(event) => setForm((old) => ({ ...old, privacyAccepted: event.target.checked }))} className="mt-1 h-4 w-4 shrink-0 accent-amber-400" />
-          <span>قرأت ووافقت على <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline decoration-amber-300/40 underline-offset-4">سياسة الخصوصية واستخدام البيانات</Link>.</span>
-        </label>
-        {error && <p role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200">{error}</p>}
+        <div className="mt-5 flex items-start gap-3 rounded-2xl border border-white/[0.08] bg-slate-950/60 p-4 text-sm leading-6 text-slate-300">
+          <input id="register-privacy" required type="checkbox" checked={form.privacyAccepted} onChange={(event) => setForm((old) => ({ ...old, privacyAccepted: event.target.checked }))} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
+          <span>
+            <label htmlFor="register-privacy" className="cursor-pointer">قرأت ووافقت على </label>
+            <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-amber-300 underline decoration-amber-300/40 underline-offset-4">سياسة الخصوصية واستخدام البيانات</Link>.
+          </span>
+        </div>
+        {error && <p ref={errorRef} tabIndex={-1} role="alert" className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm leading-6 text-rose-200 focus:outline-none">{error}</p>}
         <button disabled={loading} className="mt-5 min-h-12 w-full rounded-xl bg-amber-400 px-5 py-3 font-extrabold text-slate-950 transition hover:bg-amber-300 disabled:cursor-wait disabled:opacity-60">
           {loading ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب'}
         </button>

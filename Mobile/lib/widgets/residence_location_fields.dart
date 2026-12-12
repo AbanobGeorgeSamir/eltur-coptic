@@ -34,7 +34,14 @@ class ResidenceLocationFields extends StatelessWidget {
           hint: const Text('اختر المحافظة'),
           items: egyptGovernorates
               .map(
-                (item) => DropdownMenuItem(value: item, child: Text(item)),
+                (item) => DropdownMenuItem(
+                  value: item,
+                  child: Text(
+                    item,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               )
               .toList(),
           onChanged: (value) {
@@ -62,7 +69,14 @@ class ResidenceLocationFields extends StatelessWidget {
           ),
           items: cities
               .map(
-                (item) => DropdownMenuItem(value: item, child: Text(item)),
+                (item) => DropdownMenuItem(
+                  value: item,
+                  child: Text(
+                    item,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               )
               .toList(),
           onChanged: governorate.isEmpty

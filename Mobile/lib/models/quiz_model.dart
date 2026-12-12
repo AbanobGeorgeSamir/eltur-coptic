@@ -1,3 +1,8 @@
+int _parseInt(Object? v) {
+  if (v is num) return v.toInt();
+  return int.tryParse(v?.toString() ?? '') ?? 0;
+}
+
 class QuizQuestion {
   final String questionText;
   final List<String> options;
@@ -106,8 +111,8 @@ class QuizAttemptModel {
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       quizId: qId,
       quizTitle: qTitle,
-      score: (json['score'] as num?)?.toInt() ?? 0,
-      total: (json['total'] as num?)?.toInt() ?? 0,
+      score: _parseInt(json['score']),
+      total: _parseInt(json['total']),
       submittedAt: (json['submittedAt'] ?? '').toString(),
     );
   }
@@ -138,8 +143,8 @@ class QuizResultModel {
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       studentName: (student['name'] ?? '').toString(),
       studentUsername: (student['username'] ?? '').toString(),
-      score: (json['score'] as num?)?.toInt() ?? 0,
-      total: (json['total'] as num?)?.toInt() ?? 0,
+      score: _parseInt(json['score']),
+      total: _parseInt(json['total']),
       submittedAt: (json['submittedAt'] ?? '').toString(),
     );
   }

@@ -266,7 +266,6 @@
 
   /* GPU-accelerated transform hint for animated elements */
   .gpu-accelerated {
-    will-change: transform;
     transform: translateZ(0);
   }
 
@@ -368,6 +367,10 @@ html[data-theme="light"] body {
     radial-gradient(ellipse at 88% -12%, rgb(251 191 36 / 0.16), transparent 38rem),
     radial-gradient(ellipse at 0% 40%, rgb(59 130 246 / 0.10), transparent 34rem),
     var(--app-canvas);
+}
+
+html[data-theme="light"] :where(input, select, textarea) {
+  accent-color: #92400e;
 }
 
 html[data-theme="light"] :where(.text-white, .hover\:text-white:hover) {
@@ -517,7 +520,11 @@ html[data-theme="light"] .divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
   border-color: rgb(15 23 42 / 0.08);
 }
 
-html[data-theme="light"] :focus-visible {
+html[data-theme="light"] :focus-visible,
+html[data-theme="light"] :where(
+  .focus-visible\:outline-amber-300:focus-visible,
+  .focus-visible\:outline-amber-400:focus-visible
+) {
   outline-color: #92400e;
 }
 

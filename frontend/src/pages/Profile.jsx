@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_URL, api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
@@ -42,6 +42,11 @@ export default function Profile({ showToast }) {
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const safePictureUrl = resolveSafeMediaUrl(user?.picture, API_URL)?.href || '';
+
+  useEffect(() => {
+    setPictureFailed(false);
+  }, [safePictureUrl]);
+
   const update = (key, value) => setForm((old) => ({
     ...old,
     [key]: value,
@@ -180,7 +185,7 @@ export default function Profile({ showToast }) {
           />
           {user?.role === 'student' && !user.grade && (
             <label className="block text-xs text-slate-400">المرحلة الدراسية (تُحدد مرة واحدة)
-              <select required value={form.grade} onChange={(event) => setForm((old) => ({ ...old, grade: event.target.value }))} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white">
+              <select required value={form.grade} onChange={(event) => update('grade', event.target.value)} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white">
                 <option value="">اختر المرحلة</option>
                 {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.label}</option>)}
               </select>
@@ -242,11 +247,12 @@ export default function Profile({ showToast }) {
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-slate-300">
+        <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
           <input
             type="checkbox"
             checked={form.isDeacon}
             onChange={(event) => update('isDeacon', event.target.checked)}
+            className="h-5 w-5 accent-amber-400"
           />
           شماس
         </label>
@@ -255,6 +261,7 @@ export default function Profile({ showToast }) {
         </p>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <button
+          type="submit"
           disabled={saving}
           className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
         >
@@ -273,8 +280,8 @@ export default function Profile({ showToast }) {
             </label>
             {deleteError && <p role="alert" className="text-sm text-rose-300">{deleteError}</p>}
             <div className="flex gap-2">
-              <button disabled={deleting} className="min-h-11 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">تأكيد حذف الحساب نهائيًا</button>
-              <button type="button" onClick={() => setDeleteOpen(false)} className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">إلغاء</button>
+              <button type="submit" disabled={deleting} className="min-h-11 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">تأكيد حذف الحساب نهائيًا</button>
+              <button type="button" onClick={() => { setDeleteOpen(false); setDeletePassword(''); setDeleteError(''); }} className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">إلغاء</button>
             </div>
           </form>
         )}

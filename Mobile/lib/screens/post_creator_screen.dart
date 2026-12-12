@@ -151,7 +151,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
       _type = widget.initialType!;
     }
     if (_isLiturgy && !_isEditing) _mediaKind = 'link';
-    if (_isTrip) _loadStudents();
+    if (_isTrip) unawaited(_loadStudents());
   }
 
   Future<void> _loadStudents() async {
@@ -456,17 +456,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         postData['mediaKind'] = 'image';
         postData['mediaUrl'] = await ApiService.uploadImage(
           bytes: _pickedImageBytes!,
-          filename: _pickedImage!.name,
-        );
-      }
-      if (_isTrip && _pickedImage != null) {
-        final imageBytes = _pickedImageBytes;
-        if (imageBytes == null || imageBytes.isEmpty) {
-          throw Exception('تعذر قراءة صورة الرحلة. اختر الصورة مرة أخرى.');
-        }
-        postData['mediaKind'] = 'image';
-        postData['mediaUrl'] = await ApiService.uploadImage(
-          bytes: imageBytes,
           filename: _pickedImage!.name,
         );
       }
@@ -813,7 +802,10 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                       prefixIcon: Icon(Icons.payments_outlined),
                     ),
                     validator: (value) {
-                      final fee = double.tryParse(value?.trim() ?? '0');
+                      final trimmed = value?.trim() ?? '';
+                      final fee = trimmed.isEmpty
+                          ? 0.0
+                          : double.tryParse(trimmed);
                       return fee == null ||
                               !fee.isFinite ||
                               fee < 0 ||
@@ -911,7 +903,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                                   student.id,
                                 );
                                 return CheckboxListTile(
-                                  dense: true,
                                   value: selected,
                                   title: Text(student.name),
                                   subtitle: student.phone.isEmpty

@@ -72,7 +72,7 @@ export async function request(path, { method = 'GET', body, timeoutMs = 15000, s
     if (signal) signal.removeEventListener('abort', onExternalAbort);
   }
 
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => null);
   if (!response.ok) {
     if (
       response.status === 401
@@ -82,9 +82,12 @@ export async function request(path, { method = 'GET', body, timeoutMs = 15000, s
     ) {
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
-    throw new ApiError(data.message || 'حدث خطأ أثناء تنفيذ الطلب.', response.status);
+    const fallbackMessage = response.status >= 500 && data === null
+      ? 'الخادم غير متاح حالياً. يرجى المحاولة مرة أخرى بعد قليل.'
+      : 'حدث خطأ أثناء تنفيذ الطلب.';
+    throw new ApiError(data?.message || fallbackMessage, response.status);
   }
-  return data;
+  return data ?? {};
 }
 
 export const api = {
@@ -173,9 +176,21 @@ export const api = {
     request(`/attendance?page=${page}&limit=${limit}`, options),
   attendanceSummary: (options = {}) => request('/attendance/summary', options).then((res) => res.data || { overall: null, students: [] }),
   saveAttendance: async (records) => {
+    let savedCount = 0;
     for (let index = 0; index < records.length; index += 200) {
-      await request('/attendance', { method: 'POST', body: { records: records.slice(index, index + 200) } });
+      const chunk = records.slice(index, index + 200);
+      try {
+        await request('/attendance', { method: 'POST', body: { records: chunk } });
+        savedCount += chunk.length;
+      } catch (error) {
+        if (savedCount > 0 && error instanceof ApiError) {
+          error.savedCount = savedCount;
+          error.message = `تم حفظ ${savedCount} من أصل ${records.length} سجل قبل تعذر إكمال الحفظ: ${error.message}`;
+        }
+        throw error;
+      }
     }
+    return { savedCount };
   },
   confessions: (options = {}) => request('/confessions', options).then((res) => res.data || []),
   createConfession: (payload) => request('/confessions', { method: 'POST', body: payload }),
