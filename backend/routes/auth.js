@@ -372,25 +372,6 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
             return res.status(200).json({ message: 'Profile updated.', user: sanitizeUser(req.user) });
         }
 
-        const nameChanged = changes.name !== undefined
-            && (changes.name !== req.user.name || changes.username !== req.user.username);
-        const emailChanged = (changes.email !== undefined && changes.email !== (req.user.email || ''))
-            || (Boolean(update.$unset?.email) && Boolean(req.user.email));
-        const phoneChanged = changes.phone !== undefined && changes.phone !== req.user.phone;
-        const sensitiveIdentityChanged = nameChanged || emailChanged || phoneChanged;
-        if (sensitiveIdentityChanged) {
-            const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
-            if (!currentPassword || currentPassword.length > 256) {
-                return res.status(422).json({ message: 'Current password is required to update your name, email, or phone number.' });
-            }
-            const authUser = await User.findById(req.user._id).select('+password');
-            if (!authUser) return res.status(404).json({ message: 'Account not found.' });
-            if (!await verifyPassword(currentPassword, authUser.password)) {
-                return res.status(401).json({ message: 'The current password is incorrect.' });
-            }
-            update.$inc = { sessionVersion: 1 };
-        }
-
         const guardianPhoneChanged = req.user.role === 'student'
             && changes.guardianPhone !== undefined
             && changes.guardianPhone !== (req.user.guardianPhone || '');
@@ -400,9 +381,6 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
                 { role: 'parent', parentApprovedStudentIds: req.user._id },
                 { $pull: { parentApprovedStudentIds: req.user._id } },
             );
-        }
-        if (sensitiveIdentityChanged) {
-            return respondWithSession(req, res, 200, 'Profile updated.', user);
         }
         return res.json({ message: 'Profile updated.', user: sanitizeUser(user) });
     } catch (error) {
