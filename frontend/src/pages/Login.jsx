@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import ThemeToggle from '../components/ThemeToggle';
 
@@ -35,11 +35,15 @@ export default function Login() {
   };
 
   return (
-    <main className="relative grid min-h-dvh place-items-center px-3 py-8 sm:px-5 sm:py-12" dir="rtl">
-      <div className="absolute end-4 top-[max(1rem,env(safe-area-inset-top))] z-10 sm:end-6 sm:top-6">
-        <ThemeToggle />
-      </div>
-      <form onSubmit={submit} className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl shadow-black/35 sm:p-8 animate-fade-in-up">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-3 py-[max(1rem,env(safe-area-inset-top))] pb-8 sm:px-5 sm:py-12" dir="rtl">
+      <div className="w-full max-w-md">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-amber-200 transition hover:bg-white/5 hover:text-white">
+            <ArrowRight aria-hidden="true" className="h-4 w-4" /> الرئيسية
+          </Link>
+          <ThemeToggle />
+        </div>
+        <form onSubmit={submit} className="w-full rounded-3xl border border-white/10 bg-slate-900/95 p-6 shadow-2xl shadow-black/35 sm:p-8 animate-fade-in-up">
         <div className="mb-8 text-center">
           <span className="mx-auto mb-4 grid h-16 w-16 place-items-center overflow-hidden rounded-[1.35rem] border border-amber-200/30 bg-amber-100 shadow-lg shadow-amber-950/20">
             <img src="/favicon.png" alt="" width="64" height="64" className="h-full w-full object-cover" />
@@ -106,7 +110,8 @@ export default function Login() {
         </button>
         <p className="mt-4 text-center text-sm text-slate-400">ليس لديك حساب؟ <Link to="/register" className="inline-flex min-h-11 items-center px-1 font-bold text-amber-300 underline-offset-4 hover:underline">إنشاء حساب</Link></p>
         <p className="mt-4 border-t border-white/[0.08] pt-2 text-center text-xs text-slate-400"><Link to="/privacy" className="inline-flex min-h-11 items-center px-2 underline decoration-white/20 underline-offset-4 hover:text-slate-300">سياسة الخصوصية</Link></p>
-      </form>
+        </form>
+      </div>
     </main>
   );
 }
