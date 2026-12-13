@@ -22,38 +22,34 @@ class SaintCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: AppTheme.accentGold.withValues(alpha: 0.6)),
+        side: BorderSide(color: AppTheme.accentGold.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            height: wide ? 240 : 210,
+          AspectRatio(
+            aspectRatio: wide ? 2.4 : 0.8,
             child: ColoredBox(
               color: colorScheme.surfaceContainerHighest,
-              child: Padding(
-                padding: EdgeInsets.all(wide ? 0 : 8),
-                child: Image.asset(
-                  assetPath,
-                  fit: imageFit ?? BoxFit.cover,
-                  alignment: imageFit == BoxFit.contain
-                      ? Alignment.center
-                      : wide
-                      ? const Alignment(0, -0.4)
-                      : Alignment.topCenter,
-                  semanticLabel: name,
-                ),
+              child: Image.asset(
+                assetPath,
+                fit: imageFit ?? BoxFit.cover,
+                alignment: wide
+                    ? const Alignment(0, -0.4)
+                    : Alignment.topCenter,
+                semanticLabel: name,
               ),
             ),
           ),
           Container(
-            constraints: BoxConstraints(minHeight: wide ? 54 : 112),
+            constraints: BoxConstraints(minHeight: wide ? 64 : 96),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
             color: colorScheme.surface,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -62,13 +58,13 @@ class SaintCard extends StatelessWidget {
                 Text(
                   name,
                   textAlign: TextAlign.center,
-                  maxLines: 4,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
-                    height: 1.2,
+                    height: 1.25,
                     fontWeight: FontWeight.bold,
-                    color: colorScheme.onSurface,
+                    color: colorScheme.primary,
                   ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -76,11 +72,11 @@ class SaintCard extends StatelessWidget {
                   Text(
                     subtitle!,
                     textAlign: TextAlign.center,
-                    maxLines: 4,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      height: 1.25,
+                      height: 1.3,
                       color: AppTheme.textSecondary(context),
                     ),
                   ),
