@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -29,7 +30,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _parentPhone = '';
   final _emailController = TextEditingController();
   final _interestsController = TextEditingController();
-  final _nationalIdController = TextEditingController();
+  DateTime? _birthDate;
+  String _gender = '';
   final _otherCollegeController = TextEditingController();
   String _academicYear = '';
   String _collegeChoice = '';
@@ -45,14 +47,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isDeacon = false;
   bool _isLoading = false;
   bool _isDeleting = false;
-  bool _revealNationalId = false;
-
-  String _maskedNationalId(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return '';
-    if (trimmed.length <= 4) return '•' * trimmed.length;
-    return '${'•' * (trimmed.length - 4)}${trimmed.substring(trimmed.length - 4)}';
-  }
 
   @override
   void initState() {
@@ -72,7 +66,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _parentPhone = user.parentPhone;
       _emailController.text = user.email;
       _interestsController.text = user.interests;
-      _nationalIdController.text = user.nationalId;
+      _birthDate = DateTime.tryParse(user.birthDate);
+      _gender = user.gender == 'female' ? 'female' : (user.gender == 'male' ? 'male' : '');
       _isDeacon = user.isDeacon;
       _grade = user.grade;
       _academicYear = user.academicYear;
@@ -119,6 +114,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _chooseBirthDate() async {
+    final now = DateTime.now();
+    final firstDate = DateTime(1900);
+    final rawInitial =
+        _birthDate ?? DateTime(now.year - 15, now.month, now.day);
+    final initial = rawInitial.isBefore(firstDate)
+        ? firstDate
+        : (rawInitial.isAfter(now) ? now : rawInitial);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: firstDate,
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      setState(() => _birthDate = picked);
+    }
+  }
+
   Future<void> _updateProfile() async {
     final user = AuthService.currentUser;
     if (user == null || !_formKey.currentState!.validate()) return;
@@ -145,6 +159,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       'fatherName': _fatherNameController.text.trim(),
       'guardianPhone': _parentPhone,
       'isDeacon': _isDeacon,
+      if (_gender.isNotEmpty) 'gender': _gender,
+      if (_birthDate != null)
+        'birthDate': DateTime(
+          _birthDate!.year,
+          _birthDate!.month,
+          _birthDate!.day,
+          12,
+        ).toUtc().toIso8601String(),
       if (user.role == 'student' && isHigherEducationGrade(_grade)) ...{
         'academicYear': _academicYear,
         'college': _collegeChoice == otherCollegeValue
@@ -225,7 +247,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _fatherNameController.dispose();
     _emailController.dispose();
     _interestsController.dispose();
-    _nationalIdController.dispose();
     _otherCollegeController.dispose();
     super.dispose();
   }
@@ -694,38 +715,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 12),
 
-                      TextFormField(
-                        key: ValueKey(
-                          'national-id-$_revealNationalId-${_nationalIdController.text}',
+                      OutlinedButton.icon(
+                        onPressed: _chooseBirthDate,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
                         ),
-                        initialValue: _revealNationalId
-                            ? _nationalIdController.text
-                            : _maskedNationalId(_nationalIdController.text),
-                        readOnly: true,
-                        textDirection: TextDirection.ltr,
-                        onTap: () => setState(
-                          () => _revealNationalId = !_revealNationalId,
+                        icon: const Icon(Icons.calendar_month),
+                        label: Text(
+                          _birthDate == null
+                              ? 'تاريخ الميلاد: اختر التاريخ'
+                              : 'تاريخ الميلاد: ${DateFormat('yyyy/MM/dd').format(_birthDate!)}',
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        key: ValueKey('profile-gender-$_gender'),
+                        initialValue: _gender.isEmpty ? null : _gender,
+                        isExpanded: true,
                         decoration: InputDecoration(
-                          labelText: 'الرقم القومي (14 رقم)',
+                          labelText: 'النوع',
                           prefixIcon: Icon(
-                            Icons.credit_card,
+                            Icons.wc,
                             color: Theme.of(context).colorScheme.primary,
                           ),
-                          suffixIcon: IconButton(
-                            tooltip: _revealNationalId
-                                ? 'إخفاء الرقم القومي'
-                                : 'إظهار الرقم القومي',
-                            icon: Icon(
-                              _revealNationalId
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                            onPressed: () => setState(
-                              () => _revealNationalId = !_revealNationalId,
-                            ),
-                          ),
                         ),
+                        items: const [
+                          DropdownMenuItem(value: 'male', child: Text('ذكر')),
+                          DropdownMenuItem(value: 'female', child: Text('أنثى')),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _gender = value ?? ''),
                       ),
                       const SizedBox(height: 12),
 
