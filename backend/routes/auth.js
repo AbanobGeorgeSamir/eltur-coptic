@@ -227,11 +227,6 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
             return res.status(422).json({ message: 'isDeacon must be a boolean.' });
         }
         const allowed = ['name', 'email', 'phone', 'interests', 'fatherName', 'confessionFather', 'guardianPhone', 'address', 'birthDate', 'gender', 'isDeacon', 'whatsappNumber', 'academicYear', 'college', 'country', 'governorate', 'city'];
-        if (req.user.role !== 'student') {
-            for (const field of ['fatherName', 'confessionFather', 'guardianPhone', 'isDeacon']) {
-                allowed.splice(allowed.indexOf(field), 1);
-            }
-        }
         const changes = {};
         for (const key of allowed) {
             if (req.body?.[key] !== undefined) changes[key] = req.body[key];
