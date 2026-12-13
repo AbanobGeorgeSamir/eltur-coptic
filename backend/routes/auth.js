@@ -338,7 +338,6 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
                 return res.status(422).json({ message: 'Full name must be at least 7 characters.' });
             }
             changes.name = normalizedName;
-            changes.username = normalizedName.toLowerCase();
         }
         if (req.user.role === 'parent' && changes.phone && changes.phone !== req.user.phone) {
             // A changed guardian phone needs fresh administrator approval before it can read linked student records.

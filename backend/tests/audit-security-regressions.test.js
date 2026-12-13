@@ -367,3 +367,81 @@ test('POST /api/quizzes rejects whitespace-only prompts and options', async (t) 
     });
     assert.equal(blankOption.response.statusCode, 422);
 });
+
+test('PATCH /api/users/me and PATCH /api/students/:id preserve login username when updating name', async (t) => {
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+
+    const student = {
+        _id: new mongoose.Types.ObjectId(),
+        role: 'student',
+        name: 'Mina George Samir Hanna',
+        username: 'mina.login',
+        phone: '+201001234567',
+        guardianPhone: '+201009876543',
+        grade: 'secondary',
+        isActive: true,
+        sessionVersion: 0,
+        async save() { return this; },
+    };
+    const admin = {
+        _id: new mongoose.Types.ObjectId(),
+        role: 'admin',
+        name: 'Church Admin User',
+        username: 'admin.login',
+        phone: '+201001111111',
+        isActive: true,
+        sessionVersion: 0,
+    };
+
+    const studentToken = jwt.sign({ userId: String(student._id), sessionVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '1h', issuer: 'eltor-coptic-api', audience: 'eltor-coptic-client' });
+    const adminToken = jwt.sign({ userId: String(admin._id), sessionVersion: 0 }, process.env.JWT_SECRET, { expiresIn: '1h', issuer: 'eltor-coptic-api', audience: 'eltor-coptic-client' });
+
+    const originalFindById = User.findById;
+    const originalFindByIdAndUpdate = User.findByIdAndUpdate;
+    const originalFindOne = User.findOne;
+    let capturedSelfUpdate = null;
+
+    User.findById = async (id) => (String(id) === String(admin._id) ? admin : student);
+    User.findByIdAndUpdate = async (_id, update) => {
+        capturedSelfUpdate = update;
+        return { ...student, ...update.$set };
+    };
+    User.findOne = () => ({
+        select: async () => student,
+    });
+    t.after(() => {
+        User.findById = originalFindById;
+        User.findByIdAndUpdate = originalFindByIdAndUpdate;
+        User.findOne = originalFindOne;
+    });
+
+    const selfRename = await makeRequest(server, '/api/users/me', {
+        authorization: `Bearer ${studentToken}`,
+        'content-type': 'application/json',
+    }, {
+        method: 'PATCH',
+        body: { name: 'Mina George Samir Shenouda', username: 'hacked.username' },
+    });
+    assert.equal(selfRename.response.statusCode, 200);
+    assert.equal(capturedSelfUpdate.$set.name, 'Mina George Samir Shenouda');
+    assert.equal(capturedSelfUpdate.$set.username, undefined);
+    const selfUser = JSON.parse(selfRename.body).user;
+    assert.equal(selfUser.name, 'Mina George Samir Shenouda');
+    assert.equal(selfUser.username, 'mina.login');
+
+    const adminRename = await makeRequest(server, `/api/students/${student._id}`, {
+        authorization: `Bearer ${adminToken}`,
+        'content-type': 'application/json',
+    }, {
+        method: 'PATCH',
+        body: { name: 'Mina George Samir Mikhail', username: 'other.username' },
+    });
+    assert.equal(adminRename.response.statusCode, 200);
+    assert.equal(student.name, 'Mina George Samir Mikhail');
+    assert.equal(student.username, 'mina.login');
+    const updatedStudent = JSON.parse(adminRename.body).user;
+    assert.equal(updatedStudent.name, 'Mina George Samir Mikhail');
+    assert.equal(updatedStudent.username, 'mina.login');
+});

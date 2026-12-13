@@ -1746,7 +1746,6 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
                 return res.status(422).json({ message: 'Please enter the student full four-part name.' });
             }
             student.name = req.body.name.trim().replace(/\s+/g, ' ');
-            student.username = student.name.toLowerCase();
         }
         if (req.body?.password !== undefined) {
             if (typeof req.body.password !== 'string' || req.body.password.length < 8 || req.body.password.length > 256) {
