@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import PhoneField from '../components/PhoneField';
@@ -166,11 +166,15 @@ export default function Register() {
   };
 
   return (
-    <main className="relative grid min-h-dvh place-items-center px-3 py-8 sm:px-5 sm:py-12" dir="rtl">
-      <div className="absolute end-4 top-[max(1rem,env(safe-area-inset-top))] z-10 sm:end-6 sm:top-6">
-        <ThemeToggle />
-      </div>
-      <form onSubmit={submit} className="w-full max-w-3xl rounded-3xl border border-white/10 bg-slate-900/95 p-5 shadow-2xl shadow-black/35 sm:p-7 md:p-9">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-3 py-[max(1rem,env(safe-area-inset-top))] pb-8 sm:px-5 sm:py-12" dir="rtl">
+      <div className="w-full max-w-3xl">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <Link to="/" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-bold text-amber-200 transition hover:bg-white/5 hover:text-white">
+            <ArrowRight aria-hidden="true" className="h-4 w-4" /> الرئيسية
+          </Link>
+          <ThemeToggle />
+        </div>
+        <form onSubmit={submit} className="w-full rounded-3xl border border-white/10 bg-slate-900/95 p-5 shadow-2xl shadow-black/35 sm:p-7 md:p-9">
         <div className="mb-7 flex items-center gap-3 sm:gap-4">
           <img src="/favicon.png" alt="" width="56" height="56" className="h-12 w-12 shrink-0 rounded-2xl border border-amber-300/25 bg-amber-100 object-cover sm:h-14 sm:w-14" />
           <div className="min-w-0">
@@ -271,7 +275,8 @@ export default function Register() {
           {loading ? 'جارٍ إنشاء الحساب...' : 'إنشاء الحساب'}
         </button>
         <p className="mt-4 text-center text-sm text-slate-400">لديك حساب؟ <Link to="/login" className="inline-flex min-h-11 items-center px-1 font-bold text-amber-300 underline-offset-4 hover:underline">تسجيل الدخول</Link></p>
-      </form>
+        </form>
+      </div>
     </main>
   );
 }
