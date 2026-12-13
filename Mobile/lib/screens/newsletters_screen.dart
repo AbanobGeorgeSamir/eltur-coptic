@@ -8,7 +8,7 @@ import '../models/ministry_post_model.dart';
 import '../theme/app_theme.dart';
 import 'post_creator_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/authenticated_media.dart';
 
 class NewslettersScreen extends StatefulWidget {
   const NewslettersScreen({super.key});
@@ -110,30 +110,17 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
     }
   }
 
-  Future<void> _openMedia(String value) async {
-    final uri = Uri.tryParse(value);
-    if (uri == null || !['http', 'https'].contains(uri.scheme)) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('رابط المرفق غير صالح.')));
-      }
-      return;
-    }
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    }
+  Future<void> _openMedia(
+    String value, {
+    String mediaKind = 'image',
+    String title = '',
+  }) async {
+    await showAuthenticatedMediaViewer(
+      context,
+      mediaUrl: value,
+      mediaKind: mediaKind,
+      title: title,
+    );
   }
 
   @override
@@ -260,11 +247,12 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                             if (post.mediaUrl.isNotEmpty) ...[
                               if (post.mediaKind.toLowerCase() == 'image')
                                 InkWell(
-                                  onTap: () => unawaited(_openMedia(post.mediaUrl)),
+                                  onTap: () => unawaited(_openMedia(post.mediaUrl, mediaKind: 'image', title: post.title)),
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
                                     child: CachedNetworkImage(
                                       imageUrl: post.mediaUrl,
+                                      httpHeaders: ApiService.mediaAuthHeaders(post.mediaUrl),
                                       height: 180,
                                       width: double.infinity,
                                       fit: BoxFit.cover,
@@ -285,7 +273,7 @@ class _NewslettersScreenState extends State<NewslettersScreen> {
                                 )
                               else
                                 OutlinedButton.icon(
-                                  onPressed: () => unawaited(_openMedia(post.mediaUrl)),
+                                  onPressed: () => unawaited(_openMedia(post.mediaUrl, mediaKind: post.mediaKind, title: post.title)),
                                   icon: Icon(
                                     post.mediaKind.toLowerCase() == 'pdf'
                                         ? Icons.picture_as_pdf
