@@ -134,7 +134,7 @@ jobs:
 
       - name: Install Flutter dependencies
         working-directory: Mobile
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
 
       - name: Run Flutter static analysis and unit tests
         working-directory: Mobile
