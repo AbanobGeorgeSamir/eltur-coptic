@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:project/main.dart';
 import 'package:project/models/user_model.dart';
 import 'package:project/theme/app_theme.dart';
 
 void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   testWidgets('Eltor Coptic app renders with Arabic RTL locale', (
     WidgetTester tester,
   ) async {
