@@ -29,7 +29,7 @@ class AttendanceModel {
           ? (admin['_id'] ?? admin['id'] ?? '').toString()
           : (admin?.toString() ?? ''),
       date: (json['date'] ?? '').toString(),
-      service: (json['service'] ?? 'إعدادي خدمة').toString(),
+      service: (json['service'] ?? 'Sunday service').toString(),
       status: (json['status'] ?? '').toString(),
       note: (json['note'] ?? '').toString(),
     );
