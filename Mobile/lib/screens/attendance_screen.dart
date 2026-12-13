@@ -349,7 +349,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                 _attendanceMap
                                   ..clear()
                                   ..addEntries(
-                                    _records
+                                    _recordsByStudent.values
+                                        .expand((list) => list)
                                         .where(
                                           (record) =>
                                               record.date.split('T').first ==
