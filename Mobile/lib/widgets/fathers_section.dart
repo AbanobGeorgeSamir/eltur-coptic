@@ -30,68 +30,48 @@ class FathersSection extends StatelessWidget {
           height: 1.5,
         ),
       ),
-      const SizedBox(height: 10),
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final gridWidth = constraints.maxWidth > 520
-              ? 520.0
-              : constraints.maxWidth;
-          final singleColumn =
-              constraints.maxWidth < 360 ||
-              MediaQuery.textScalerOf(context).scale(1) > 1.3;
-          final cardWidth = singleColumn ? gridWidth : (gridWidth - 12) / 2;
-          return Center(
-            child: SizedBox(
-              width: gridWidth,
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: cardWidth,
-                      maxWidth: cardWidth,
-                      minHeight: 340,
+      const SizedBox(height: 12),
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SaintCard(
+                        name: 'قداسة البابا تواضروس الثاني',
+                        subtitle: 'بابا الإسكندرية وبطريرك الكرازة المرقسية',
+                        assetPath: 'resources/images/saints/tawadros.jpeg',
+                        imageFit: BoxFit.cover,
+                      ),
                     ),
-                    child: const SaintCard(
-                      name: 'قداسة البابا تواضروس الثاني',
-                      subtitle: 'بابا الإسكندرية وبطريرك الكرازة المرقسية',
-                      assetPath: 'resources/images/saints/tawadros.jpeg',
-                      imageFit: BoxFit.contain,
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: SaintCard(
+                        name: 'الأنبا أبوللو',
+                        subtitle: 'أسقف إيبارشية طور سيناء',
+                        assetPath: 'resources/images/saints/apollo.jpeg',
+                        imageFit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: cardWidth,
-                      maxWidth: cardWidth,
-                      minHeight: 340,
-                    ),
-                    child: const SaintCard(
-                      name: 'الأنبا أبوللو',
-                      subtitle: 'أسقف إيبارشية طور سيناء',
-                      assetPath: 'resources/images/saints/apollo.jpeg',
-                      imageFit: BoxFit.cover,
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: gridWidth,
-                      maxWidth: gridWidth,
-                      minHeight: 340,
-                    ),
-                    child: const SaintCard(
-                      name: 'تحت رعاية أبائنا الموقرين',
-                      subtitle: 'القمص مينا سعد والقس أرسانيوس وجيه',
-                      assetPath: 'resources/images/mina_and_arsanius.jpg',
-                      imageFit: BoxFit.cover,
-                      wide: true,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+              SizedBox(height: 12),
+              SaintCard(
+                name: 'تحت رعاية أبائنا الموقرين',
+                subtitle: 'القمص مينا سعد والقس أرسانيوس وجيه',
+                assetPath: 'resources/images/mina_and_arsanius.jpg',
+                imageFit: BoxFit.cover,
+                wide: true,
+              ),
+            ],
+          ),
+        ),
       ),
     ],
   );
