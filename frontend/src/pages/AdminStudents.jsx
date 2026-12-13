@@ -7,7 +7,7 @@ import { ACADEMIC_YEARS, COLLEGES } from '../data/expatriatesData';
 import StudentStudyDetailsFields from '../components/StudentStudyDetailsFields';
 import { EGYPT_GOVERNORATES, EGYPT_PLACES_BY_GOVERNORATE, EGYPT_COUNTRY_NAME, isHigherEducationGrade } from '../data/residenceOptions';
 import { collegeChoiceFor } from '../utils/studyDetails';
-import { resolveSafeMediaUrl } from '../utils/mediaUrl';
+import { resolveDisplayMediaUrl } from '../utils/mediaUrl';
 import { isValidEgyptianNationalId, maskNationalId } from '../utils/egyptianNationalId';
 import ConfirmModal from '../components/ConfirmModal';
 import { useMeetingGroups } from '../hooks/useMeetingGroups';
@@ -479,7 +479,7 @@ export default function AdminStudents({ showToast }) {
       <h2 className="sr-only">قائمة الطلاب</h2>
       <div className="grid sm:grid-cols-2 gap-4">
         {paginatedStudents.map((student) => {
-          const safeAvatarUrl = resolveSafeMediaUrl(student.picture, API_URL)?.href || '';
+          const safeAvatarUrl = resolveDisplayMediaUrl(student.picture, API_URL)?.href || '';
           return (
           <article key={student.id} className="bg-slate-900 border border-slate-800 p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700 transition">
             <div>
