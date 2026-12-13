@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'authenticated_media.dart';
 import '../models/ministry_post_model.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -195,46 +195,25 @@ class _MinistryFeedState extends State<MinistryFeed> {
     return '${_weekdays[date.weekday - 1]}، ${date.day} ${_months[date.month - 1]} ${date.year}';
   }
 
-  Future<void> _downloadImage(String value) async {
-    final parsed = Uri.tryParse(value);
-    if (parsed == null || (parsed.scheme != 'https' && parsed.scheme != 'http')) return;
-    final uri =
-        parsed.pathSegments.length >= 2 &&
-            parsed.pathSegments[parsed.pathSegments.length - 2] == 'media'
-        ? parsed.replace(
-            queryParameters: {...parsed.queryParameters, 'download': '1'},
-          )
-        : parsed;
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!opened && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('تعذر فتح الصورة للتنزيل.')));
-    }
+  Future<void> _downloadImage(String value, {String title = ''}) async {
+    await downloadAuthenticatedMediaFile(
+      context,
+      mediaUrl: value,
+      title: title,
+    );
   }
 
-  Future<void> _openAttachment(String value) async {
-    final uri = Uri.tryParse(value);
-    if (uri == null || !['http', 'https'].contains(uri.scheme)) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('رابط المرفق غير صالح.')));
-      return;
-    }
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    }
+  Future<void> _openAttachment(
+    String value, {
+    String mediaKind = 'image',
+    String title = '',
+  }) async {
+    await showAuthenticatedMediaViewer(
+      context,
+      mediaUrl: value,
+      mediaKind: mediaKind,
+      title: title,
+    );
   }
 
   Widget _mediaAttachment(MinistryPostModel post) {
@@ -244,22 +223,38 @@ class _MinistryFeedState extends State<MinistryFeed> {
       return Semantics(
         label: post.title.isNotEmpty ? post.title : 'صورة المنشور',
         image: true,
-        child: CachedNetworkImage(
-          imageUrl: post.mediaUrl,
-          height: imageHeight,
-          width: double.infinity,
-          fit: BoxFit.cover,
-          placeholder: (_, _) => SizedBox(
-            height: imageHeight,
-            child: const Center(child: CircularProgressIndicator()),
+        child: InkWell(
+          onTap: () => unawaited(
+            _openAttachment(
+              post.mediaUrl,
+              mediaKind: 'image',
+              title: post.title,
+            ),
           ),
-          errorWidget: (_, _, _) => SizedBox(
+          child: CachedNetworkImage(
+            imageUrl: post.mediaUrl,
+            httpHeaders: ApiService.mediaAuthHeaders(post.mediaUrl),
             height: imageHeight,
-            child: Center(
-              child: OutlinedButton.icon(
-                onPressed: () => unawaited(_openAttachment(post.mediaUrl)),
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('فتح الصورة'),
+            width: double.infinity,
+            fit: BoxFit.cover,
+            placeholder: (_, _) => SizedBox(
+              height: imageHeight,
+              child: const Center(child: CircularProgressIndicator()),
+            ),
+            errorWidget: (_, _, _) => SizedBox(
+              height: imageHeight,
+              child: Center(
+                child: OutlinedButton.icon(
+                  onPressed: () => unawaited(
+                    _openAttachment(
+                      post.mediaUrl,
+                      mediaKind: 'image',
+                      title: post.title,
+                    ),
+                  ),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('فتح الصورة'),
+                ),
               ),
             ),
           ),
@@ -271,7 +266,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 0),
       child: OutlinedButton.icon(
-        onPressed: () => unawaited(_openAttachment(post.mediaUrl)),
+        onPressed: () => unawaited(_openAttachment(post.mediaUrl, mediaKind: post.mediaKind, title: post.title)),
         icon: Icon(isPdf ? Icons.picture_as_pdf_outlined : Icons.link),
         label: Text(isPdf ? 'فتح ملف PDF' : 'فتح المرفق'),
         style: OutlinedButton.styleFrom(
@@ -408,7 +403,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: OutlinedButton.icon(
-                      onPressed: () => unawaited(_downloadImage(post.mediaUrl)),
+                      onPressed: () => unawaited(_downloadImage(post.mediaUrl, title: post.title)),
                       icon: const Icon(Icons.download_outlined, size: 18),
                       label: const Text('تنزيل الصورة'),
                     ),
