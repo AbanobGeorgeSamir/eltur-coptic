@@ -80,3 +80,27 @@ export function resolveSafeMediaUrl(value, apiBaseUrl, pageOrigin) {
     return null;
   }
 }
+
+export function resolveDisplayMediaUrl(value, apiBaseUrl, pageOrigin) {
+  const safeUrl = resolveSafeMediaUrl(value, apiBaseUrl, pageOrigin);
+  if (!safeUrl || safeUrl.protocol === 'blob:') return safeUrl;
+
+  const currentOrigin = pageOrigin
+    || (typeof window !== 'undefined' ? window.location.origin : getFallbackOrigin());
+
+  try {
+    const pageUrl = new URL(currentOrigin);
+    const apiOrigin = new URL(apiBaseUrl || '/api', pageUrl).origin;
+    const isProtectedApiMedia = /^\/api\/media\/[a-f\d]{24}\/?$/i.test(safeUrl.pathname);
+    const isBackendApiHost = safeUrl.hostname.toLowerCase() === 'eltur-coptic-api-server.vercel.app'
+      || safeUrl.origin === apiOrigin;
+
+    if (isProtectedApiMedia && isBackendApiHost && apiOrigin === pageUrl.origin && safeUrl.origin !== pageUrl.origin) {
+      return new URL(`${safeUrl.pathname}${safeUrl.search}`, pageUrl.origin);
+    }
+  } catch {
+    return safeUrl;
+  }
+
+  return safeUrl;
+}
