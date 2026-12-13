@@ -742,7 +742,7 @@ class ApiService {
     required String date,
     required String status,
     String note = '',
-    String service = 'إعدادي خدمة',
+    String service = 'Sunday service',
   }) async {
     await _request(
       'POST',
@@ -750,11 +750,27 @@ class ApiService {
       body: {
         'studentId': studentId,
         'date': date,
-        'service': service.trim().isEmpty ? 'إعدادي خدمة' : service.trim(),
+        'service': service.trim().isEmpty ? 'Sunday service' : service.trim(),
         'status': status,
         'note': note,
       },
     );
+    return true;
+  }
+
+  static Future<bool> saveAttendanceBatch(
+    List<Map<String, dynamic>> records,
+  ) async {
+    const chunkSize = 200;
+    for (var i = 0; i < records.length; i += chunkSize) {
+      final end = (i + chunkSize < records.length) ? i + chunkSize : records.length;
+      final chunk = records.sublist(i, end);
+      await _request(
+        'POST',
+        '/attendance',
+        body: {'records': chunk},
+      );
+    }
     return true;
   }
 
