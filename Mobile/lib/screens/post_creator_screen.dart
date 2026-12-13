@@ -1090,6 +1090,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                       borderRadius: BorderRadius.circular(12),
                       child: CachedNetworkImage(
                         imageUrl: _previewUrl,
+                        httpHeaders: ApiService.mediaAuthHeaders(_previewUrl),
                         height: 180,
                         fit: BoxFit.cover,
                         placeholder: (_, _) => const SizedBox(
