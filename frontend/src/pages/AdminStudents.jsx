@@ -8,7 +8,7 @@ import StudentStudyDetailsFields from '../components/StudentStudyDetailsFields';
 import { EGYPT_GOVERNORATES, EGYPT_PLACES_BY_GOVERNORATE, EGYPT_COUNTRY_NAME, isHigherEducationGrade } from '../data/residenceOptions';
 import { collegeChoiceFor } from '../utils/studyDetails';
 import { resolveDisplayMediaUrl } from '../utils/mediaUrl';
-import { isValidEgyptianNationalId, maskNationalId } from '../utils/egyptianNationalId';
+import { isValidEgyptianNationalId } from '../utils/egyptianNationalId';
 import ConfirmModal from '../components/ConfirmModal';
 import { useMeetingGroups } from '../hooks/useMeetingGroups';
 
@@ -529,11 +529,6 @@ export default function AdminStudents({ showToast }) {
                 </p>
               )}
               {student.phone && <p className="mt-2 text-sm text-slate-400" dir="ltr">{student.phone}</p>}
-              {student.nationalId && (
-                <p className="mt-1 text-xs text-slate-400">
-                  الرقم القومي: <span dir="ltr" className="font-mono">{maskNationalId(student.nationalId)}</span>
-                </p>
-              )}
               {student.address && <p className="text-xs text-slate-400 mt-1">{student.address}</p>}
               {student.whatsappNumber && (() => {
                 const digits = student.whatsappNumber.replace(/\D/g, '');
@@ -595,7 +590,7 @@ export default function AdminStudents({ showToast }) {
                         <input
                           required={key !== 'whatsappNumber' && key !== 'email' && key !== 'nationalId'}
                           dir={key === 'phone' || key === 'guardianPhone' || key === 'whatsappNumber' || key === 'email' || key === 'nationalId' ? 'ltr' : undefined}
-                          placeholder={key === 'nationalId' ? (student.nationalId || undefined) : undefined}
+                          placeholder={key === 'nationalId' ? 'اتركه فارغًا للإبقاء على الحالي' : undefined}
                           autoComplete={key === 'nationalId' ? 'off' : undefined}
                           spellCheck={key === 'nationalId' ? false : undefined}
                           maxLength={key === 'nationalId' ? 14 : undefined}
