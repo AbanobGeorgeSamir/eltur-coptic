@@ -840,7 +840,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                       : AppTheme.darkBurgundy,
                   backgroundImage: student.picture.isEmpty
                       ? null
-                      : CachedNetworkImageProvider(student.picture),
+                      : CachedNetworkImageProvider(student.picture, headers: ApiService.mediaAuthHeaders(student.picture)),
                   onBackgroundImageError: student.picture.isEmpty
                       ? null
                       : (_, _) {},
