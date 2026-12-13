@@ -253,7 +253,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundImage: user.picture.isEmpty
                             ? null
-                            : CachedNetworkImageProvider(user.picture),
+                            : CachedNetworkImageProvider(user.picture, headers: ApiService.mediaAuthHeaders(user.picture)),
                         onForegroundImageError: user.picture.isEmpty
                             ? null
                             : (_, _) {},
