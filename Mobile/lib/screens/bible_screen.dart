@@ -6,7 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/authenticated_media.dart';
 import '../data/bible_books.dart';
 import '../models/ministry_post_model.dart';
 import '../services/api_service.dart';
@@ -169,23 +169,17 @@ class _BibleScreenState extends State<BibleScreen> {
     }
   }
 
-  Future<void> _openDailyReadingAttachment(String value) async {
-    final uri = Uri.tryParse(value);
-    if (uri == null || !['http', 'https'].contains(uri.scheme)) return;
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    }
+  Future<void> _openDailyReadingAttachment(
+    String value, {
+    String mediaKind = 'image',
+    String title = '',
+  }) async {
+    await showAuthenticatedMediaViewer(
+      context,
+      mediaUrl: value,
+      mediaKind: mediaKind,
+      title: title,
+    );
   }
 
   void _preNormalizeBook(Map<String, dynamic> data) {
@@ -601,12 +595,24 @@ class _BibleScreenState extends State<BibleScreen> {
                                         const SizedBox(height: 8),
                                         if (post.mediaKind.toLowerCase() ==
                                             'image')
-                                          ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
+                                          InkWell(
+                                            onTap: () => unawaited(
+                                              _openDailyReadingAttachment(
+                                                post.mediaUrl,
+                                                mediaKind: 'image',
+                                                title: post.title,
+                                              ),
                                             ),
-                                            child: CachedNetworkImage(
-                                              imageUrl: post.mediaUrl,
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(
+                                                12,
+                                              ),
+                                              child: CachedNetworkImage(
+                                                imageUrl: post.mediaUrl,
+                                                httpHeaders:
+                                                    ApiService.mediaAuthHeaders(
+                                                      post.mediaUrl,
+                                                    ),
                                               height: 200,
                                               width: double.infinity,
                                               fit: BoxFit.cover,
@@ -630,6 +636,7 @@ class _BibleScreenState extends State<BibleScreen> {
                                                       'فتح الصورة',
                                                     ),
                                                   ),
+                                              ),
                                             ),
                                           )
                                         else
@@ -640,6 +647,8 @@ class _BibleScreenState extends State<BibleScreen> {
                                               onPressed: () => unawaited(
                                                 _openDailyReadingAttachment(
                                                   post.mediaUrl,
+                                                  mediaKind: post.mediaKind,
+                                                  title: post.title,
                                                 ),
                                               ),
                                               icon: Icon(
