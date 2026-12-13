@@ -1043,7 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         backgroundColor: AppTheme.accentGold,
                                         foregroundImage:
                                             user?.picture.isNotEmpty == true
-                                            ? CachedNetworkImageProvider(user!.picture, headers: ApiService.mediaAuthHeaders(user!.picture))
+                                            ? CachedNetworkImageProvider(user!.picture, headers: ApiService.mediaAuthHeaders(user.picture))
                                             : null,
                                         onForegroundImageError:
                                             user?.picture.isNotEmpty == true
