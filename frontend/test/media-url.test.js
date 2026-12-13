@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveSafeMediaUrl } from '../src/utils/mediaUrl.js';
+import { resolveDisplayMediaUrl, resolveSafeMediaUrl } from '../src/utils/mediaUrl.js';
 
 test('same-origin relative media URLs resolve on production', () => {
   const result = resolveSafeMediaUrl(
@@ -52,4 +52,13 @@ test('untrusted HTTPS hosts, unsafe URL schemes, and untrusted plaintext HTTP li
   ]) {
     assert.equal(resolveSafeMediaUrl(value, '/api', origin), null, value);
   }
+});
+
+test('protected API media URLs rewrite to same-origin /api/media on production', () => {
+  const url = resolveDisplayMediaUrl(
+    'https://eltur-coptic-api-server.vercel.app/api/media/507f1f77bcf86cd799439011',
+    '/api',
+    'https://eltur-coptic.vercel.app',
+  );
+  assert.equal(url?.href, 'https://eltur-coptic.vercel.app/api/media/507f1f77bcf86cd799439011');
 });
