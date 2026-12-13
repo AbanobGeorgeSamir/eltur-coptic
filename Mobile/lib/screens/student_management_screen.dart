@@ -1310,9 +1310,7 @@ class _StudentEditorState extends State<_StudentEditor> {
                       required: false,
                       keyboardType: TextInputType.number,
                       maxLength: 14,
-                      hintText: widget.student.nationalId.isNotEmpty
-                          ? widget.student.nationalId
-                          : null,
+                      hintText: 'اتركه فارغًا للإبقاء على الحالي',
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
