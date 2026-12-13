@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { API_URL } from '../services/api';
-import { resolveSafeMediaUrl } from '../utils/mediaUrl';
+import { resolveDisplayMediaUrl } from '../utils/mediaUrl';
 
 export default function PostMedia({ mediaUrl, mediaKind = 'image', title = 'مرفق', className = '', downloadable = false }) {
   const [failedUrl, setFailedUrl] = useState(null);
   if (!mediaUrl) return null;
 
-  const parsedMediaUrl = resolveSafeMediaUrl(mediaUrl, API_URL);
+  const parsedMediaUrl = resolveDisplayMediaUrl(mediaUrl, API_URL);
   if (!parsedMediaUrl) return null;
   const failed = failedUrl === parsedMediaUrl.href;
 
