@@ -2371,6 +2371,8 @@ router.delete('/trip-registrations/:id', auth, adminOnly, async (req, res, next)
     }
 });
 
+const CANONICAL_ATTENDANCE_SERVICE = 'Sunday service';
+
 router.get('/attendance', auth, async (req, res, next) => {
     try {
         const page = Number(req.query.page || 1);
@@ -2390,16 +2392,37 @@ router.get('/attendance', auth, async (req, res, next) => {
         const filter = requestedStudentId
             ? { student: requestedStudentId }
             : (accessibleIds ? { student: { $in: accessibleIds } } : {});
-        const records = await Attendance.find(filter)
-            .select('student admin date service status note')
+        const rawRecords = await Attendance.find(filter)
+            .select('student admin date service status note updatedAt createdAt')
             .populate('student', 'name username')
-            .sort({ date: -1, createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit + 1)
+            .sort({ date: -1, updatedAt: -1, createdAt: -1 })
             .lean();
-        const hasMore = records.length > limit;
+        const deduped = [];
+        const seen = new Set();
+        for (const record of rawRecords) {
+            const studentKey = record.student && typeof record.student === 'object'
+                ? String(record.student._id || record.student.id || '')
+                : String(record.student || '');
+            const dayKey = record.date ? dateKeyFor(new Date(record.date)) : '';
+            const key = `${studentKey}:${dayKey}`;
+            if (!seen.has(key)) {
+                seen.add(key);
+                deduped.push({
+                    _id: record._id,
+                    student: record.student,
+                    admin: record.admin,
+                    date: record.date,
+                    service: CANONICAL_ATTENDANCE_SERVICE,
+                    status: record.status,
+                    note: record.note || '',
+                });
+            }
+        }
+        const start = (page - 1) * limit;
+        const pageRecords = deduped.slice(start, start + limit);
+        const hasMore = deduped.length > start + limit;
         return res.json({
-            data: records.slice(0, limit),
+            data: pageRecords,
             pagination: { page, limit, hasMore },
         });
     } catch (error) {
@@ -2414,9 +2437,16 @@ router.get('/attendance/summary', auth, async (req, res, next) => {
             : { student: { $in: await getAccessibleStudentIds(req.user) } };
         const studentSummaries = await Attendance.aggregate([
             { $match: filter },
+            { $sort: { updatedAt: -1, createdAt: -1 } },
             {
                 $group: {
-                    _id: '$student',
+                    _id: { student: '$student', date: '$date' },
+                    status: { $first: '$status' },
+                },
+            },
+            {
+                $group: {
+                    _id: '$_id.student',
                     attended: {
                         $sum: {
                             $cond: [{ $in: ['$status', ['present', 'late']] }, 1, 0],
@@ -2458,7 +2488,7 @@ router.post('/attendance', auth, adminOnly, bulkWriteRateLimit, async (req, res,
     try {
         const entries = Array.isArray(req.body?.records) ? req.body.records : [req.body || {}];
         if (!entries.length || entries.length > 200) return res.status(422).json({ message: 'Submit 1 to 200 attendance records.' });
-        const prepared = [];
+        const preparedMap = new Map();
         for (const item of entries) {
             if (!item || typeof item !== 'object' || Array.isArray(item)
                 || !objectId(item.studentId) || !['present', 'absent', 'late', 'excused'].includes(item.status)) {
@@ -2469,17 +2499,17 @@ router.post('/attendance', auth, adminOnly, bulkWriteRateLimit, async (req, res,
             }
             const parsedDate = item.date ? new Date(item.date) : new Date();
             if (Number.isNaN(parsedDate.getTime())) return res.status(422).json({ message: 'Attendance date is invalid.' });
-            const service = typeof item.service === 'string' ? item.service.trim() : 'Sunday service';
-            if (!service || service.length > 120) return res.status(422).json({ message: 'Service name must contain 1 to 120 characters.' });
-            const date = dateFromKey(dateKeyFor(parsedDate));
-            prepared.push({
+            const dateKey = dateKeyFor(parsedDate);
+            const date = dateFromKey(dateKey);
+            preparedMap.set(`${item.studentId}:${dateKey}`, {
                 student: item.studentId,
                 date,
-                service,
+                service: CANONICAL_ATTENDANCE_SERVICE,
                 status: item.status,
                 note: typeof item.note === 'string' ? item.note.slice(0, 500) : '',
             });
         }
+        const prepared = [...preparedMap.values()];
         const studentIds = [...new Set(prepared.map((record) => record.student))];
         const ownedCount = await User.countDocuments({
             _id: { $in: studentIds },
@@ -2488,15 +2518,28 @@ router.post('/attendance', auth, adminOnly, bulkWriteRateLimit, async (req, res,
         if (ownedCount !== studentIds.length) {
             return res.status(403).json({ message: 'Attendance can only be recorded for student accounts.' });
         }
-        await Attendance.bulkWrite(prepared.map((record) => ({
-            updateOne: {
-                filter: { student: record.student, date: record.date, service: record.service },
-                update: { $set: { ...record, admin: req.user._id } },
-                upsert: true,
-            },
-        })));
+        const ops = [];
+        for (const record of prepared) {
+            ops.push({
+                deleteMany: {
+                    filter: {
+                        student: record.student,
+                        date: record.date,
+                        service: { $ne: CANONICAL_ATTENDANCE_SERVICE },
+                    },
+                },
+            });
+            ops.push({
+                updateOne: {
+                    filter: { student: record.student, date: record.date, service: CANONICAL_ATTENDANCE_SERVICE },
+                    update: { $set: { ...record, admin: req.user._id } },
+                    upsert: true,
+                },
+            });
+        }
+        await Attendance.bulkWrite(ops);
         const records = await Attendance.find({
-            $or: prepared.map(({ student, date, service }) => ({ student, date, service })),
+            $or: prepared.map(({ student, date }) => ({ student, date, service: CANONICAL_ATTENDANCE_SERVICE })),
         }).populate('student', 'name username').lean();
         return res.status(201).json({ message: 'Attendance saved.', data: records });
     } catch (error) {
