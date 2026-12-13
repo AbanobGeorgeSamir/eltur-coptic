@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
+import '../widgets/authenticated_media.dart';
 import '../services/auth_service.dart';
 import '../services/push_notification_service.dart';
 import '../models/user_model.dart';
@@ -356,22 +357,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openMedia(MinistryPostModel post) async {
-    final uri = Uri.tryParse(post.mediaUrl);
-    if (uri == null || !['http', 'https'].contains(uri.scheme)) return;
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('تعذر فتح المرفق.')));
-      }
-    }
+    await showAuthenticatedMediaViewer(
+      context,
+      mediaUrl: post.mediaUrl,
+      mediaKind: post.mediaKind,
+      title: post.title,
+    );
   }
 
   Widget _buildPostMedia(MinistryPostModel post) {
@@ -379,11 +370,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (post.mediaKind.toLowerCase() == 'image') {
       return Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: CachedNetworkImage(
-          imageUrl: post.mediaUrl,
-          height: 190,
-          width: double.infinity,
-          fit: BoxFit.contain,
+        child: InkWell(
+          onTap: () => unawaited(_openMedia(post)),
+          child: CachedNetworkImage(
+            imageUrl: post.mediaUrl,
+            httpHeaders: ApiService.mediaAuthHeaders(post.mediaUrl),
+            height: 190,
+            width: double.infinity,
+            fit: BoxFit.contain,
           placeholder: (_, _) => const SizedBox(
             height: 190,
             child: Center(child: CircularProgressIndicator()),
@@ -392,6 +386,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => unawaited(_openMedia(post)),
             icon: const Icon(Icons.open_in_new),
             label: const Text('فتح الصورة'),
+          ),
           ),
         ),
       );
@@ -1048,9 +1043,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         backgroundColor: AppTheme.accentGold,
                                         foregroundImage:
                                             user?.picture.isNotEmpty == true
-                                            ? CachedNetworkImageProvider(
-                                                user!.picture,
-                                              )
+                                            ? CachedNetworkImageProvider(user!.picture, headers: ApiService.mediaAuthHeaders(user!.picture))
                                             : null,
                                         onForegroundImageError:
                                             user?.picture.isNotEmpty == true
