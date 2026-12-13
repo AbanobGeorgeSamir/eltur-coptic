@@ -9,7 +9,7 @@ import { isValidEmail, normalizeEmail } from '../utils/email';
 import { grades, gradeLabel, isGradeAdminRole } from '../data/grades';
 import { EGYPT_COUNTRY_NAME, isHigherEducationGrade } from '../data/residenceOptions';
 import { collegeChoiceFor } from '../utils/studyDetails';
-import { resolveSafeMediaUrl } from '../utils/mediaUrl';
+import { resolveDisplayMediaUrl } from '../utils/mediaUrl';
 
 const initialForm = (user) => ({
   name: user?.name || '',
@@ -42,7 +42,7 @@ export default function Profile({ showToast }) {
   const [deleteError, setDeleteError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const savingRef = useRef(false);
-  const safePictureUrl = resolveSafeMediaUrl(user?.picture, API_URL)?.href || '';
+  const safePictureUrl = resolveDisplayMediaUrl(user?.picture, API_URL)?.href || '';
 
   useEffect(() => {
     savingRef.current = saving;
