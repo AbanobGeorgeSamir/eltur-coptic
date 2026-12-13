@@ -1085,6 +1085,290 @@ class ApiService {
     throw Exception('تعذر رفع الملف المحدد.');
   }
 
+
+  static bool isProtectedMediaUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty) {
+      return false;
+    }
+    final activeOrigin = Uri.tryParse(baseUrl)?.origin;
+    final prodOrigin = Uri.parse(_productionBaseUrl).origin;
+    final isTrustedOrigin = uri.origin == activeOrigin || uri.origin == prodOrigin;
+    if (!isTrustedOrigin) return false;
+    return RegExp(r'(?:^|/)media/[a-f\d]{24}/?
+    final storedUrl = data['url']?.toString().trim() ?? '';
+    if (storedUrl.isNotEmpty) {
+      final uri = Uri.tryParse(storedUrl);
+      if (uri != null &&
+          uri.host.isNotEmpty &&
+          (uri.scheme == 'https' || (kDebugMode && uri.scheme == 'http'))) {
+        return storedUrl;
+      }
+    }
+    return '$baseUrl/media/${Uri.encodeComponent(data['id'].toString())}';
+  }
+
+  static Future<List<QuizModel>> getQuizzes() async {
+    return _asMapList(await _request('GET', '/quizzes'))
+        .map(QuizModel.fromJson)
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> submitQuizAttempt(
+    String quizId,
+    List<int> answers,
+  ) async {
+    final response = await _request(
+      'POST',
+      '/quizzes/${Uri.encodeComponent(quizId)}/submit',
+      body: {'answers': answers},
+    );
+    final result = response is Map<String, dynamic> && response['result'] is Map<String, dynamic>
+        ? Map<String, dynamic>.from(response['result'] as Map<String, dynamic>)
+        : <String, dynamic>{};
+    return {...result, 'message': response is Map<String, dynamic> ? response['message'] : null};
+  }
+
+  static Future<List<QuizAttemptModel>> getStudentQuizAttempts(
+    String studentId,
+  ) async {
+    if (AuthService.currentUser?.id != studentId) return [];
+    return _asMapList(await _request('GET', '/quiz-attempts'))
+        .map(QuizAttemptModel.fromJson)
+        .toList();
+  }
+
+  static Future<List<Map<String, dynamic>>> getParentQuizAttempts() async =>
+      _asMapList(await _request('GET', '/parents/quiz-attempts'));
+
+  static Future<List<QuizResultModel>> getQuizResults(String quizId) async {
+    return _asMapList(
+          await _request(
+            'GET',
+            '/quizzes/${Uri.encodeComponent(quizId)}/results',
+          ),
+        )
+        .map(QuizResultModel.fromJson)
+        .toList();
+  }
+
+  static Future<bool> createQuiz(Map<String, dynamic> quizData) async {
+    final payload = Map<String, dynamic>.from(quizData)..remove('admin');
+    payload['questions'] = (payload['questions'] as List? ?? [])
+        .whereType<Map<String, dynamic>>()
+        .map((question) {
+      final item = Map<String, dynamic>.from(question);
+      return {
+        'prompt': item['prompt'] ?? item['questionText'] ?? '',
+        'options': item['options'] ?? <String>[],
+        'answerIndex': item['answerIndex'] ?? item['correctAnswerIndex'] ?? 0,
+      };
+    }).toList();
+    await _request('POST', '/quizzes', body: payload);
+    return true;
+  }
+
+  static Future<List<TaskModel>> getStudentTasks(String studentId) async {
+    final currentUser = AuthService.currentUser;
+    final tasks = _asMapList(await _request('GET', '/tasks'))
+        .map(TaskModel.fromJson)
+        .toList();
+    if (isAdminRole(currentUser?.role) || currentUser?.role == 'parent') {
+      return tasks;
+    }
+    return tasks.where((task) => task.studentId == studentId).toList();
+  }
+
+  static Future<bool> createTask(Map<String, dynamic> taskData) async {
+    final assignToGroup = taskData['assignToGroup'] == true;
+    final studentIds = taskData['studentIds'] is List
+        ? List<String>.from(taskData['studentIds'] as List)
+        : [
+            taskData['student']?.toString() ?? '',
+          ].where((id) => id.isNotEmpty).toList();
+    final payload = <String, dynamic>{
+      'title': taskData['title'],
+      'description': taskData['description'] ?? '',
+      'assignToGroup': assignToGroup,
+      'studentIds': assignToGroup ? <String>[] : studentIds,
+      if (taskData['dueAt'] != null && taskData['dueAt'] != '')
+        'dueAt': taskData['dueAt'],
+      if (taskData['grade'] != null) 'grade': taskData['grade'],
+      if (taskData['meetingGroup'] != null)
+        'meetingGroup': taskData['meetingGroup'],
+    };
+    await _request('POST', '/tasks', body: payload);
+    return true;
+  }
+
+  static Future<bool> toggleTaskComplete(
+    String taskId, {
+    String completionNote = '',
+  }) async {
+    await _request(
+      'PATCH',
+      '/tasks/${Uri.encodeComponent(taskId)}/complete',
+      body: {'completionNote': completionNote},
+    );
+    return true;
+  }
+
+  static Future<void> deleteTask(String taskId) async {
+    await _request(
+      'DELETE',
+      '/tasks/${Uri.encodeComponent(taskId)}',
+    );
+  }
+
+  static Future<void> deleteQuiz(String quizId) async {
+    await _request(
+      'DELETE',
+      '/quizzes/${Uri.encodeComponent(quizId)}',
+    );
+  }
+
+  static Future<void> deleteUser(String userId) async {
+    await _request(
+      'DELETE',
+      '/students/${Uri.encodeComponent(userId)}',
+    );
+  }
+
+  static Future<void> updateTaskAudience(
+    String taskId,
+    Map<String, dynamic> audience,
+  ) async {
+    await _request(
+      'PATCH',
+      '/tasks/${Uri.encodeComponent(taskId)}/audience',
+      body: audience,
+    );
+  }
+
+  static Future<void> updateQuizAudience(
+    String quizId,
+    Map<String, dynamic> audience,
+  ) async {
+    await _request(
+      'PATCH',
+      '/quizzes/${Uri.encodeComponent(quizId)}/audience',
+      body: audience,
+    );
+  }
+
+  static Future<List<Map<String, dynamic>>> getPrayerChecklists(
+    String date,
+  ) async {
+    return _asMapList(
+      await _request(
+        'GET',
+        '/prayer-checklists?date=${Uri.encodeQueryComponent(date)}',
+      ),
+    );
+  }
+
+  static Future<bool> savePrayerChecklist({
+    required String date,
+    required Map<String, bool> checks,
+  }) async {
+    await _request(
+      'POST',
+      '/prayer-checklists',
+      body: {'date': date, 'checks': checks},
+    );
+    return true;
+  }
+
+  static Future<bool> updatePrayerChecklist({
+    required String studentId,
+    required String date,
+    required Map<String, bool> checks,
+  }) async {
+    await _request(
+      'PATCH',
+      '/prayer-checklists/${Uri.encodeComponent(studentId)}',
+      body: {'date': date, 'checks': checks},
+    );
+    return true;
+  }
+}
+, caseSensitive: false).hasMatch(uri.path);
+  }
+
+  static Map<String, String>? mediaAuthHeaders(String url) {
+    if (!isProtectedMediaUrl(url)) return null;
+    final token = AuthService.token;
+    if (token == null || token.isEmpty) return null;
+    return {'Authorization': 'Bearer $token'};
+  }
+
+  static Future<({Uint8List bytes, String contentType, String filename})>
+  downloadProtectedMedia(String url, {bool download = false}) async {
+    final parsed = Uri.tryParse(url.trim());
+    if (parsed == null || !isProtectedMediaUrl(url)) {
+      throw const FormatException('رابط المرفق غير صالح.');
+    }
+    final uri = download
+        ? parsed.replace(
+            queryParameters: {...parsed.queryParameters, 'download': '1'},
+          )
+        : parsed;
+    final token = AuthService.token;
+    final headers = <String, String>{
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+    http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      throw const ApiConnectionException(
+        'انتهت مهلة تحميل المرفق. تحقق من اتصال الإنترنت وحاول مجدداً.',
+      );
+    } on http.ClientException {
+      throw const ApiConnectionException(
+        'تعذر تحميل المرفق. تحقق من اتصال الإنترنت وحاول مجدداً.',
+      );
+    }
+
+    final renewedToken = response.headers['x-session-token'];
+    if (token != null &&
+        renewedToken != null &&
+        response.statusCode >= 200 &&
+        response.statusCode < 300) {
+      await AuthService.refreshToken(renewedToken, previousToken: token);
+    }
+    if (response.statusCode == 401 && !suppressUnauthorizedCallback) {
+      final handler = onUnauthorized;
+      if (handler != null) {
+        unawaited(handler());
+      }
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiResponseException(
+        response.statusCode,
+        'تعذر تحميل المرفق (${response.statusCode}).',
+      );
+    }
+    final contentType =
+        (response.headers['content-type'] ?? 'application/octet-stream')
+            .split(';')
+            .first
+            .trim();
+    final disposition = response.headers['content-disposition'] ?? '';
+    final filenameMatch = RegExp(
+      r'filename="?([^";\r\n]+)"?',
+      caseSensitive: false,
+    ).firstMatch(disposition);
+    final filename = filenameMatch?.group(1)?.trim() ?? '';
+    return (
+      bytes: response.bodyBytes,
+      contentType: contentType,
+      filename: filename,
+    );
+  }
+
   static String _uploadedMediaUrl(Map<String, dynamic> data) {
     final storedUrl = data['url']?.toString().trim() ?? '';
     if (storedUrl.isNotEmpty) {
