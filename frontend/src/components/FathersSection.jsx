@@ -8,7 +8,8 @@ const fathers = [
     image: tawadrosImage,
     width: 554,
     height: 554,
-    imageFit: 'contain',
+    imageFit: 'cover',
+    imagePosition: 'center top',
   },
   {
     name: 'الأنبا أبوللو',
