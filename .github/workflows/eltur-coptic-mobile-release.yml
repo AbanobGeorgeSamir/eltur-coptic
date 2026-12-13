@@ -152,6 +152,7 @@ jobs:
           FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
         run: |
           for required in FIREBASE_API_KEY FIREBASE_ANDROID_APP_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
             if [ -z "${!required}" ]; then
@@ -171,6 +172,9 @@ jobs:
               "FIREBASE_MESSAGING_SENDER_ID": os.environ["FIREBASE_MESSAGING_SENDER_ID"],
               "FIREBASE_PROJECT_ID": os.environ["FIREBASE_PROJECT_ID"],
           }
+          storage_bucket = os.environ.get("FIREBASE_STORAGE_BUCKET", "").strip()
+          if storage_bucket:
+              defines["FIREBASE_STORAGE_BUCKET"] = storage_bucket
           print(json.dumps(defines))
           PY
           chmod 600 dart_defines.json
