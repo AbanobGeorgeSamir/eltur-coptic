@@ -21,6 +21,8 @@ const initialForm = (user) => ({
   guardianPhone: user?.guardianPhone || '',
   whatsappNumber: user?.whatsappNumber || '',
   address: user?.address || '',
+  birthDate: user?.birthDate ? String(user.birthDate).slice(0, 10) : '',
+  gender: user?.gender === 'female' ? 'female' : user?.gender === 'male' ? 'male' : '',
   isDeacon: Boolean(user?.isDeacon),
   grade: user?.grade || '',
   academicYear: academicYears.includes(user?.academicYear) ? user.academicYear : '',
@@ -85,6 +87,8 @@ export default function Profile({ showToast }) {
         ...form,
         email,
       };
+      if (!profilePayload.birthDate) delete profilePayload.birthDate;
+      if (!profilePayload.gender) delete profilePayload.gender;
       delete profilePayload.academicYear;
       delete profilePayload.college;
       delete profilePayload.collegeChoice;
@@ -235,6 +239,27 @@ export default function Profile({ showToast }) {
               onChange={(event) => update('address', event.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
             />
+          </label>
+          <label className="block text-xs text-slate-400">
+            تاريخ الميلاد
+            <input
+              type="date"
+              value={form.birthDate}
+              onChange={(event) => update('birthDate', event.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+            />
+          </label>
+          <label className="block text-xs text-slate-400">
+            النوع
+            <select
+              value={form.gender}
+              onChange={(event) => update('gender', event.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white"
+            >
+              <option value="">اختر النوع</option>
+              <option value="male">ذكر</option>
+              <option value="female">أنثى</option>
+            </select>
           </label>
           <label className="block text-xs text-slate-400 sm:col-span-2">
             اهتماماتك
