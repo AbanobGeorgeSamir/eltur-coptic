@@ -146,7 +146,7 @@
       ]
     },
     {
-      "source": "/agpeya-reader(?:/|\\.html)?",
+      "source": "/agpeya-reader(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
