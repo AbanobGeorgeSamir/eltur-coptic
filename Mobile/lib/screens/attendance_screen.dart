@@ -17,11 +17,11 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen> {
   List<UserModel> _students = [];
   final Map<String, String> _attendanceMap = {};
-  final Set<String> _savingStudentIds = {};
   Map<String, List<AttendanceModel>> _recordsByStudent = {};
   Map<String, Map<String, dynamic>> _summaryByStudent = {};
   Map<String, dynamic> _summary = {};
   bool _isLoading = true;
+  bool _isSavingAll = false;
   String _selectedDate = DateTime.now().toString().split(' ')[0];
   String? _error;
 
@@ -31,11 +31,25 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     unawaited(_loadData());
   }
 
+  void _syncSelectedDateMap() {
+    _attendanceMap.clear();
+    for (final student in _students) {
+      final records = _recordsByStudent[student.id] ?? const [];
+      AttendanceModel? match;
+      for (final record in records) {
+        if (record.date.split('T').first == _selectedDate) {
+          match = record;
+          break;
+        }
+      }
+      _attendanceMap[student.id] = match?.status ?? 'absent';
+    }
+  }
+
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
     try {
       final results = await Future.wait([
-        // Admin accounts can manage the full student roster across groups.
         ApiService.getUsers(role: 'student'),
         ApiService.getAttendanceRecords(),
         ApiService.getAttendanceSummary(),
@@ -50,15 +64,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         _recordsByStudent = indexed.recordsByStudent;
         _summaryByStudent = indexed.summaryByStudent;
         _summary = summary;
-        _attendanceMap
-          ..clear()
-          ..addEntries(
-            records
-                .where(
-                  (record) => record.date.split('T').first == _selectedDate,
-                )
-                .map((record) => MapEntry(record.studentId, record.status)),
-          );
+        _syncSelectedDateMap();
         _error = null;
         _isLoading = false;
       });
@@ -72,42 +78,44 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     }
   }
 
-  Future<void> _saveAttendance(UserModel student, String status) async {
-    if (_savingStudentIds.contains(student.id)) return;
-    setState(() => _savingStudentIds.add(student.id));
+  Future<void> _saveSessionAttendance() async {
+    if (_isSavingAll || _students.isEmpty) return;
+    setState(() => _isSavingAll = true);
     try {
-      await ApiService.recordAttendance(
-        studentId: student.id,
-        date: _selectedDate,
-        status: status,
-        note: 'تسجيل من شاشة الخدمة',
-      );
+      final payload = _students
+          .map(
+            (student) => {
+              'studentId': student.id,
+              'date': _selectedDate,
+              'service': 'Sunday service',
+              'status': _attendanceMap[student.id] ?? 'absent',
+              'note': 'تسجيل من شاشة الخدمة',
+            },
+          )
+          .toList();
+      await ApiService.saveAttendanceBatch(payload);
       final refreshed = await Future.wait([
         ApiService.getAttendanceRecords(),
         ApiService.getAttendanceSummary(),
       ]);
-      if (mounted) {
-        final refreshedRecords = refreshed[0] as List<AttendanceModel>;
-        final refreshedSummary = refreshed[1] as Map<String, dynamic>;
-        final indexed = _indexAttendanceData(
-          refreshedRecords,
-          refreshedSummary,
-        );
-        setState(() {
-          _attendanceMap[student.id] = status;
-          _recordsByStudent = indexed.recordsByStudent;
-          _summaryByStudent = indexed.summaryByStudent;
-          _summary = refreshedSummary;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'تم تسجيل ${student.name} - ${_getStatusArabic(status)} بنجاح',
-            ),
-            duration: const Duration(seconds: 1),
+      if (!mounted) return;
+      final refreshedRecords = refreshed[0] as List<AttendanceModel>;
+      final refreshedSummary = refreshed[1] as Map<String, dynamic>;
+      final indexed = _indexAttendanceData(refreshedRecords, refreshedSummary);
+      setState(() {
+        _recordsByStudent = indexed.recordsByStudent;
+        _summaryByStudent = indexed.summaryByStudent;
+        _summary = refreshedSummary;
+        _syncSelectedDateMap();
+        _error = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'تم حفظ حضور جميع الطلاب ليوم ${_formatAttendanceDate(_selectedDate)} بنجاح',
           ),
-        );
-      }
+        ),
+      );
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -118,7 +126,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       }
     } finally {
       if (mounted) {
-        setState(() => _savingStudentIds.remove(student.id));
+        setState(() => _isSavingAll = false);
       }
     }
   }
@@ -134,7 +142,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       case 'excused':
         return 'بعذر';
       default:
-        return 'غير محدد';
+        return 'غائب';
     }
   }
 
@@ -170,8 +178,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     Map<String, dynamic> summary,
   ) {
     final recordsByStudent = <String, List<AttendanceModel>>{};
+    final seenByStudentDate = <String>{};
     for (final record in records) {
-      recordsByStudent.putIfAbsent(record.studentId, () => []).add(record);
+      final dateOnly = record.date.split('T').first;
+      final key = '${record.studentId}:$dateOnly';
+      if (seenByStudentDate.add(key)) {
+        recordsByStudent.putIfAbsent(record.studentId, () => []).add(record);
+      }
     }
     for (final list in recordsByStudent.values) {
       list.sort((a, b) => b.date.compareTo(a.date));
@@ -212,6 +225,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         .whereType<Map<String, dynamic>>()
         .where((item) => (item['total'] as num? ?? 0) > 0)
         .length;
+    final presentToday = _students.where((s) {
+      final st = _attendanceMap[s.id] ?? 'absent';
+      return st == 'present' || st == 'late';
+    }).length;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -237,6 +254,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   value: _percentage(overall),
                 ),
                 _SummaryMetric(
+                  label: 'حضور اليوم المحدد',
+                  value: '$presentToday من ${_students.length}',
+                ),
+                _SummaryMetric(
                   label: 'حضور محتسب',
                   value: '$attended من $total',
                 ),
@@ -248,7 +269,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'المتأخر يُحسب حضوراً، وحالات العذر لا تخفض النسبة.',
+              'حدد الطلاب الحاضرين ثم اضغط "حفظ حضور اليوم" ليُسجل الباقون غيابًا تلقائيًا.',
               style: TextStyle(
                 fontSize: 12,
                 color: AppTheme.textSecondary(context),
@@ -284,378 +305,337 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
               : Column(
-                children: [
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+                  children: [
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                       ),
-                    ),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppTheme.accentGold.withValues(alpha: 0.14)
-                        : AppTheme.lightGold,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 230),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? AppTheme.accentGold.withValues(alpha: 0.14)
+                          : AppTheme.lightGold,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 12,
+                            runSpacing: 8,
                             children: [
-                              Icon(
-                                Icons.calendar_month,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'تاريخ الخدمة: $_selectedDate',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.calendar_month,
                                     color: Theme.of(context).colorScheme.primary,
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'التاريخ: ${_formatAttendanceDate(_selectedDate)}',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _isSavingAll
+                                    ? null
+                                    : () async {
+                                        final picked = await showDatePicker(
+                                          context: context,
+                                          initialDate:
+                                              DateTime.tryParse(_selectedDate) ??
+                                              DateTime.now(),
+                                          firstDate: DateTime(2024),
+                                          lastDate: DateTime(2030),
+                                        );
+                                        if (picked != null && mounted) {
+                                          setState(() {
+                                            _selectedDate =
+                                                picked.toString().split(' ')[0];
+                                            _syncSelectedDateMap();
+                                          });
+                                        }
+                                      },
+                                icon: const Icon(Icons.edit_calendar, size: 16),
+                                label: const Text('تغيير التاريخ'),
                               ),
                             ],
                           ),
-                        ),
-                        ElevatedButton.icon(
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate:
-                                  DateTime.tryParse(_selectedDate) ??
-                                  DateTime.now(),
-                              firstDate: DateTime(2024),
-                              lastDate: DateTime(2030),
-                            );
-                            if (picked != null && mounted) {
-                              setState(() {
-                                _selectedDate = picked.toString().split(' ')[0];
-                                _attendanceMap
-                                  ..clear()
-                                  ..addEntries(
-                                    _recordsByStudent.values
-                                        .expand((list) => list)
-                                        .where(
-                                          (record) =>
-                                              record.date.split('T').first ==
-                                              _selectedDate,
-                                        )
-                                        .map(
-                                          (record) => MapEntry(
-                                            record.studentId,
-                                            record.status,
-                                          ),
-                                        ),
-                                  );
-                              });
-                            }
-                          },
-                          icon: const Icon(Icons.edit_calendar, size: 16),
-                          label: const Text('تغيير'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
+                          if (_students.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            ElevatedButton.icon(
+                              onPressed: _isSavingAll
+                                  ? null
+                                  : _saveSessionAttendance,
+                              icon: _isSavingAll
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.how_to_reg),
+                              label: Text(
+                                _isSavingAll
+                                    ? 'جارٍ حفظ الحضور...'
+                                    : 'حفظ حضور اليوم (${_formatAttendanceDate(_selectedDate)})',
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: _students.isEmpty
-                        ? const Center(
-                            child: Text('لا يوجد مخدومين مضافين حالياً'),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _students.length + 1,
-                            itemBuilder: (context, index) {
-                              if (index == 0) return _buildSummaryCard();
-                              final student = _students[index - 1];
-                              final String? currentStatus =
-                                  _attendanceMap[student.id];
-                              final studentHistory =
-                                  _recordsByStudent[student.id] ?? const [];
-                              final studentSummary =
-                                  _summaryByStudent[student.id];
-                              final displayName =
-                                  student.fullNameArabic.isNotEmpty
-                                  ? student.fullNameArabic
-                                  : student.name;
+                    Expanded(
+                      child: _students.isEmpty
+                          ? const Center(
+                              child: Text('لا يوجد مخدومين مضافين حالياً'),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: _students.length + 1,
+                              itemBuilder: (context, index) {
+                                if (index == 0) return _buildSummaryCard();
+                                final student = _students[index - 1];
+                                final currentStatus =
+                                    _attendanceMap[student.id] ?? 'absent';
+                                final studentHistory =
+                                    _recordsByStudent[student.id] ?? const [];
+                                final studentSummary =
+                                    _summaryByStudent[student.id];
+                                final displayName =
+                                    student.fullNameArabic.isNotEmpty
+                                    ? student.fullNameArabic
+                                    : student.name;
 
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          CircleAvatar(
-                                            backgroundColor:
-                                                AppTheme.primaryBurgundy,
-                                            child: Text(
-                                              student.name.isNotEmpty
-                                                  ? student.name[0]
-                                                  : 'ط',
-                                              style: const TextStyle(
-                                                color: AppTheme.accentGold,
+                                return Card(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            CircleAvatar(
+                                              backgroundColor:
+                                                  AppTheme.primaryBurgundy,
+                                              child: Text(
+                                                student.name.isNotEmpty
+                                                    ? student.name[0]
+                                                    : 'ط',
+                                                style: const TextStyle(
+                                                  color: AppTheme.accentGold,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Column(
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    displayName,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    'أب الاعتراف: ${student.confessionFather.isNotEmpty ? student.confessionFather : "لم يحدد"}',
+                                                    style: TextStyle(
+                                                      fontSize: 12,
+                                                      color:
+                                                          AppTheme.textSecondary(
+                                                            context,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Column(
                                               crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
+                                                  CrossAxisAlignment.end,
                                               children: [
                                                 Text(
-                                                  displayName,
-                                                  style: const TextStyle(
+                                                  _percentage(studentSummary),
+                                                  style: TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     fontSize: 15,
+                                                    color: Theme.of(
+                                                      context,
+                                                    ).colorScheme.primary,
                                                   ),
                                                 ),
                                                 Text(
-                                                  'أب الاعتراف: ${student.confessionFather.isNotEmpty ? student.confessionFather : "لم يحدد"}',
+                                                  '${studentSummary?['attended'] ?? 0} من ${studentSummary?['total'] ?? 0}',
                                                   style: TextStyle(
-                                                    fontSize: 12,
-                                                    color: AppTheme.textSecondary(
-                                                      context,
-                                                    ),
+                                                    fontSize: 11,
+                                                    color:
+                                                        AppTheme.textSecondary(
+                                                          context,
+                                                        ),
                                                   ),
                                                 ),
                                               ],
                                             ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              Text(
-                                                _percentage(studentSummary),
-                                                style: TextStyle(
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Wrap(
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            for (final option in const [
+                                              ('present', 'حاضر'),
+                                              ('absent', 'غائب'),
+                                              ('late', 'متأخر'),
+                                              ('excused', 'بعذر'),
+                                            ])
+                                              ChoiceChip(
+                                                label: Text(option.$2),
+                                                selected:
+                                                    currentStatus == option.$1,
+                                                selectedColor: _statusColor(
+                                                  option.$1,
+                                                ).withValues(alpha: 0.22),
+                                                labelStyle: TextStyle(
                                                   fontWeight: FontWeight.bold,
-                                                  color: Theme.of(
-                                                    context,
-                                                  ).colorScheme.primary,
+                                                  color:
+                                                      currentStatus == option.$1
+                                                      ? _statusColor(option.$1)
+                                                      : Theme.of(
+                                                          context,
+                                                        ).colorScheme.onSurface,
                                                 ),
+                                                onSelected: _isSavingAll
+                                                    ? null
+                                                    : (_) => setState(() {
+                                                        _attendanceMap[student
+                                                                .id] =
+                                                            option.$1;
+                                                      }),
                                               ),
-                                              Text(
-                                                'الحضور',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: AppTheme.textSecondary(
-                                                    context,
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        ExpansionTile(
+                                          tilePadding: EdgeInsets.zero,
+                                          childrenPadding:
+                                              const EdgeInsets.only(top: 6),
+                                          title: Text(
+                                            'سجل حضور المخدوم (${studentHistory.length})',
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          children: [
+                                            if (studentHistory.isEmpty)
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 8,
+                                                    ),
+                                                child: Text(
+                                                  'لا توجد سجلات حضور سابقة لهذا المخدوم.',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color:
+                                                        AppTheme.textSecondary(
+                                                          context,
+                                                        ),
                                                   ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      DropdownButtonFormField<String>(
-                                        key: ValueKey(
-                                          '${student.id}-$currentStatus',
-                                        ),
-                                        initialValue: const {
-                                          'present',
-                                          'absent',
-                                          'late',
-                                          'excused',
-                                        }.contains(currentStatus)
-                                            ? currentStatus
-                                            : null,
-                                        isExpanded: true,
-                                        decoration: const InputDecoration(
-                                          labelText: 'حالة الحضور',
-                                          prefixIcon: Icon(
-                                            Icons.fact_check_outlined,
-                                          ),
-                                        ),
-                                        items: const [
-                                          DropdownMenuItem(
-                                            value: 'present',
-                                            child: Text('حاضر'),
-                                          ),
-                                          DropdownMenuItem(
-                                            value: 'absent',
-                                            child: Text('غائب'),
-                                          ),
-                                          DropdownMenuItem(
-                                            value: 'late',
-                                            child: Text('متأخر'),
-                                          ),
-                                          DropdownMenuItem(
-                                            value: 'excused',
-                                            child: Text('بعذر'),
-                                          ),
-                                        ],
-                                        onChanged:
-                                            _savingStudentIds.contains(
-                                              student.id,
-                                            )
-                                            ? null
-                                            : (value) {
-                                                if (value != null &&
-                                                    value != currentStatus) {
-                                                  unawaited(
-                                                    _saveAttendance(
-                                                      student,
-                                                      value,
+                                              )
+                                            else
+                                              SingleChildScrollView(
+                                                scrollDirection:
+                                                    Axis.horizontal,
+                                                child: DataTable(
+                                                  columnSpacing: 28,
+                                                  headingRowHeight: 36,
+                                                  dataRowMinHeight: 36,
+                                                  dataRowMaxHeight: 48,
+                                                  columns: const [
+                                                    DataColumn(
+                                                      label: Text('التاريخ'),
                                                     ),
-                                                  );
-                                                }
-                                              },
-                                      ),
-                                      const SizedBox(height: 14),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              'سجل الحضور الكامل',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: Theme.of(
-                                                  context,
-                                                ).colorScheme.primary,
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            '${studentHistory.length} سجلاً',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: AppTheme.textSecondary(
-                                                context,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      if (studentHistory.isEmpty)
-                                        Text(
-                                          'لا توجد سجلات سابقة لهذا الطالب.',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: AppTheme.textSecondary(
-                                              context,
-                                            ),
-                                          ),
-                                        )
-                                      else
-                                        SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: DataTable(
-                                            horizontalMargin: 8,
-                                            columnSpacing: 16,
-                                            headingRowHeight: 42,
-                                            dataRowMinHeight: 44,
-                                            dataRowMaxHeight: 60,
-                                            columns: const [
-                                              DataColumn(
-                                                label: Text('التاريخ'),
-                                              ),
-                                              DataColumn(label: Text('الخدمة')),
-                                              DataColumn(label: Text('الحضور')),
-                                            ],
-                                            rows: studentHistory.map((record) {
-                                              final color = _statusColor(
-                                                record.status,
-                                              );
-                                              return DataRow(
-                                                cells: [
-                                                  DataCell(
-                                                    Text(
-                                                      _formatAttendanceDate(
-                                                        record.date,
-                                                      ),
-                                                      textDirection:
-                                                          TextDirection.ltr,
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                      ),
+                                                    DataColumn(
+                                                      label: Text('الحالة'),
                                                     ),
-                                                  ),
-                                                  DataCell(
-                                                    SizedBox(
-                                                      width: 112,
-                                                      child: Text(
-                                                        record.service,
-                                                        maxLines: 2,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: const TextStyle(
-                                                          fontSize: 12,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  DataCell(
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 9,
-                                                            vertical: 5,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: color.withValues(
-                                                          alpha: 0.1,
-                                                        ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              20,
+                                                  ],
+                                                  rows: studentHistory
+                                                      .take(20)
+                                                      .map(
+                                                        (record) => DataRow(
+                                                          cells: [
+                                                            DataCell(
+                                                              Text(
+                                                                _formatAttendanceDate(
+                                                                  record.date,
+                                                                ),
+                                                              ),
                                                             ),
-                                                      ),
-                                                      child: Text(
-                                                        record.statusInArabic,
-                                                        style: TextStyle(
-                                                          color: color,
-                                                          fontSize: 12,
-                                                          fontWeight:
-                                                              FontWeight.bold,
+                                                            DataCell(
+                                                              Text(
+                                                                _getStatusArabic(
+                                                                  record.status,
+                                                                ),
+                                                                style: TextStyle(
+                                                                  color:
+                                                                      _statusColor(
+                                                                        record
+                                                                            .status,
+                                                                      ),
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .bold,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              );
-                                            }).toList(),
-                                          ),
+                                                      )
+                                                      .toList(),
+                                                ),
+                                              ),
+                                          ],
                                         ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -669,19 +649,10 @@ class _SummaryMetric extends StatelessWidget {
   final String value;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 135,
-    child: Column(
+  Widget build(BuildContext context) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
         Text(
           label,
           style: TextStyle(
@@ -689,7 +660,16 @@ class _SummaryMetric extends StatelessWidget {
             color: AppTheme.textSecondary(context),
           ),
         ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
       ],
-    ),
-  );
+    );
+  }
 }
