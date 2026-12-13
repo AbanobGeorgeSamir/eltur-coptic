@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:url_launcher/url_launcher.dart';
+import '../widgets/authenticated_media.dart';
 
 import '../models/ministry_post_model.dart';
 import '../services/api_service.dart';
@@ -143,22 +143,12 @@ class _TripsScreenState extends State<TripsScreen> {
   }
 
   Future<void> _openMedia(MinistryPostModel trip) async {
-    final uri = Uri.tryParse(trip.mediaUrl);
-    if (uri == null || uri.scheme != 'https') return;
-    try {
-      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      if (!opened && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر فتح مرفق الرحلة.')),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تعذر فتح مرفق الرحلة.')),
-        );
-      }
-    }
+    await showAuthenticatedMediaViewer(
+      context,
+      mediaUrl: trip.mediaUrl,
+      mediaKind: trip.mediaKind,
+      title: trip.title,
+    );
   }
 
   Future<void> _register(MinistryPostModel trip) async {
@@ -457,21 +447,36 @@ class _TripsScreenState extends State<TripsScreen> {
                                 if (trip.mediaUrl.isNotEmpty) ...[
                                   const SizedBox(height: 12),
                                   if (trip.mediaKind == 'image')
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: CachedNetworkImage(
-                                        imageUrl: trip.mediaUrl,
-                                        width: double.infinity,
-                                        height: 190,
-                                        fit: BoxFit.cover,
-                                        placeholder: (_, _) => const SizedBox(
+                                    InkWell(
+                                      onTap: () => unawaited(_openMedia(trip)),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: CachedNetworkImage(
+                                          imageUrl: trip.mediaUrl,
+                                          httpHeaders:
+                                              ApiService.mediaAuthHeaders(
+                                                trip.mediaUrl,
+                                              ),
+                                          width: double.infinity,
                                           height: 190,
-                                          child: Center(
-                                            child: CircularProgressIndicator(),
+                                          fit: BoxFit.cover,
+                                          placeholder: (_, _) => const SizedBox(
+                                            height: 190,
+                                            child: Center(
+                                              child:
+                                                  CircularProgressIndicator(),
+                                            ),
                                           ),
+                                          errorWidget: (_, _, _) =>
+                                              OutlinedButton.icon(
+                                                onPressed: () =>
+                                                    unawaited(_openMedia(trip)),
+                                                icon: const Icon(
+                                                  Icons.open_in_new,
+                                                ),
+                                                label: const Text('فتح الصورة'),
+                                              ),
                                         ),
-                                        errorWidget: (_, _, _) =>
-                                            const SizedBox.shrink(),
                                       ),
                                     )
                                   else
