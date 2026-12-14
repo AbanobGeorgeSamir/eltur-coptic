@@ -234,7 +234,7 @@ export default function AdminStudents({ showToast }) {
       address: student.address || '',
       birthDate: student.birthDate ? new Date(student.birthDate).toISOString().slice(0, 10) : '',
       gender: student.gender || 'male',
-      nationalId: '',
+      nationalId: student.nationalId || '',
       whatsappNumber: student.whatsappNumber || '',
       isDeacon: Boolean(student.isDeacon),
       grade: student.grade || '',
@@ -529,6 +529,12 @@ export default function AdminStudents({ showToast }) {
                 </p>
               )}
               {student.phone && <p className="mt-2 text-sm text-slate-400" dir="ltr">{student.phone}</p>}
+              {student.nationalId && (
+                <p className="mt-1.5 text-xs text-slate-300">
+                  <span className="font-semibold text-amber-200/90">الرقم القومي: </span>
+                  <span dir="ltr" className="font-mono">{student.nationalId}</span>
+                </p>
+              )}
               {student.address && <p className="text-xs text-slate-400 mt-1">{student.address}</p>}
               {student.whatsappNumber && (() => {
                 const digits = student.whatsappNumber.replace(/\D/g, '');

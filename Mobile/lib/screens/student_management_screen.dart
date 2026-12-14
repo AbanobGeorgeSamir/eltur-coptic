@@ -974,6 +974,14 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                 textDirection: TextDirection.ltr,
               ),
             ],
+            if (student.nationalId.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: SelectableText(
+                  'الرقم القومي: ${student.nationalId}',
+                  textDirection: TextDirection.rtl,
+                ),
+              ),
             if (student.address.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 5),
@@ -1152,7 +1160,7 @@ class _StudentEditorState extends State<_StudentEditor> {
       'guardianPhone': TextEditingController(text: student.parentPhone),
       'whatsappNumber': TextEditingController(text: student.whatsappNumber),
       'address': TextEditingController(text: student.address),
-      'nationalId': TextEditingController(),
+      'nationalId': TextEditingController(text: student.nationalId),
     });
     _gender = student.gender == 'female' ? 'female' : 'male';
     _isDeacon = student.isDeacon;

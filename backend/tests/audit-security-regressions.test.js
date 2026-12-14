@@ -228,7 +228,7 @@ test('PATCH /api/ministry/posts/:id rejects non-string mediaUrl and applies star
     assert.equal(liturgyPost.endTime, '10:30');
 });
 
-test('GET /api/students masks nationalId while GET /api/students/:id returns full value', async (t) => {
+test('GET /api/students and GET /api/students/:id return full nationalId for admins', async (t) => {
     const server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     t.after(() => server.close());
@@ -268,7 +268,7 @@ test('GET /api/students masks nationalId while GET /api/students/:id returns ful
 
     const listRes = await makeRequest(server, '/api/students', { authorization: `Bearer ${token}` });
     assert.equal(listRes.response.statusCode, 200);
-    assert.equal(JSON.parse(listRes.body).data[0].nationalId, '**********4567');
+    assert.equal(JSON.parse(listRes.body).data[0].nationalId, '29901011234567');
 
     const singleRes = await makeRequest(server, `/api/students/${studentId}`, { authorization: `Bearer ${token}` });
     assert.equal(singleRes.response.statusCode, 200);

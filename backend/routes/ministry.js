@@ -1468,10 +1468,11 @@ router.get('/students', auth, adminOnly, async (req, res, next) => {
     try {
         const students = await User.find(studentScope(req.user))
             .populate('meetingGroup', 'name')
+            .select('+nationalId')
             .sort({ name: 1 })
             .limit(500)
             .lean();
-        return res.json({ data: students.map((student) => sanitizeUser(student, { maskNationalId: true })) });
+        return res.json({ data: students.map((student) => sanitizeUser(student, { includeNationalId: true })) });
     } catch (error) {
         return next(error);
     }
@@ -1481,10 +1482,11 @@ router.get('/students/unassigned', auth, adminOnly, async (req, res, next) => {
     try {
         const students = await User.find({ ...pendingStudentScope(req.user), assignedAdmin: null })
             .populate('meetingGroup', 'name')
+            .select('+nationalId')
             .sort({ createdAt: -1 })
             .limit(200)
             .lean();
-        return res.json({ data: students.map((student) => sanitizeUser(student, { maskNationalId: true })) });
+        return res.json({ data: students.map((student) => sanitizeUser(student, { includeNationalId: true })) });
     } catch (error) {
         return next(error);
     }
