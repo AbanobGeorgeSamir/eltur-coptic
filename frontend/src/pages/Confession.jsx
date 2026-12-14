@@ -136,8 +136,8 @@ export default function Confession({ showToast }) {
             </select>
           </label>
         )}
-        <label className="block text-sm text-slate-300">التاريخ
-          <input required type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
+        <label className="block min-w-0 text-sm text-slate-300">التاريخ
+          <input required type="date" max={today()} value={date} onChange={(event) => setDate(event.target.value)} className="mt-1 block min-w-0 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
         </label>
         <label className="block text-sm text-slate-300">ملاحظة اختيارية
           <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} placeholder="ملاحظة اختيارية" className="mt-1 min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
@@ -200,7 +200,7 @@ export default function Confession({ showToast }) {
             <label className="block text-sm text-slate-300">التاريخ<input required type="date" max={today()} value={editDate} onChange={(event) => setEditDate(event.target.value)} className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" /></label>
             <label className="block text-sm text-slate-300">ملاحظة<textarea maxLength={1000} value={editNote} onChange={(event) => setEditNote(event.target.value)} className="mt-2 min-h-24 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" /></label>
             {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button disabled={saving} className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{saving ? 'جارٍ الحفظ...' : 'حفظ التعديل'}</button>
               <button type="button" disabled={saving} onClick={closeEdit} className="min-h-11 rounded-xl border border-slate-600 px-4 py-3 text-sm text-slate-200">إلغاء</button>
             </div>

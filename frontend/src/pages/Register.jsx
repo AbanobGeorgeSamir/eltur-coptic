@@ -182,8 +182,8 @@ export default function Register() {
             <h1 className="mt-1 text-xl font-extrabold text-white sm:text-2xl">استمارة تسجيل بيانات الخادم/المخدوم</h1>
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm text-slate-300">المرحلة الدراسية
+        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="min-w-0 text-sm text-slate-300">المرحلة الدراسية
             <select
               required
               value={form.grade}

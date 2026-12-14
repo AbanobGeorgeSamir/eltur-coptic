@@ -577,8 +577,8 @@ export default function AdminStudents({ showToast }) {
               </div>
 
               {editingId === student.id && draft && (
-                <form onSubmit={saveStudent} className="mt-4 space-y-3 border-t border-slate-800 pt-4">
-                  <div className="grid gap-3 sm:grid-cols-2">
+                <form onSubmit={saveStudent} className="mt-4 min-w-0 space-y-3 border-t border-slate-800 pt-4">
+                  <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                     {[
                       ['name', 'الاسم رباعي', 'text'], ['email', 'البريد الإلكتروني (اختياري)', 'email'],
                       ['phone', 'هاتف الطالب', 'tel'], ['fatherName', 'اسم الأب', 'text'],

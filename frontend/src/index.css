@@ -157,6 +157,11 @@
     max-width: 100%;
   }
 
+  fieldset {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   /* Refined scrollbar */
   ::-webkit-scrollbar {
     width: 6px;

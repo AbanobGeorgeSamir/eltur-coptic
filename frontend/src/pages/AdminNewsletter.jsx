@@ -167,7 +167,7 @@ export default function AdminNewsletter({ showToast }) {
           {attachmentFile && <span className="mt-1 block text-xs text-amber-300">{attachmentFile.name}</span>}
         </label>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button disabled={saving} className="min-h-11 px-5 py-3 bg-amber-500 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-sm">{saving ? 'جارٍ الحفظ...' : editingId ? 'حفظ التعديلات' : 'نشر المحتوى'}</button>
           {editingId && <button type="button" onClick={() => { setEditingId(''); setTitle(''); setBody(''); setEventAt(''); setMediaUrl(''); setAttachmentFile(null); setOriginalAudience(null); setAudience({ grade: '', meetingGroup: '' }); setAudienceNeedsReview(false); setAudienceReviewed(false); }} className="min-h-11 px-4 py-3 border border-slate-600 text-slate-200 rounded-xl text-sm">إلغاء</button>}
         </div>

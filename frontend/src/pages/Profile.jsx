@@ -133,8 +133,8 @@ export default function Profile({ showToast }) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5" dir="rtl">
-      <section className="flex items-center gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 md:p-6">
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5" dir="rtl">
+      <section className="flex flex-col items-start gap-3.5 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5 md:p-6">
         {safePictureUrl && !pictureFailed ? (
           <img
             src={safePictureUrl}
@@ -142,21 +142,21 @@ export default function Profile({ showToast }) {
             width={64}
             height={64}
             onError={() => setPictureFailed(true)}
-            className="h-16 w-16 rounded-full object-cover"
+            className="h-16 w-16 shrink-0 rounded-full object-cover"
           />
         ) : (
-          <div className="grid h-16 w-16 place-items-center rounded-full bg-amber-500/10 text-2xl text-amber-300">
+          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-amber-500/10 text-2xl text-amber-300">
             {user?.name?.slice(0, 1)}
           </div>
         )}
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-white">{user?.name}</h1>
+        <div className="min-w-0 w-full flex-1">
+          <h1 className="break-words text-lg font-bold text-white sm:text-xl">{user?.name}</h1>
           <p className="text-sm text-amber-300">
             {user?.role === 'admin' ? 'الأدمن العام' : isGradeAdminRole(user?.role) ? `أدمن ${gradeLabel(user.grade)}` : user?.confessionFather || ''}
           </p>
           {isHigherEducationGrade(user?.grade) && (user?.college || user?.academicYear || user?.governorate || user?.city) && (
-            <p className="mt-1 flex flex-wrap gap-2 text-xs">
-              {user.college && <span className="rounded-lg bg-amber-400/15 px-2 py-0.5 font-bold text-amber-300">{user.college}</span>}
+            <p className="mt-1.5 flex flex-wrap gap-1.5 text-xs sm:gap-2">
+              {user.college && <span className="max-w-full break-words rounded-lg bg-amber-400/15 px-2 py-0.5 font-bold text-amber-300">{user.college}</span>}
               {user.academicYear && <span className="rounded-lg bg-amber-400/15 px-2 py-0.5 font-bold text-amber-300">{user.academicYear}</span>}
               {user.governorate && <span className="rounded-lg bg-cyan-400/15 px-2 py-0.5 font-bold text-cyan-200">المحافظة: {user.governorate}</span>}
               {user.city && <span className="rounded-lg bg-emerald-400/15 px-2 py-0.5 font-bold text-emerald-300">المدينة/المركز: {user.city}</span>}
@@ -168,20 +168,20 @@ export default function Profile({ showToast }) {
         </div>
       </section>
 
-      <form onSubmit={save} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 md:p-6">
+      <form onSubmit={save} className="min-w-0 space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 md:p-6">
         <h2 className="font-bold text-amber-300">تعديل البيانات الشخصية</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-xs text-slate-400">
+        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+          <label className="block min-w-0 text-sm text-slate-300">
             الاسم رباعي
             <input
               required
               type="text"
               value={form.name}
               onChange={(event) => update('name', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             البريد الإلكتروني (اختياري)
             <input
               type="email"
@@ -189,7 +189,7 @@ export default function Profile({ showToast }) {
               value={form.email}
               onChange={(event) => update('email', event.target.value)}
               dir="ltr"
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-left text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-left text-white focus:border-amber-400"
             />
           </label>
           <PhoneField
@@ -199,8 +199,8 @@ export default function Profile({ showToast }) {
             onChange={(phone) => update('phone', phone)}
           />
           {user?.role === 'student' && !user.grade && (
-            <label className="block text-xs text-slate-400">المرحلة الدراسية (تُحدد مرة واحدة)
-              <select required value={form.grade} onChange={(event) => update('grade', event.target.value)} className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white">
+            <label className="block min-w-0 text-sm text-slate-300">المرحلة الدراسية (تُحدد مرة واحدة)
+              <select required value={form.grade} onChange={(event) => update('grade', event.target.value)} className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400">
                 <option value="">اختر المرحلة</option>
                 {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.label}</option>)}
               </select>
@@ -208,67 +208,67 @@ export default function Profile({ showToast }) {
           )}
 
           {hasStudyDetails && (
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <StudentStudyDetailsFields value={form} onChange={update} />
             </div>
           )}
 
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             اسم الأب
             <input
               type="text"
               value={form.fatherName}
               onChange={(event) => update('fatherName', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             أب الاعتراف
             <input
               type="text"
               value={form.confessionFather}
               onChange={(event) => update('confessionFather', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             العنوان
             <input
               type="text"
               value={form.address}
               onChange={(event) => update('address', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             تاريخ الميلاد
             <input
               type="date"
               value={form.birthDate}
               onChange={(event) => update('birthDate', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 block min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
-          <label className="block text-xs text-slate-400">
+          <label className="block min-w-0 text-sm text-slate-300">
             النوع
             <select
               value={form.gender}
               onChange={(event) => update('gender', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white"
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             >
               <option value="">اختر النوع</option>
               <option value="male">ذكر</option>
               <option value="female">أنثى</option>
             </select>
           </label>
-          <label className="block text-xs text-slate-400 sm:col-span-2">
+          <label className="block min-w-0 text-sm text-slate-300 sm:col-span-2">
             اهتماماتك
             <textarea
               maxLength={500}
               rows={3}
               value={form.interests}
               onChange={(event) => update('interests', event.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white"
+              className="mt-1.5 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
             />
           </label>
           <PhoneField
@@ -288,34 +288,34 @@ export default function Profile({ showToast }) {
             type="checkbox"
             checked={form.isDeacon}
             onChange={(event) => update('isDeacon', event.target.checked)}
-            className="h-5 w-5 accent-amber-400"
+            className="h-5 w-5 shrink-0 accent-amber-400"
           />
           شماس
         </label>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs leading-5 text-slate-400">
           سيظهر البريد الإلكتروني إذا أُدخل، والهاتف المحفوظ في بطاقة الملف الشخصي بعد الحفظ.
         </p>
         {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
         <button
           type="submit"
           disabled={saving}
-          className="min-h-11 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50"
+          className="min-h-12 w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 disabled:opacity-50 sm:w-auto"
         >
           {saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}
         </button>
       </form>
-      <section className="rounded-2xl border border-rose-500/25 bg-rose-950/20 p-5 md:p-6">
+      <section className="rounded-2xl border border-rose-500/25 bg-rose-950/20 p-4 sm:p-5 md:p-6">
         <h2 className="font-bold text-rose-200">حذف الحساب</h2>
         <p className="mt-2 text-sm leading-6 text-slate-400">سيُحذف حسابك والسجلات الشخصية المرتبطة به. لا يمكن التراجع عن هذا الإجراء.</p>
         {!deleteOpen ? (
-          <button type="button" onClick={() => setDeleteOpen(true)} className="mt-4 min-h-11 rounded-xl border border-rose-400/40 px-4 py-2 text-sm font-bold text-rose-200 hover:bg-rose-500/10">حذف حسابي</button>
+          <button type="button" onClick={() => setDeleteOpen(true)} className="mt-4 min-h-11 w-full rounded-xl border border-rose-400/40 px-4 py-2 text-sm font-bold text-rose-200 hover:bg-rose-500/10 sm:w-auto">حذف حسابي</button>
         ) : (
           <form onSubmit={deleteAccount} className="mt-4 space-y-3">
-            <label className="block text-sm text-slate-300">أدخل كلمة المرور للتأكيد
-              <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+            <label className="block min-w-0 text-sm text-slate-300">أدخل كلمة المرور للتأكيد
+              <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} className="mt-2 min-h-11 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
             </label>
             {deleteError && <p role="alert" className="text-sm text-rose-300">{deleteError}</p>}
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <button type="submit" disabled={deleting} className="min-h-11 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">تأكيد حذف الحساب نهائيًا</button>
               <button type="button" onClick={() => { setDeleteOpen(false); setDeletePassword(''); setDeleteError(''); }} className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">إلغاء</button>
             </div>

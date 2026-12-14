@@ -202,8 +202,8 @@ export default function AdminAccess() {
             </div>;
           })}
         </div>
-        <form onSubmit={createAdmin} className="grid gap-3 sm:grid-cols-2">
-          <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+        <form onSubmit={createAdmin} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2">
             <button type="button" aria-pressed={creationMode === 'existing'} onClick={() => { setCreationMode('existing'); setSelectedCandidate(null); }} className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold ${creationMode === 'existing' ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 text-slate-200'}`}>استخدام حساب مسجل</button>
             <button type="button" aria-pressed={creationMode === 'new'} onClick={() => { setCreationMode('new'); setSelectedCandidate(null); }} className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold ${creationMode === 'new' ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 text-slate-200'}`}>إنشاء حساب جديد</button>
           </div>
