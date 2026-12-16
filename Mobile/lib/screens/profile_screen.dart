@@ -133,6 +133,49 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<String?> _promptCurrentPassword() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تأكيد كلمة المرور'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'أدخل كلمة المرور الحالية لتأكيد تغيير البريد الإلكتروني أو رقم الهاتف.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة المرور الحالية',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+              child: const Text('تأكيد'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
   Future<void> _updateProfile() async {
     final user = AuthService.currentUser;
     if (user == null || !_formKey.currentState!.validate()) return;
@@ -146,13 +189,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
+    final nextEmail = _emailController.text.trim().toLowerCase();
+    final contactChanged =
+        nextEmail != user.email.trim().toLowerCase() || _phone != user.phone;
+    String? currentPassword;
+    if (contactChanged) {
+      currentPassword = await _promptCurrentPassword();
+      if (!mounted) return;
+      if (currentPassword == null || currentPassword.isEmpty) {
+        return;
+      }
+    }
+
     setState(() => _isLoading = true);
 
     final updates = {
       'name': _fullNameArabicController.text.trim(),
-      'email': _emailController.text.trim().toLowerCase(),
+      'email': nextEmail,
       'interests': _interestsController.text.trim(),
       'phone': _phone,
+      if (currentPassword != null && currentPassword.isNotEmpty)
+        'currentPassword': currentPassword,
       'confessionFather': _confessionFatherController.text.trim(),
       'whatsappNumber': _whatsapp,
       'address': _addressController.text.trim(),

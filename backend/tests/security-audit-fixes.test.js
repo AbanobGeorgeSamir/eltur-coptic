@@ -215,6 +215,9 @@ test('GET /api/attendance uses bounded aggregation with $skip and $limit', async
     assert.ok(Array.isArray(capturedPipeline));
     assert.ok(capturedPipeline.some((stage) => stage.$skip === 25));
     assert.ok(capturedPipeline.some((stage) => stage.$limit === 26));
+    assert.ok(!JSON.stringify(capturedPipeline).includes('"$ROOT"'));
+    const groupStage = capturedPipeline.find((stage) => stage.$group);
+    assert.ok(groupStage && groupStage.$group.docId && groupStage.$group.student);
     const parsed = JSON.parse(body);
     assert.deepEqual(parsed.pagination, { page: 2, limit: 25, hasMore: false });
 });

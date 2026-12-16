@@ -20,7 +20,7 @@ val isReleaseBuild = gradle.startParameter.taskNames.any {
 }
 
 extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
-    compileSdk = 36
+    compileSdk = 37
     buildToolsVersion = "36.1.0"
     ndkVersion = "30.0.16248370"
 
@@ -32,7 +32,7 @@ extensions.configure<com.android.build.api.dsl.ApplicationExtension> {
 
     defaultConfig {
         applicationId = "org.elturcoptic.app"
-        minSdk = flutter.minSdkVersion
+        minSdk = 28
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName

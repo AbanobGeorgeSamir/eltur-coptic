@@ -709,7 +709,12 @@ class ApiService {
     }
     final response = await _request('PATCH', endpoint, body: updates);
     if (response is! Map<String, dynamic> || response['user'] is! Map<String, dynamic>) return null;
-    return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map<String, dynamic>));
+    final updated = UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map<String, dynamic>));
+    final refreshedToken = response['token']?.toString() ?? '';
+    if (isSelf && refreshedToken.isNotEmpty) {
+      await AuthService.saveSession(updated, refreshedToken);
+    }
+    return updated;
   }
 
   static Future<UserModel?> assignStudent(

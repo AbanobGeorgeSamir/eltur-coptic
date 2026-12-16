@@ -2418,12 +2418,18 @@ router.get('/attendance', auth, async (req, res, next) => {
                 $group: {
                     _id: {
                         student: '$student',
-                        day: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: 'UTC' } },
+                        day: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: 'UTC', onNull: '' } },
                     },
-                    doc: { $first: '$ROOT' },
+                    docId: { $first: '$_id' },
+                    student: { $first: '$student' },
+                    admin: { $first: '$admin' },
+                    date: { $first: '$date' },
+                    status: { $first: '$status' },
+                    note: { $first: '$note' },
+                    updatedAt: { $first: '$updatedAt' },
+                    createdAt: { $first: '$createdAt' },
                 },
             },
-            { $replaceRoot: { newRoot: '$doc' } },
             { $sort: { date: -1, updatedAt: -1, createdAt: -1 } },
             { $skip: skip },
             { $limit: limit + 1 },
@@ -2438,7 +2444,7 @@ router.get('/attendance', auth, async (req, res, next) => {
             },
             {
                 $project: {
-                    _id: 1,
+                    _id: '$docId',
                     student: { $ifNull: [{ $arrayElemAt: ['$studentDoc', 0] }, '$student'] },
                     admin: 1,
                     date: 1,
