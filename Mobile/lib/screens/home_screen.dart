@@ -18,6 +18,7 @@ import '../theme/app_theme.dart';
 import '../utils/roles.dart';
 import '../utils/liturgy_schedule.dart';
 import '../utils/daily_reading_title.dart';
+import '../widgets/editorial_motion.dart';
 import '../widgets/fathers_section.dart';
 import '../widgets/theme_toggle_button.dart';
 import '../widgets/church_name_title.dart';
@@ -1901,10 +1902,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final tileColor = isDark
         ? HSLColor.fromColor(color).withLightness(0.72).toColor()
         : color;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    return TactilePress(
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -1930,6 +1932,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

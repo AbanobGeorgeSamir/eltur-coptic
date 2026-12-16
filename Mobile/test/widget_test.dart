@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:project/main.dart';
 import 'package:project/models/user_model.dart';
 import 'package:project/theme/app_theme.dart';
+import 'package:project/widgets/editorial_motion.dart';
 
 void main() {
   setUp(() {
@@ -26,6 +27,56 @@ void main() {
     expect(AppTheme.darkTheme.colorScheme.error, AppTheme.darkDangerRed);
     expect(AppTheme.textMuted, const Color(0xFF5C5347));
     expect(AppTheme.accentGoldText, const Color(0xFF8C5E00));
+    expect(
+      AppTheme.lightTheme.pageTransitionsTheme.builders[TargetPlatform.android],
+      isA<EditorialPageTransitionsBuilder>(),
+    );
+    expect(
+      AppTheme.darkTheme.pageTransitionsTheme.builders[TargetPlatform.android],
+      isA<EditorialPageTransitionsBuilder>(),
+    );
+  });
+
+  testWidgets('EditorialEntrance and TactilePress respect disableAnimations', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: EditorialEntrance(
+            index: 2,
+            child: TactilePress(child: Text('كنيسة طور سيناء')),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('كنيسة طور سيناء'), findsOneWidget);
+    expect(find.byType(FadeTransition), findsNothing);
+    expect(find.byType(AnimatedScale), findsNothing);
+  });
+
+  testWidgets('EditorialEntrance and TactilePress animate smoothly when enabled', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: false),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: EditorialEntrance(
+            index: 1,
+            child: TactilePress(child: Text('خدمة مدارس الأحد')),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(FadeTransition), findsOneWidget);
+    expect(find.byType(SlideTransition), findsOneWidget);
+    expect(find.byType(AnimatedScale), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('خدمة مدارس الأحد'), findsOneWidget);
   });
 
   test('UserModel handles missing/non-string JSON fields and reflexive equality', () {

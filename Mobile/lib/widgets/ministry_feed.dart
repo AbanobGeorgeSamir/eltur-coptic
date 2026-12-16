@@ -9,6 +9,7 @@ import '../services/auth_service.dart';
 import '../utils/roles.dart';
 import '../utils/liturgy_schedule.dart';
 import '../theme/app_theme.dart';
+import 'editorial_motion.dart';
 
 class MinistryFeed extends StatefulWidget {
   final String title;
@@ -611,7 +612,11 @@ class _MinistryFeedState extends State<MinistryFeed> {
                               ),
                             );
                           }
-                          return _postCard(_posts[index - headerOffset]);
+                          final postIndex = index - headerOffset;
+                          return EditorialEntrance(
+                            index: postIndex,
+                            child: _postCard(_posts[postIndex]),
+                          );
                         },
                       ),
               ),

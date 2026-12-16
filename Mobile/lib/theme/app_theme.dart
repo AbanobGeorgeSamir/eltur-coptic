@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBui
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/editorial_motion.dart';
 export 'theme_controller.dart';
 
 class AppTheme {
@@ -117,7 +118,10 @@ class AppTheme {
 
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.android: EditorialPageTransitionsBuilder(),
+          TargetPlatform.windows: EditorialPageTransitionsBuilder(),
+          TargetPlatform.linux: EditorialPageTransitionsBuilder(),
+          TargetPlatform.macOS: EditorialPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
@@ -380,7 +384,10 @@ class AppTheme {
       textTheme: textTheme,
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+          TargetPlatform.android: EditorialPageTransitionsBuilder(),
+          TargetPlatform.windows: EditorialPageTransitionsBuilder(),
+          TargetPlatform.linux: EditorialPageTransitionsBuilder(),
+          TargetPlatform.macOS: EditorialPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),

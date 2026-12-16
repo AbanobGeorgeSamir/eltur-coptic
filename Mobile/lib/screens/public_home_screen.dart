@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/api_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/editorial_motion.dart';
 import '../widgets/fathers_section.dart';
 import '../widgets/theme_toggle_button.dart';
 import '../widgets/upcoming_synaxarium_card.dart';
@@ -200,11 +201,14 @@ class _PublicHomeScreenState extends State<PublicHomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const UpcomingSynaxariumCard(),
+                  const EditorialEntrance(index: 1, child: UpcomingSynaxariumCard()),
                   const SizedBox(height: 24),
-                  const _SectionHeading(
-                    eyebrow: 'كل ما يهمك في مكان واحد',
-                    title: 'مساحة مصممة لحياة الخدمة',
+                  const EditorialEntrance(
+                    index: 2,
+                    child: _SectionHeading(
+                      eyebrow: 'كل ما يهمك في مكان واحد',
+                      title: 'مساحة مصممة لحياة الخدمة',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   LayoutBuilder(
@@ -238,10 +242,13 @@ class _PublicHomeScreenState extends State<PublicHomeScreen> {
                         spacing: 10,
                         runSpacing: 10,
                         children: [
-                          for (final feature in features)
-                            SizedBox(
-                              width: cardWidth,
-                              child: Card(
+                          for (var i = 0; i < features.length; i++)
+                            EditorialEntrance(
+                              index: i,
+                              child: TactilePress(
+                                child: SizedBox(
+                                  width: cardWidth,
+                                  child: Card(
                                 child: Padding(
                                   padding: const EdgeInsets.all(14),
                                   child: Column(
@@ -249,7 +256,7 @@ class _PublicHomeScreenState extends State<PublicHomeScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Icon(
-                                        feature.$1,
+                                        features[i].$1,
                                         color: Theme.of(
                                           context,
                                         ).colorScheme.primary,
@@ -257,14 +264,14 @@ class _PublicHomeScreenState extends State<PublicHomeScreen> {
                                       ),
                                       const SizedBox(height: 10),
                                       Text(
-                                        feature.$2,
+                                        features[i].$2,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),
                                       const SizedBox(height: 5),
                                       Text(
-                                        feature.$3,
+                                        features[i].$3,
                                         style: TextStyle(
                                           color: AppTheme.textSecondary(context),
                                           height: 1.5,
@@ -274,6 +281,8 @@ class _PublicHomeScreenState extends State<PublicHomeScreen> {
                                     ],
                                   ),
                                 ),
+                              ),
+                            ),
                               ),
                             ),
                         ],
