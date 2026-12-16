@@ -91,11 +91,11 @@ class _LoginScreenState extends State<LoginScreen>
             await AuthService.logout();
           }
         } catch (_) {
-          // Leave the login form available if the session cannot be restored.
+
         }
       }
     } catch (_) {
-      // Keep the login form available when the health check cannot complete.
+
     }
   }
 

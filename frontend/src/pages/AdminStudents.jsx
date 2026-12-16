@@ -313,7 +313,6 @@ export default function AdminStudents({ showToast }) {
         </button>
       </div>
 
-      {/* Search & Dedicated Filters Section */}
       <section aria-label="فلاتر البحث والفرز" className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/95 p-4 sm:p-5 shadow-lg">
         <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
           <span className="flex items-center gap-2 text-sm font-bold text-amber-300">
@@ -501,7 +500,6 @@ export default function AdminStudents({ showToast }) {
                 </div>
               </div>
 
-              {/* Expatriates Information Badges */}
               {(isHigherEducationGrade(student.grade) || student.academicYear || student.college || student.governorate || student.city) && (
                 <div className="mt-3 flex flex-wrap gap-1.5 pt-2 border-t border-slate-800/80 text-xs">
                   {student.academicYear && (

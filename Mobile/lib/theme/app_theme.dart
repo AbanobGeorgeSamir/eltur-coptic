@@ -7,24 +7,23 @@ export 'theme_controller.dart';
 class AppTheme {
   static const Color primaryBurgundy = Color(0xFF101A2C);
   static const Color darkBurgundy = Color(0xFF091221);
-  static const Color accentGold = Color(0xFFF2B84B);
+  static const Color accentGold = Color(0xFFE0B45C);
   static const Color accentGoldText = Color(0xFF8C5E00);
   static const Color lightGold = Color(0xFFFFF5D8);
   static const Color deepNavy = Color(0xFF101A2C);
-  static const Color warmBackground = Color(0xFFF5F7FB);
-  static const Color cardSurface = Colors.white;
-  static const Color textDark = Color(0xFF172033);
-  static const Color textMuted = Color(0xFF556074);
-  static const Color borderColor = Color(0xFFE6EAF0);
+  static const Color warmBackground = Color(0xFFF7F2E8);
+  static const Color cardSurface = Color(0xFFFFFDF8);
+  static const Color textDark = Color(0xFF191714);
+  static const Color textMuted = Color(0xFF5C5347);
+  static const Color borderColor = Color(0xFFE6DEC8);
   static const Color successGreen = Color(0xFF047857);
   static const Color dangerRed = Color(0xFFC62828);
   static const Color warningAmber = Color(0xFFB45309);
   static const Color infoBlue = Color(0xFF1D4ED8);
 
-  // Dark Theme Palette
-  static const Color darkBackground = Color(0xFF0B111E);
-  static const Color darkCardSurface = Color(0xFF151F32);
-  static const Color darkBorderColor = Color(0xFF24334C);
+  static const Color darkBackground = Color(0xFF090D16);
+  static const Color darkCardSurface = Color(0xFF111726);
+  static const Color darkBorderColor = Color(0xFF263046);
   static const Color darkTextLight = Color(0xFFF1F5F9);
   static const Color darkTextMuted = Color(0xFF94A3B8);
   static const Color darkDangerRed = Color(0xFFF87171);
@@ -115,14 +114,14 @@ class AppTheme {
       scaffoldBackgroundColor: warmBackground,
       visualDensity: VisualDensity.adaptivePlatformDensity,
       textTheme: textTheme,
-      // Smooth page transitions for navigation
+
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
         },
       ),
-      // Scrollbar styling for smoother scroll indicators
+
       scrollbarTheme: ScrollbarThemeData(
         thumbColor: WidgetStateProperty.all(
           primaryBurgundy.withValues(alpha: 0.3),
@@ -132,13 +131,13 @@ class AppTheme {
         thumbVisibility: WidgetStateProperty.all(false),
         interactive: true,
       ),
-      // Smooth text selection theme
+
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: primaryBurgundy,
         selectionColor: accentGold.withValues(alpha: 0.35),
         selectionHandleColor: primaryBurgundy,
       ),
-      // Splash / ripple effect customization for better touch feedback
+
       splashFactory: InkSparkle.splashFactory,
       splashColor: primaryBurgundy.withValues(alpha: 0.08),
       highlightColor: primaryBurgundy.withValues(alpha: 0.04),

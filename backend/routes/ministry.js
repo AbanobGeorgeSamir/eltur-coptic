@@ -4,7 +4,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const mongoose = require('mongoose');
 const multer = require('multer');
-const { del: deleteBlob, head: headBlob, issueSignedToken, presignUrl } = require('@vercel/blob');
+const { del: deleteBlob, get: getBlob, head: headBlob, issueSignedToken, presignUrl } = require('@vercel/blob');
 const { handleUploadPresigned } = require('@vercel/blob/client');
 const User = require('../models/User');
 const Attendance = require('../models/Attendance');
@@ -29,7 +29,7 @@ const { egyptGovernorates, egyptPlacesByGovernorate, egyptCountryName, isHigherE
 const { validEmail, validPhone, normalizePhone, hasFourPartName } = require('../utils/validation');
 const { hashPassword } = require('../utils/passwords');
 const { roleLabelFor } = require('../utils/roleLabels');
-const { mediaUploadRateLimit, bulkWriteRateLimit } = require('../middleware/rateLimit');
+const { mediaUploadRateLimit, bulkWriteRateLimit, adminSearchRateLimit, mediaReadRateLimit, broadcastWriteRateLimit, pushTokenRateLimit } = require('../middleware/rateLimit');
 const {
     grades, gradeIds, gradeAdminRoles, isGradeAdminRole, normalizeGradeId, adminRoleForGrade, adminRoleMatchesGrade,
 } = require('../config/grades');
@@ -89,7 +89,7 @@ const requestOrigin = (req) => {
                 return parsed.origin;
             }
         } catch {
-            // Fall through to the deployment's trusted request host.
+
         }
     }
     if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
@@ -126,9 +126,7 @@ const meetingGroupAdminScope = (user) => isGlobalAdmin(user) ? {} : user?.meetin
     : { grade: user?.grade || '__invalid_grade__' };
 const applyAdminScope = (filter, user) => Object.assign(filter, adminScope(user));
 const moveMeetingGroupReferences = async (sourceId, targetId, session) => {
-    // These are all models with a direct MeetingGroup reference. Student-owned
-    // history (attendance, confession, quiz attempts, trip registrations) keeps
-    // its existing student/content ids when those records are moved.
+
     const scopedModels = [
         ['users', User],
         ['posts', MinistryPost],
@@ -288,7 +286,7 @@ const cairoDay = (value) => new Intl.DateTimeFormat('en-CA', {
 
 router.get('/grades', (req, res) => res.json({ data: grades }));
 
-router.get('/meeting-groups', async (req, res, next) => {
+router.get('/meeting-groups', auth, async (req, res, next) => {
     try {
         const grade = String(req.query.grade || '');
         if (!gradeIds.has(grade)) return res.status(422).json({ message: 'Choose a valid grade.' });
@@ -424,8 +422,7 @@ router.post('/admin/meeting-groups/:id/merge', auth, adminOnly, async (req, res,
             }
 
             const moved = await moveMeetingGroupReferences(source._id, target._id, session);
-            // Keep the source group as an inactive archive; never delete it or
-            // any linked records after the references have been transferred.
+
             source.isActive = false;
             await source.save({ session });
             result = {
@@ -447,7 +444,7 @@ router.post('/admin/meeting-groups/:id/merge', auth, adminOnly, async (req, res,
     }
 });
 
-router.get('/administrator-candidates', auth, async (req, res) => {
+router.get('/administrator-candidates', auth, adminSearchRateLimit, async (req, res) => {
     if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Public administrator access required.' });
     const query = String(req.query.q || '').trim();
     if (query.length > 100) return res.status(422).json({ message: 'Search text must be 100 characters or fewer.' });
@@ -935,10 +932,11 @@ router.post('/media/upload-session', auth, adminOnly, mediaUploadRateLimit, asyn
             maximumSizeInBytes: MAX_MEDIA_BYTES,
             validUntil,
         });
+        const blobAccess = process.env.BLOB_ACCESS === 'public' ? 'public' : 'private';
         const { presignedUrl } = await presignUrl(token, {
             operation: 'put',
             pathname: blobPath,
-            access: 'public',
+            access: blobAccess,
             allowedContentTypes: [contentType],
             maximumSizeInBytes: MAX_MEDIA_BYTES,
             validUntil,
@@ -1163,7 +1161,7 @@ const canAccessMediaAsset = async (user, asset) => {
     return { allowed: false, status: 403 };
 };
 
-router.get('/media/:id', auth, async (req, res, next) => {
+router.get('/media/:id', auth, mediaReadRateLimit, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'الصورة غير موجودة.' });
         const asset = await PhotoAsset.findById(req.params.id)
@@ -1180,14 +1178,31 @@ router.get('/media/:id', auth, async (req, res, next) => {
             if (!validBlobUrlForAsset(asset.blobUrl, asset)) {
                 return res.status(502).json({ message: 'Media could not be retrieved.' });
             }
-            const upstream = await fetch(asset.blobUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
-            if (!upstream.ok || !upstream.body) {
-                await upstream.body?.cancel().catch(() => {});
-                return res.status(502).json({ message: 'Media could not be retrieved.' });
+            let webStream = null;
+            let contentLength = null;
+            const blobAccess = process.env.BLOB_ACCESS === 'public' ? 'public' : 'private';
+            if (blobAccess === 'private' && (process.env.BLOB_READ_WRITE_TOKEN || process.env.VERCEL_OIDC_TOKEN)) {
+                try {
+                    const privateResult = await getBlob(asset.blobUrl, { access: 'private' });
+                    if (privateResult?.stream) {
+                        webStream = privateResult.stream;
+                        if (privateResult.blob?.size) contentLength = String(privateResult.blob.size);
+                    }
+                } catch {
+
+                }
+            }
+            if (!webStream) {
+                const upstream = await fetch(asset.blobUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+                if (!upstream.ok || !upstream.body) {
+                    await upstream.body?.cancel().catch(() => {});
+                    return res.status(502).json({ message: 'Media could not be retrieved.' });
+                }
+                webStream = upstream.body;
+                contentLength = upstream.headers.get('content-length');
             }
             const safeFilename = String(asset.filename || 'media').replace(/[\r\n"\\]/g, '_').slice(0, 120);
             const forceAttachment = req.query.download === '1' || asset.contentType === 'application/pdf';
-            const contentLength = upstream.headers.get('content-length');
             res.set({
                 'Content-Type': asset.contentType,
                 ...(contentLength ? { 'Content-Length': contentLength } : {}),
@@ -1196,7 +1211,7 @@ router.get('/media/:id', auth, async (req, res, next) => {
                 'Content-Disposition': `${forceAttachment ? 'attachment' : 'inline'}; filename="${safeFilename}"`,
             });
             try {
-                await pipeline(Readable.fromWeb(upstream.body), res);
+                await pipeline(Readable.fromWeb(webStream), res);
             } catch {
                 if (!res.headersSent) return res.status(502).json({ message: 'Media could not be retrieved.' });
                 res.destroy();
@@ -1276,7 +1291,7 @@ router.put('/daily-reading', auth, adminOnly, async (req, res, next) => {
     }
 });
 
-router.put('/featured-verse', auth, adminOnly, async (req, res, next) => {
+router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (req, res, next) => {
     if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Only the public administrator can edit the shared featured verse.' });
     try {
         const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
@@ -1404,24 +1419,24 @@ router.patch('/notification-preferences', auth, async (req, res, next) => {
     }
 });
 
-router.post('/push-token', auth, async (req, res, next) => {
+router.post('/push-token', auth, pushTokenRateLimit, async (req, res, next) => {
     if (req.user.role === 'student' && !req.user.assignedAdmin) {
         return res.status(403).json({ message: 'Account pending administrator approval.' });
     }
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
-    if (!/^[\w:-]{20,512}$/.test(token)) {
+    if (!/^[A-Za-z0-9:_-]{64,512}$/.test(token)) {
         return res.status(422).json({ message: 'A valid phone notification token is required.' });
     }
     try {
-        await User.updateMany({ pushTokens: token }, { $pull: { pushTokens: token } });
-        await User.updateOne({ _id: req.user._id }, { $push: { pushTokens: { $each: [token], $slice: -10 } } });
+        await User.updateOne({ _id: req.user._id }, { $pull: { pushTokens: token } });
+        await User.updateOne({ _id: req.user._id }, { $push: { pushTokens: { $each: [token], $slice: -5 } } });
         return res.json({ message: 'Phone notifications are enabled for this device.' });
     } catch (error) {
         return next(error);
     }
 });
 
-router.delete('/push-token', auth, async (req, res, next) => {
+router.delete('/push-token', auth, pushTokenRateLimit, async (req, res, next) => {
     const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
     if (!token || token.length > 4096) {
         return res.status(422).json({ message: 'A valid phone notification token is required.' });
@@ -1434,24 +1449,24 @@ router.delete('/push-token', auth, async (req, res, next) => {
     }
 });
 
-router.post('/push-fid', auth, async (req, res, next) => {
+router.post('/push-fid', auth, pushTokenRateLimit, async (req, res, next) => {
     if (req.user.role === 'student' && !req.user.assignedAdmin) {
         return res.status(403).json({ message: 'Account pending administrator approval.' });
     }
     const fid = typeof req.body?.fid === 'string' ? req.body.fid.trim() : '';
-    if (!/^[\w:-]{20,512}$/.test(fid)) {
+    if (!/^[A-Za-z0-9:_-]{20,512}$/.test(fid)) {
         return res.status(422).json({ message: 'A valid phone notification installation ID is required.' });
     }
     try {
-        await User.updateMany({ pushFids: fid }, { $pull: { pushFids: fid } });
-        await User.updateOne({ _id: req.user._id }, { $push: { pushFids: { $each: [fid], $slice: -10 } } });
+        await User.updateOne({ _id: req.user._id }, { $pull: { pushFids: fid } });
+        await User.updateOne({ _id: req.user._id }, { $push: { pushFids: { $each: [fid], $slice: -5 } } });
         return res.json({ message: 'Phone notifications are enabled for this device.' });
     } catch (error) {
         return next(error);
     }
 });
 
-router.delete('/push-fid', auth, async (req, res, next) => {
+router.delete('/push-fid', auth, pushTokenRateLimit, async (req, res, next) => {
     const fid = typeof req.body?.fid === 'string' ? req.body.fid.trim() : '';
     if (!fid || fid.length > 4096) {
         return res.status(422).json({ message: 'A valid phone notification installation ID is required.' });
@@ -2390,38 +2405,58 @@ router.get('/attendance', auth, async (req, res, next) => {
         if (requestedStudentId && accessibleIds && !accessibleIds.some((id) => String(id) === requestedStudentId)) {
             return res.json({ data: [], pagination: { page, limit, hasMore: false } });
         }
-        const filter = requestedStudentId
-            ? { student: requestedStudentId }
-            : (accessibleIds ? { student: { $in: accessibleIds } } : {});
-        const rawRecords = await Attendance.find(filter)
-            .select('student admin date service status note updatedAt createdAt')
-            .populate('student', 'name username')
-            .sort({ date: -1, updatedAt: -1, createdAt: -1 })
-            .lean();
-        const deduped = [];
-        const seen = new Set();
-        for (const record of rawRecords) {
-            const studentKey = record.student && typeof record.student === 'object'
-                ? String(record.student._id || record.student.id || '')
-                : String(record.student || '');
-            const dayKey = record.date ? dateKeyFor(new Date(record.date)) : '';
-            const key = `${studentKey}:${dayKey}`;
-            if (!seen.has(key)) {
-                seen.add(key);
-                deduped.push({
-                    _id: record._id,
-                    student: record.student,
-                    admin: record.admin,
-                    date: record.date,
-                    service: CANONICAL_ATTENDANCE_SERVICE,
-                    status: record.status,
-                    note: record.note || '',
-                });
-            }
-        }
-        const start = (page - 1) * limit;
-        const pageRecords = deduped.slice(start, start + limit);
-        const hasMore = deduped.length > start + limit;
+        const matchFilter = requestedStudentId
+            ? { student: new mongoose.Types.ObjectId(requestedStudentId) }
+            : (accessibleIds
+                ? { student: { $in: accessibleIds.map((id) => new mongoose.Types.ObjectId(String(id))) } }
+                : {});
+        const skip = (page - 1) * limit;
+        const rows = await Attendance.aggregate([
+            { $match: matchFilter },
+            { $sort: { date: -1, updatedAt: -1, createdAt: -1 } },
+            {
+                $group: {
+                    _id: {
+                        student: '$student',
+                        day: { $dateToString: { format: '%Y-%m-%d', date: '$date', timezone: 'UTC' } },
+                    },
+                    doc: { $first: '$ROOT' },
+                },
+            },
+            { $replaceRoot: { newRoot: '$doc' } },
+            { $sort: { date: -1, updatedAt: -1, createdAt: -1 } },
+            { $skip: skip },
+            { $limit: limit + 1 },
+            {
+                $lookup: {
+                    from: User.collection.name,
+                    localField: 'student',
+                    foreignField: '_id',
+                    as: 'studentDoc',
+                    pipeline: [{ $project: { name: 1, username: 1 } }],
+                },
+            },
+            {
+                $project: {
+                    _id: 1,
+                    student: { $ifNull: [{ $arrayElemAt: ['$studentDoc', 0] }, '$student'] },
+                    admin: 1,
+                    date: 1,
+                    status: 1,
+                    note: { $ifNull: ['$note', ''] },
+                },
+            },
+        ]);
+        const hasMore = rows.length > limit;
+        const pageRecords = rows.slice(0, limit).map((record) => ({
+            _id: record._id,
+            student: record.student,
+            admin: record.admin,
+            date: record.date,
+            service: CANONICAL_ATTENDANCE_SERVICE,
+            status: record.status,
+            note: record.note || '',
+        }));
         return res.json({
             data: pageRecords,
             pagination: { page, limit, hasMore },

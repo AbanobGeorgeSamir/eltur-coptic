@@ -3,6 +3,7 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const cors = require('cors');
 const compression = require('compression');
+const mongoose = require('mongoose');
 const { connectDB, testConnection } = require('./config/db');
 const { isAllowedOrigin } = require('./config/origins');
 const authRoutes = require('./routes/auth');
@@ -18,6 +19,28 @@ app.set('trust proxy', Number.isInteger(configuredTrustProxy) && configuredTrust
     ? configuredTrustProxy
     : (process.env.VERCEL ? 1 : false));
 
+const redactSensitiveLog = (value) => String(value || '')
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s'"]+/gi, '[REDACTED_MONGO_URI]')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED_TOKEN]')
+    .replace(/(password|secret|token|cookie|authorization)=([^&\s]+)/gi, '$1=[REDACTED]');
+
+const logStructured = (level, event, details = {}) => {
+    const entry = {
+        timestamp: new Date().toISOString(),
+        level,
+        event,
+        ...details,
+    };
+    const serialized = JSON.stringify(entry);
+    if (level === 'error') {
+        console.error(serialized);
+    } else if (level === 'warn') {
+        console.warn(serialized);
+    } else {
+        console.log(serialized);
+    }
+};
+
 if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured.');
 }
@@ -28,7 +51,7 @@ if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && process.env
 if (process.env.NODE_ENV === 'production' || process.env.VERCEL) resolveEncryptionKey();
 
 if (process.env.VERCEL && !process.env.CRON_SECRET) {
-    console.warn('CRON_SECRET is not configured; scheduled maintenance routes will reject requests.');
+    logStructured('warn', 'config_warning', { message: 'CRON_SECRET is not configured; scheduled maintenance routes will reject requests.' });
 }
 
 app.use((req, res, next) => {
@@ -69,6 +92,15 @@ app.get('/', (req, res) => res.json({
     health: '/api/health',
 }));
 
+app.get('/health', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    return res.json({
+        status: 'ok',
+        service: 'eltor-coptic-api',
+        uptime: Math.floor(process.uptime()),
+    });
+});
+
 const ensureDatabaseConnection = async (req, res, next) => {
     try {
         await connectDB();
@@ -79,9 +111,6 @@ const ensureDatabaseConnection = async (req, res, next) => {
 };
 
 const dbFreeApiPaths = new Set(['/grades', '/contact', '/privacy-policy', '/mobile-app/download']);
-const redactSensitiveLog = (value) => String(value || '')
-    .replace(/mongodb(?:\+srv)?:\/\/[^\s'"]+/gi, '[REDACTED_MONGO_URI]')
-    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED_TOKEN]');
 
 const defaultJsonParser = express.json({ limit: '256kb' });
 app.use('/api', (req, res, next) => {
@@ -158,7 +187,7 @@ app.use((error, req, res, next) => {
             ? error.stack.split('\n').map((line) => line.trim()).filter(Boolean)
             : [];
         const topFrame = stackLines.find((line) => line.startsWith('at ')) || stackLines[1] || '';
-        console.error('Unhandled request error:', {
+        logStructured('error', 'unhandled_request_error', {
             name: error?.name || 'Error',
             code: error?.code,
             message: redactSensitiveLog(error?.message || ''),
@@ -187,11 +216,44 @@ app.use((error, req, res, next) => {
     });
 });
 
+const registerGracefulShutdown = (server) => {
+    let shuttingDown = false;
+    const shutdown = (signal) => {
+        if (shuttingDown) return;
+        shuttingDown = true;
+        logStructured('info', 'shutdown_started', { signal });
+        const forceTimer = setTimeout(() => {
+            logStructured('error', 'shutdown_forced_timeout', { signal });
+            process.exit(1);
+        }, 10_000);
+        forceTimer.unref();
+
+        server.close(async () => {
+            try {
+                if (mongoose.connection.readyState !== 0) {
+                    await mongoose.connection.close(false);
+                }
+                logStructured('info', 'shutdown_complete', { signal });
+                process.exit(0);
+            } catch (error) {
+                logStructured('error', 'shutdown_db_close_failed', {
+                    signal,
+                    message: redactSensitiveLog(error?.message || ''),
+                });
+                process.exit(1);
+            }
+        });
+    };
+
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
+};
+
 const startServer = async () => {
     await connectDB();
 
     if (process.env.VERCEL) {
-        console.log('MongoDB connected successfully.');
+        logStructured('info', 'db_connected', { runtime: 'vercel' });
         return app;
     }
 
@@ -200,20 +262,22 @@ const startServer = async () => {
         throw new Error('PORT must be a valid port number in backend/.env.');
     }
 
-    return app.listen(port, () => {
-        console.log('MongoDB connected successfully.');
-        console.log('Backend running at http://localhost:' + port);
+    const server = app.listen(port, () => {
+        logStructured('info', 'server_listening', { port });
     });
+    registerGracefulShutdown(server);
+    return server;
 };
 
 if (require.main === module) {
     startServer().catch((error) => {
-        console.error('Unable to start backend. Review server configuration and database availability.', error?.message || 'Unknown error');
+        logStructured('error', 'startup_failed', {
+            message: redactSensitiveLog(error?.message || 'Unknown error'),
+        });
         process.exit(1);
     });
 }
 
-// Vercel detects this callable Express application as a serverless function.
 module.exports = app;
 module.exports.default = app;
 module.exports.app = app;

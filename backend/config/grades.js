@@ -7,7 +7,6 @@ const grades = [
     { id: 'expatriates', label: 'مرحلة المغتربين', adminRole: 'secondary_admin' },
 ];
 
-// Keep the former primary id valid so existing accounts and their data remain usable.
 const legacyGradeIds = ['primary'];
 const activeGradeIds = new Set(grades.map(({ id }) => id));
 const gradeIds = new Set([...activeGradeIds, ...legacyGradeIds]);

@@ -121,7 +121,7 @@ class AuthService {
       await _secureStorage.write(key: _tokenKey, value: token);
       await prefs.remove(_tokenKey);
     } catch (_) {
-      // Keep the renewed token in memory if secure storage is temporarily unavailable.
+
     }
   }
 

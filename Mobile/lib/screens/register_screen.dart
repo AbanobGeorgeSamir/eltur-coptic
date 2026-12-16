@@ -267,7 +267,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // 1. Full Arabic Name (الاسم رباعي)
                 TextFormField(
                   controller: _fullNameArabicController,
                   autofillHints: const [AutofillHints.name],
@@ -286,7 +285,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 2 & 3. Username & Password
                 Column(
                   children: [
                     TextFormField(
@@ -338,7 +336,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 5. Father of Confession (اب الاعتراف)
                 DropdownButtonFormField<String>(
                   initialValue: _grade.isEmpty ? null : _grade,
                   isExpanded: true,
@@ -541,7 +538,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 8. Address (العنوان)
                 TextFormField(
                   controller: _addressController,
                   decoration: InputDecoration(
@@ -557,7 +553,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 9 & 10. Father's Name & Parent Phone
                 TextFormField(
                   controller: _fatherNameController,
                   onChanged: (_) => _fatherNameManuallyEdited = true,
@@ -581,7 +576,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Email address
                 Column(
                   children: [
                     TextFormField(
@@ -650,7 +644,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // 13 & 14. Birth Date & National ID
                 Column(
                   children: [
                     TextFormField(
@@ -706,7 +699,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // Gender & Is Deacon Switches
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(12.0),
@@ -746,7 +738,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Privacy Policy Consent Checkbox
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

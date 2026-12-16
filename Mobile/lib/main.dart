@@ -18,7 +18,7 @@ Future<void> _handleUnauthorizedSession() async {
     try {
       await ApiService.logout();
     } catch (_) {
-      // Continue to the sign-in screen even if local cleanup encounters an error.
+
     }
     final navigator = appNavigatorKey.currentState;
     if (navigator != null) {

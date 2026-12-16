@@ -20,9 +20,9 @@ export default function Navbar({ showToast, onRefresh }) {
       if (currentY < 60) {
         setVisible(true);
       } else if (currentY > lastScrollY.current + 5) {
-        setVisible(false); // scrolling down
+        setVisible(false);
       } else if (currentY < lastScrollY.current - 5) {
-        setVisible(true); // scrolling up
+        setVisible(true);
       }
       lastScrollY.current = currentY;
     };

@@ -6,7 +6,7 @@ const quizAttemptSchema = new mongoose.Schema({
     score: { type: Number, required: true, min: 0 },
     total: { type: Number, required: true, min: 1 },
     answers: { type: [Number], required: true },
-    // New attempts are uniquely indexed while legacy attempts remain readable.
+
     singleAttempt: { type: Boolean, default: true, select: false },
     submittedAt: { type: Date, default: Date.now },
 }, { timestamps: true });

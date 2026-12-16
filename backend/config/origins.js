@@ -21,8 +21,6 @@ const allowedOrigins = new Set([...productionOrigins, ...localOrigins, ...config
     .map(normalizeOrigin)
     .filter(Boolean));
 
-// Native and server-to-server requests do not need CORS. A missing Origin must
-// never turn into a wildcard CORS grant.
 const isAllowedOrigin = (origin) => Boolean(origin && allowedOrigins.has(origin));
 const isBrowserOrigin = (origin) => Boolean(origin && allowedOrigins.has(origin));
 const getRequestOrigin = (req) => {
@@ -36,16 +34,12 @@ const getRequestOrigin = (req) => {
 };
 
 const isBrowserRequest = (req) => {
-    // The web client calls the API through a same-origin hosting proxy. Some
-    // proxies strip Origin, Referer, and Fetch Metadata headers, so the client
-    // explicitly requests the HttpOnly cookie session transport.
+
     if (req.get('x-session-transport') === 'cookie') return true;
 
     const origin = getRequestOrigin(req);
     if (origin) return isBrowserOrigin(origin);
 
-    // Reverse proxies can omit Origin and Referer. Fetch Metadata is browser-set
-    // and lets same-site browser sessions retain their HttpOnly cookie flow.
     const site = req.get('sec-fetch-site');
     const mode = req.get('sec-fetch-mode');
     return ['same-origin', 'same-site'].includes(site)

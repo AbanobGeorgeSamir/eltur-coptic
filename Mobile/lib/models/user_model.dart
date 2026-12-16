@@ -19,7 +19,7 @@ class UserModel {
   final String email;
   final String interests;
   final String phone;
-  final String role; // admin, primary_admin, secondary_admin, student, parent
+  final String role;
   final String roleLabel;
   final String grade;
   final String academicYear;

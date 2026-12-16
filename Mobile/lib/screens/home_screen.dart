@@ -260,7 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     } catch (_) {
-      // A missing popup must not block the dashboard from loading.
+
     }
   }
 
@@ -1031,7 +1031,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ],
                                   ),
                                 ),
-                              // User Welcome Banner
+
                               Card(
                                 color: AppTheme.primaryBurgundy,
                                 child: Padding(
@@ -1381,7 +1381,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               _buildNewsHighlights(),
                               const SizedBox(height: 20),
 
-                              // Quick Access Services Grid
                               Text(
                                 'خدمات وأقسام التطبيق الكنسي:',
                                 style: TextStyle(
@@ -1558,15 +1557,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 24),
 
-                              // DYNAMIC ROLE DASHBOARD
                               if (user?.role == 'parent') ...[
-                                // Requirement 15: Parent Account Panel
+
                                 _buildParentPanel(),
                               ] else if (user?.role == 'student') ...[
-                                // Student Panel
+
                                 _buildStudentPanel(),
                               ] else if (isAdminRole(user?.role)) ...[
-                                // Servant / Admin Panel (Requirement 1 & 3)
+
                                 _buildServantAdminPanel(),
                               ],
                             ],
@@ -1936,7 +1934,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Parent Dashboard View (Requirement 15)
   Widget _buildParentPanel() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accentColor = Theme.of(context).colorScheme.primary;
@@ -2010,7 +2007,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }),
 
-            // Last Confession of the first child
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(
@@ -2030,7 +2026,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Child Attendance Log
             const SizedBox(height: 8),
             Text(
               'آخر سجلات حضور ${_childStudent?.name ?? "المخدوم"}:',
@@ -2083,7 +2078,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Student Dashboard View
   Widget _buildStudentPanel() {
     return Card(
       child: Padding(
@@ -2127,7 +2121,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Servant / Admin Dashboard View (Requirement 1 & 3)
   Widget _buildServantAdminPanel() {
     return Card(
       child: Padding(

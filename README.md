@@ -1,158 +1,99 @@
 # El Tur Coptic
 
-Ministry management platform with a React web app, a Flutter mobile app and a shared Express and MongoDB REST API. It organizes students into study groups and gives each group's administrators their own scoped view of content, activities, attendance, tasks and quizzes.
+Ministry management platform with a React web app, a Flutter mobile app, and a shared Express and MongoDB REST API. It organizes students into six study groups and gives each group's administrators a scoped view of content, activities, attendance, tasks, and quizzes.
 
-**[Live site](https://eltur-coptic.vercel.app)** · **[API health](https://eltur-coptic-api-server.vercel.app/api/health)**
-
-[![CI](https://github.com/AbanobGeorgeSamir/eltur-coptic/actions/workflows/ci.yml/badge.svg)](https://github.com/AbanobGeorgeSamir/eltur-coptic/actions/workflows/ci.yml)
-![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
-![Express](https://img.shields.io/badge/Express-000000?style=flat-square&logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](LICENSE)
-
+Live web app: https://eltur-coptic.vercel.app
+API health check: https://eltur-coptic-api-server.vercel.app/api/health
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    Web["React web app<br/>(Vite)"] --> API
-    Mobile["Flutter mobile app"] --> API
-    API["Express REST API<br/>(JWT auth, role checks)"] --> DB[("MongoDB")]
-    API --> Blob["Vercel Blob<br/>(media uploads)"]
-    API --> FCM["Firebase<br/>(push notifications)"]
-```
+- `backend/`: Express 5 REST API, 14 Mongoose models, JWT + HttpOnly cookie sessions, AES-256-GCM field encryption, Vercel Blob media uploads, Firebase Cloud Messaging push alerts, backup/restore scripts, and test suites.
+- `frontend/`: React 19 + Vite 8 + Tailwind CSS 4 web client with build-time SSR prerendering, PDF.js Agpeya reader, Bible reader, Synaxarium calendar, and admin dashboards.
+- `Mobile/`: Flutter mobile client (Android, iOS, Web, Windows, Linux, macOS) sharing the same REST API, Bible data, Synaxarium calendar, Agpeya and Gospel PDFs, and Firebase push notifications.
+- `shared/`: Single source of truth for registration options (`registration-options.json`) synced across backend, web, and mobile.
+- `scripts/`: Utility scripts including `sync-registration-options.mjs`.
 
-Both clients use the same API. Database credentials and secrets stay in the backend and are never shipped inside a client.
+## Prerequisites
 
-## Features
+- Node.js 24.x LTS (or newer)
+- MongoDB database (Atlas or local MongoDB with TLS in production)
+- Flutter SDK 3.x (for the mobile app)
 
-- **Study groups and roles:** students register into one of six study groups. A public administrator manages everything, while stage administrators only see and manage their own group. These limits are enforced in backend queries and write checks, not only in the navigation.
-- **Learning content:** quizzes with attempts, tasks, daily readings, a featured verse, a Bible reader, a prayer book reader and a liturgy schedule.
-- **Activities:** attendance tracking, trips and registrations, a photo gallery and newsletters.
-- **Notifications:** push notifications through Firebase on mobile.
-- **Dashboards:** administrator and group-leader views on web and mobile.
-- **Public pages** are prerendered at build time for faster loading and better search indexing.
+## Environment Setup
 
-## Tech Stack
+1. Backend environment (`backend/.env`):
+   Copy `backend/.env.example` to `backend/.env` and set:
+   - `MONGODB_URI`: MongoDB connection string
+   - `DB_NAME`: Database name (`eltor_coptic`)
+   - `JWT_SECRET`: Random secret, at least 32 characters
+   - `FIELD_ENCRYPTION_KEY`: 32-byte hex (64 chars) or base64 key for AES-256-GCM field encryption
+   - `RATE_LIMIT_SECRET`: Random secret for rate-limit key hashing
+   - `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_HOST`: Vercel Blob upload credentials
+   - `FRONTEND_URL` and `CLIENT_ORIGIN`: Allowed web origins
+   - `CRON_SECRET`: Secret for scheduled maintenance routes
+   - `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON`: Optional Firebase Admin push credentials
+   - `PORT` and `NODE_ENV`: Local port (default `8000`) and environment
 
-| Layer | Technologies |
-| --- | --- |
-| Web | React, Vite, React Router, Vercel Blob, PDF.js |
-| Mobile | Flutter, Firebase Cloud Messaging |
-| API | Node.js 24, Express, Mongoose, JSON Web Tokens, Multer, Firebase Admin |
-| Database | MongoDB (14 Mongoose models) |
-| Hosting | Vercel (web and API as separate projects) |
+2. Frontend environment (`frontend/.env`):
+   Copy `frontend/.env.example` to `frontend/.env`:
+   - `VITE_API_URL`: `http://localhost:8000/api` for local dev (leave unset in Vercel production so `/api` stays same-origin)
+   - `VITE_SITE_URL`: Public canonical site URL (`https://eltur-coptic.vercel.app`)
 
-## Project Structure
-
-```text
-backend/    Express API: routes, models, middleware, services, scripts, tests
-frontend/   React web client (Vite)
-Mobile/     Flutter mobile client
-shared/     Shared registration options used by web and mobile
-scripts/    Tooling, including registration option sync
-```
-
-## Getting Started
-
-**Requirements:** Node.js 24.x LTS, a MongoDB database and, for mobile, the Flutter SDK.
-
-1. Configure the backend:
-
-   ```bash
-   cp backend/.env.example backend/.env
-   ```
-
-   | Variable | Description |
-   | --- | --- |
-   | `MONGODB_URI` | MongoDB connection string |
-   | `DB_NAME` | Database name (`eltor_coptic`) |
-   | `JWT_SECRET` | Strong random secret, at least 32 characters |
-   | `FIELD_ENCRYPTION_KEY` | Required in production: 32-byte hex (64 chars) or base64 key for AES-256-GCM field encryption (e.g. `nationalId`) |
-   | `RATE_LIMIT_SECRET` | Required in production: strong secret used for rate-limiting key hashing/signing |
-   | `BLOB_READ_WRITE_TOKEN` | Required in production: Vercel Blob read/write token for media uploads |
-   | `BLOB_STORE_HOST` | Required in production: allowed Vercel Blob store hostname for uploaded media |
-   | `FRONTEND_URL`, `CLIENT_ORIGIN` | Allowed frontend origins |
-   | `PORT`, `NODE_ENV` | Server port and environment |
-
-2. Configure the web client. `VITE_API_URL` is public configuration, not a database string:
-
-   ```bash
-   cp frontend/.env.example frontend/.env
-   # set VITE_API_URL=http://localhost:8000/api
-   ```
-
-3. Start the API and the web app in separate terminals:
-
-   ```bash
-   cd backend && npm ci && npm start
-   ```
-
-   ```bash
-   cd frontend && npm ci && npm run dev
-   ```
-
-4. Check the API at `http://localhost:8000/api/health`. It should return `{"status":"ok","database":"mongodb"}`.
-
-### Mobile app
-
-The Flutter source is in `Mobile/`. By default it connects to the production API. Override it at build time:
+## Install Dependencies
 
 ```bash
-cd Mobile
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api   # Android emulator
-flutter build apk                                                   # production Android package
+cd backend && npm ci
+cd ../frontend && npm ci
+cd ../Mobile && flutter pub get
 ```
 
-See [`Mobile/README.md`](Mobile/README.md) for details.
-
-## Roles and Study Groups
-
-Students pick one of six study groups at registration: primary grades 1–3, primary grades 4–6, preparatory, secondary, university or expatriates. Content, activities, attendance, tasks and quiz results are filtered by study group and, where configured, by meeting group.
-
-- The `admin` role is the public administrator and can manage all groups.
-- Stage administrators are assigned by the public administrator and can only see and manage data inside their assigned group.
-- New content created by a stage administrator is automatically scoped to that group. Older content without an audience stays hidden from students until the public administrator reviews it.
-
-## Testing
+## Database Checks and Migrations
 
 ```bash
-cd backend && npm test                      # syntax checks + Node test runner
-cd frontend && npm test && npm run lint && npm run build
+cd backend
+npm run check:db
+npm run migrate:pending-media-cleanup
+node scripts/migrate-admin-roles.js
 ```
 
-The backend tests cover authentication and sessions, registration rules, validation, rate limiting, security headers and notifications. The frontend tests check that web and mobile share the same study choices, residence options and liturgical data. GitHub Actions runs all of them, plus lint and build, on every push and pull request.
+## Run Locally
 
-## Deployment
+Start the API server:
 
-| Component | Production URL |
-| --- | --- |
-| Web app (React) | [eltur-coptic.vercel.app](https://eltur-coptic.vercel.app) |
-| REST API (Express) | [eltur-coptic-api-server.vercel.app](https://eltur-coptic-api-server.vercel.app/api/health) |
+```bash
+cd backend && npm run dev
+```
 
-Use two Vercel projects connected to this repository.
+Start the web client in a second terminal:
 
-| Project | Root Directory | Notes |
-| --- | --- | --- |
-| Web frontend | `frontend` | Build `npm run build`, output `dist`. Leave `VITE_API_URL` unset in production so `/api` stays same-origin and secure cookies work. Set `VITE_SITE_URL` for canonical links and the sitemap. |
-| API backend | `backend` | Set `MONGODB_URI`, `DB_NAME`, `JWT_SECRET`, `FIELD_ENCRYPTION_KEY`, `RATE_LIMIT_SECRET`, `BLOB_READ_WRITE_TOKEN`, `BLOB_STORE_HOST`, `CRON_SECRET`, `FRONTEND_URL` and `CLIENT_ORIGIN`. Add `FIREBASE_PROJECT_ID` and `FIREBASE_SERVICE_ACCOUNT_JSON` for immediate push alerts. |
+```bash
+cd frontend && npm run dev
+```
 
-Keep `MONGODB_URI` and `JWT_SECRET` only in the backend project's environment variables. Build the mobile app separately from `Mobile/`.
+Run the Flutter mobile app against the local API:
 
-## Documentation
+```bash
+cd Mobile && flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
 
-- [`backend/README.md`](backend/README.md): API routes, account setup and production data handling
-- [`backend/DATABASE_BACKUP.md`](backend/DATABASE_BACKUP.md): encrypted database backup and isolated restore procedure
+Health endpoints:
+- `GET http://localhost:8000/health` (lightweight liveness check)
+- `GET http://localhost:8000/api/health` (MongoDB readiness check)
+
+## Test and Audit
+
+```bash
+cd backend && npm test
+cd ../frontend && npm test && npm run lint
+cd ../Mobile && flutter analyze && flutter test
+```
+
+## Production Build and Deployment
+
+- Backend (`backend/`): Deploy to Vercel with root directory `backend` (`backend/vercel.json`) or run `npm start` on Node with graceful `SIGTERM`/`SIGINT` shutdown.
+- Frontend (`frontend/`): Build with `cd frontend && npm run build` (outputs `dist/` with prerendered public routes, `robots.txt`, and `sitemap.xml`). Deploy to Vercel with root directory `frontend` (`frontend/vercel.json`).
+- Mobile (`Mobile/`): Build release Android package with `cd Mobile && flutter build apk --release`.
 
 ## License
 
-Released under the [MIT License](LICENSE).
-
-## Author
-
-**Abanoub George Samir** · Junior Full-Stack Developer · [Portfolio](https://devabanoubgeorge.vercel.app) · [LinkedIn](https://www.linkedin.com/in/abanob-george-samir) · [GitHub](https://github.com/AbanobGeorgeSamir)
+MIT License. See `LICENSE`.

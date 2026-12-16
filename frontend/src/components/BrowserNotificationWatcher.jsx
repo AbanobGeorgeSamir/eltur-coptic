@@ -40,12 +40,12 @@ export default function BrowserNotificationWatcher({ userId }) {
               tag: id,
             });
           } catch {
-            // Browser notification permission can change while the app is open.
+
           }
         }
         if (id) latestId = id;
       } catch {
-        // Retry on the next interval while keeping the current page available.
+
       }
     };
 
@@ -60,7 +60,7 @@ export default function BrowserNotificationWatcher({ userId }) {
           latestId = notificationId(items[0]);
         }
       } catch {
-        // Retry on the next interval while keeping the current page available.
+
       }
       if (active) {
         timer = window.setInterval(poll, 60_000);

@@ -6,6 +6,7 @@ let messagingClient;
 let missingConfigLatched = false;
 
 function getMessagingClient() {
+    if (process.env.NODE_ENV === 'test' && process.env.ENABLE_FCM_IN_TEST !== 'true') return null;
     if (messagingClient) return messagingClient;
     if (missingConfigLatched) return null;
 

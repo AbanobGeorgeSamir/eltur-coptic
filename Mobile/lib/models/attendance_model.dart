@@ -4,7 +4,7 @@ class AttendanceModel {
   final String adminId;
   final String date;
   final String service;
-  final String status; // present, absent, excused
+  final String status;
   final String note;
 
   AttendanceModel({

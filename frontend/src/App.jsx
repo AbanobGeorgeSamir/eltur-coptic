@@ -39,6 +39,7 @@ const AdminAccess = lazy(() => import('./pages/AdminAccess'));
 const FatherDashboard = lazy(() => import('./pages/FatherDashboard'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Newsletters = lazy(() => import('./pages/Newsletters'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 function LoadingPage() {
   return (
@@ -112,7 +113,7 @@ function ProtectedLayout({ showToast }) {
 
 function RootPage({ showToast }) {
   const { user, ready } = useAuth();
-  // Keep the server-rendered public landing page visible while session state loads.
+
   if (!ready) return <PublicHome />;
   if (!user) return <><Seo title="كنيسة موسى النبي ومارمرقس الرسول | الخدمات الكنسية ومدارس الأحد" description="بوابة كنيسة موسى النبي ومارمرقس الرسول بطور سيناء: صلوات الأجبية، قراءة الكتاب المقدس، مدارس الأحد، وخدمات الكنيسة." indexable /><PublicHome /></>;
   return (
@@ -165,7 +166,7 @@ export function AppRoutes({ showToast, serverPages = null }) {
             <Route path="/admin-access" element={only('admin', <AdminAccess showToast={showToast} />)} />
             <Route path="/father-dashboard" element={only('parent', <FatherDashboard showToast={showToast} />)} />
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </>

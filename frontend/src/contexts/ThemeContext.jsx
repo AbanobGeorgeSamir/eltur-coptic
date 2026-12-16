@@ -9,7 +9,7 @@ const readTheme = () => {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {
-    // fallback
+
   }
   if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'light') {
     return 'light';
@@ -58,7 +58,7 @@ export function ThemeProvider({ children }) {
       try {
         localStorage.setItem(STORAGE_KEY, next);
       } catch {
-        // The live theme still applies when storage is unavailable.
+
       }
       return next;
     });

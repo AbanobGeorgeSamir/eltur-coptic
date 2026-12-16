@@ -65,7 +65,6 @@ export default function Sidebar() {
   const isStudent = user?.role === 'student';
   const isParent = user?.role === 'parent';
 
-  // Section title based on role
   const sectionLabel = isGlobalAdmin
     ? 'الإدارة العامة'
     : isStageAdmin
@@ -154,13 +153,11 @@ export default function Sidebar() {
 
   const links = isParent ? parentLinks : isStudent ? studentLinks : adminLinks;
 
-  // Split links for compact horizontal subnav: first 4 visible, rest under "المزيد"
   const primaryLinks = links.slice(0, 4);
   const secondaryLinks = links.slice(4);
 
   const closeMore = useCallback(() => setMoreOpen(false), []);
 
-  // Close "more" popover on navigation
   useEffect(() => {
     setMoreOpen(false);
   }, [location.pathname]);

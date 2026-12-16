@@ -140,7 +140,7 @@ const completeRegistration = async (req, res, role) => {
             : 'Registration successful.';
         return respondWithSession(req, res, 201, message, user);
     } catch (error) {
-        if (error?.code === 11000) return res.status(409).json({ message: 'Name, email, or phone is already registered.' });
+        if (error?.code === 11000) return res.status(409).json({ message: 'Registration could not be completed with the provided details.' });
         throw error;
     }
 };
@@ -340,7 +340,7 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
             changes.name = normalizedName;
         }
         if (req.user.role === 'parent' && changes.phone && changes.phone !== req.user.phone) {
-            // A changed guardian phone needs fresh administrator approval before it can read linked student records.
+
             changes.parentApprovedStudentIds = [];
         }
         if (changes.birthDate !== undefined) {
@@ -360,8 +360,25 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
             }
             changes[field] = normalized || '';
         }
+        const nextEmail = req.body?.email !== undefined ? (changes.email || '') : (req.user.email || '');
+        const emailChanged = req.body?.email !== undefined && nextEmail !== (req.user.email || '');
+        const phoneChanged = changes.phone !== undefined && changes.phone !== (req.user.phone || '');
+        const contactChanged = emailChanged || phoneChanged;
+
+        if (contactChanged) {
+            const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+            if (!currentPassword) {
+                return res.status(401).json({ message: 'Please enter your current password to change your email or phone number.' });
+            }
+            const accountWithPassword = await User.findById(req.user._id).select('+password');
+            if (!accountWithPassword || !(await verifyPassword(currentPassword, accountWithPassword.password))) {
+                return res.status(401).json({ message: 'Current password is incorrect.' });
+            }
+        }
+
         const update = { $set: changes };
         if (req.body?.email !== undefined && !changes.email) update.$unset = { email: 1 };
+        if (contactChanged) update.$inc = { sessionVersion: 1 };
         if (Object.keys(changes).length === 0 && !update.$unset) {
             return res.status(200).json({ message: 'Profile updated.', user: sanitizeUser(req.user) });
         }
@@ -375,6 +392,9 @@ router.patch('/users/me', auth, sensitiveAuthRateLimit, async (req, res, next) =
                 { role: 'parent', parentApprovedStudentIds: req.user._id },
                 { $pull: { parentApprovedStudentIds: req.user._id } },
             );
+        }
+        if (contactChanged) {
+            return respondWithSession(req, res, 200, 'Profile updated.', user);
         }
         return res.json({ message: 'Profile updated.', user: sanitizeUser(user) });
     } catch (error) {

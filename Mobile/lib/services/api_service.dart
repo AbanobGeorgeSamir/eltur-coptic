@@ -46,7 +46,6 @@ class ApiService {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  // Reuse connections across requests made by different screens.
   static http.Client _client = http.Client();
   static const String _productionBaseUrl =
       'https://eltur-coptic-api-server.vercel.app/api';
@@ -461,7 +460,7 @@ class ApiService {
         try {
           await unregisterPushFid(pushFid);
         } catch (_) {
-          // Continue logout even when the notification API is unreachable.
+
         }
       }
       await _request(
@@ -472,7 +471,7 @@ class ApiService {
         allowRetry: false,
       );
     } catch (_) {
-      // Clear the local session even if the server cannot be reached.
+
     } finally {
       suppressUnauthorizedCallback = previousSuppress;
       await AuthService.logout();
@@ -1100,7 +1099,6 @@ class ApiService {
     }
     throw Exception('تعذر رفع الملف المحدد.');
   }
-
 
   static bool isProtectedMediaUrl(String url) {
     final uri = Uri.tryParse(url.trim());

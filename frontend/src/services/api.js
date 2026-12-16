@@ -2,9 +2,7 @@ const isProd = Boolean(import.meta.env?.PROD);
 const defaultApiUrl = isProd
   ? '/api'
   : 'http://localhost:8000/api';
-// Production browser sessions use an HttpOnly cookie. Keep API calls on the
-// site origin so the browser stores and sends that cookie through Vercel's
-// /api rewrite, even if a stale VITE_API_URL is set in the build environment.
+
 const API_URL = (isProd ? defaultApiUrl : (import.meta.env?.VITE_API_URL || defaultApiUrl)).replace(/\/+$/, '');
 const TOKEN_KEY = 'eltor_coptic_token';
 

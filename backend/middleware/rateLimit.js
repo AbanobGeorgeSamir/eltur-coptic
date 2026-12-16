@@ -33,7 +33,7 @@ const incrementDistributedBucket = async (name, key, now, windowMs) => {
         ).lean();
         return { count: entry.count, resetAt: start + windowMs };
     } catch (error) {
-        // Concurrent first requests can race to upsert the same bucket.
+
         if (error?.code !== 11000) throw error;
         const entry = await RateLimitBucket.findOneAndUpdate(
             { _id: bucketKey },
@@ -133,7 +133,8 @@ const loginAccountLimiter = createRateLimiter({
             ? req.body.name
             : (typeof req.body?.username === 'string' ? req.body.username : '');
         const identifier = rawIdentifier.trim().replace(/\s+/g, ' ').toLowerCase();
-        return `account:${crypto.createHmac('sha256', getRateLimitSecret()).update(identifier).digest('hex')}`;
+        const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+        return `account:${crypto.createHmac('sha256', getRateLimitSecret()).update(`${clientIp}:${identifier}`).digest('hex')}`;
     },
     message: 'Too many login attempts for this account. Wait a while and try again.',
 });
@@ -185,6 +186,38 @@ const bulkWriteRateLimit = createRateLimiter({
     message: 'Too many bulk updates. Wait a while and try again.',
 });
 
+const adminSearchRateLimit = createRateLimiter({
+    name: 'admin-search',
+    limit: 30,
+    windowMs: 60_000,
+    keyFor: (req) => `admin-search:${req.user?._id || req.ip || 'unknown'}`,
+    message: 'Too many search requests. Wait a moment and try again.',
+});
+
+const mediaReadRateLimit = createRateLimiter({
+    name: 'media-read',
+    limit: 60,
+    windowMs: 60_000,
+    keyFor: (req) => `media-read:${req.user?._id || req.ip || 'unknown'}`,
+    message: 'Too many media requests. Wait a moment and try again.',
+});
+
+const broadcastWriteRateLimit = createRateLimiter({
+    name: 'broadcast-write',
+    limit: 10,
+    windowMs: 15 * 60_000,
+    keyFor: (req) => `broadcast:${req.user?._id || req.ip || 'unknown'}`,
+    message: 'Too many broadcast updates. Wait a while and try again.',
+});
+
+const pushTokenRateLimit = createRateLimiter({
+    name: 'push-token',
+    limit: 10,
+    windowMs: 15 * 60_000,
+    keyFor: (req) => `push-token:${req.user?._id || req.ip || 'unknown'}`,
+    message: 'Too many notification token updates. Wait a while and try again.',
+});
+
 module.exports = {
     apiRateLimit,
     loginRateLimit,
@@ -193,5 +226,9 @@ module.exports = {
     registrationRateLimit,
     mediaUploadRateLimit,
     bulkWriteRateLimit,
+    adminSearchRateLimit,
+    mediaReadRateLimit,
+    broadcastWriteRateLimit,
+    pushTokenRateLimit,
     createRateLimiter,
 };

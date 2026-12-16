@@ -165,7 +165,6 @@ body {
   display: none;
 }
 
-/* ── Light theme support ── */
 html[data-theme="light"] {
   color-scheme: light;
 }

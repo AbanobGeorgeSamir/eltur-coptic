@@ -56,8 +56,6 @@ export function resolveSafeMediaUrl(value, apiBaseUrl, pageOrigin) {
 
     if (mediaUrl.protocol === 'blob:' && mediaUrl.origin === pageUrl.origin) return mediaUrl;
 
-    // Older uploads could have been stored with an HTTP API URL behind a
-    // reverse proxy. Upgrade only the known API host when viewed on HTTPS.
     if (mediaUrl.protocol === 'http:'
       && pageUrl.protocol === 'https:'
       && trustedApiHosts.has(mediaUrl.hostname.toLowerCase())) {

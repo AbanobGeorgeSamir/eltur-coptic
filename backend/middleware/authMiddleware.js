@@ -36,7 +36,7 @@ const authMiddleware = async (req, res, next) => {
             authenticatedWithBearer = token === bearerToken && Boolean(bearerToken) && !authenticatedWithCookie;
             break;
         } catch {
-            // An expired bearer token should not hide a valid browser session cookie.
+
         }
     }
 

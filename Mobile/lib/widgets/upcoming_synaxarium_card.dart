@@ -440,7 +440,6 @@ class _SynaxariumPalette {
       );
     }
 
-    // Keep the established light reading palette unchanged.
     return const _SynaxariumPalette(
       paper: Color(0xFFFFFAF0),
       border: Color(0xFFEADFCB),

@@ -118,8 +118,6 @@ async function main() {
     decipher.setAuthTag(tag);
     key.fill(0);
 
-    // Decrypt and verify the AES-256-GCM authentication tag completely to a temp
-    // file before inserting any records into MongoDB.
     const privateTempDir = process.platform === 'win32' && process.env.LOCALAPPDATA
         ? path.join(process.env.LOCALAPPDATA, 'EltorCoptic', 'tmp')
         : path.join(os.tmpdir(), 'eltor-coptic-restore-tmp');
@@ -127,14 +125,14 @@ async function main() {
     try {
         fs.chmodSync(privateTempDir, 0o700);
     } catch {
-        // chmod is a no-op or restricted on some platforms.
+
     }
     const verifiedTempPath = path.join(privateTempDir, `eltor_restore_${randomUUID()}.ndjson`);
     const cleanupTempFile = () => {
         try {
             fs.rmSync(verifiedTempPath, { force: true });
         } catch {
-            // Best-effort cleanup on signal termination.
+
         }
     };
     const onSignal = (signal) => {

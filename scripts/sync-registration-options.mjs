@@ -15,7 +15,7 @@ const placesMap = Object.entries(options.egyptPlacesByGovernorate)
   .map(([governorate, places]) => `  ${dartString(governorate)}: [\n${dartList(places, dartString)}\n  ],`)
   .join('\n');
 const higherEducationGrades = (options.higherEducationGrades || []).map(dartString).join(', ');
-const output = `// Generated from shared/registration-options.json. Do not edit by hand.\n\nconst String egyptCountryCode = ${dartString(options.egyptCountryCode)};\nconst String egyptCountryName = ${dartString(options.egyptCountryName)};\nconst List<String> egyptGovernorates = [\n${dartList(options.egyptGovernorates, dartString)}\n];\nconst Map<String, List<String>> egyptPlacesByGovernorate = {\n${placesMap}\n};\n\nconst Set<String> higherEducationGrades = {${higherEducationGrades}};\nbool isHigherEducationGrade(String grade) => higherEducationGrades.contains(grade);\n`;
+const output = `const String egyptCountryCode = ${dartString(options.egyptCountryCode)};\nconst String egyptCountryName = ${dartString(options.egyptCountryName)};\nconst List<String> egyptGovernorates = [\n${dartList(options.egyptGovernorates, dartString)}\n];\nconst Map<String, List<String>> egyptPlacesByGovernorate = {\n${placesMap}\n};\n\nconst Set<String> higherEducationGrades = {${higherEducationGrades}};\nbool isHigherEducationGrade(String grade) => higherEducationGrades.contains(grade);\n`;
 
 if (process.argv.includes('--check')) {
   const current = fs.existsSync(dartPath) ? fs.readFileSync(dartPath, 'utf8') : '';

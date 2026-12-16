@@ -4,7 +4,6 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
 const projectRoot = fileURLToPath(new URL('.', import.meta.url))
 
 export default defineConfig({

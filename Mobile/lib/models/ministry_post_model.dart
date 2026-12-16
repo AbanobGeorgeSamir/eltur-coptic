@@ -2,7 +2,7 @@ class MinistryPostModel {
   static const _productionApiHost = 'eltur-coptic-api-server.vercel.app';
 
   final String id;
-  final String type; // post, event, trip, announcement
+  final String type;
   final String title;
   final String body;
   final String mediaUrl;

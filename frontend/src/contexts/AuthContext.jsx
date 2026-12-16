@@ -10,7 +10,7 @@ const removeStorage = (key) => {
   try {
     localStorage.removeItem(key);
   } catch {
-    // The live in-memory session still works when storage is unavailable.
+
   }
 };
 
@@ -19,7 +19,7 @@ const notifyAuthChange = (hasSession) => {
     if (hasSession) localStorage.setItem(USER_KEY, String(Date.now()));
     else localStorage.removeItem(USER_KEY);
   } catch {
-    // The live in-memory session still works when storage is unavailable.
+
   }
 };
 
@@ -46,8 +46,7 @@ export function AuthProvider({ children }) {
       notifyAuthChange(Boolean(currentUser));
     } catch (error) {
       if (error?.name === 'AbortError') return;
-      // /auth/me returns 403 for a disabled account. Treat that as an invalid
-      // session so stale state cannot keep the account in the app.
+
       if (version === authVersion.current && [401, 403].includes(error?.status)) {
         invalidateMeetingGroupsCache();
         removeStorage(TOKEN_KEY);
@@ -106,7 +105,7 @@ export function AuthProvider({ children }) {
   const saveSession = useCallback((session) => {
     authVersion.current += 1;
     invalidateMeetingGroupsCache();
-    // Browser authentication is carried by the HttpOnly session cookie.
+
     removeStorage(TOKEN_KEY);
     notifyAuthChange(Boolean(session?.user));
     setUserState(session.user);
@@ -123,12 +122,11 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     authVersion.current += 1;
     invalidateMeetingGroupsCache();
-    // Clear the cookie before the next login so a late logout response cannot
-    // remove the new session cookie.
+
     try {
       await api.logout();
     } catch {
-      // Still clear local state if the API is temporarily unavailable.
+
     }
     removeStorage(TOKEN_KEY);
     removeStorage(USER_KEY);

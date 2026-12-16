@@ -111,7 +111,6 @@ export async function uploadMediaFile(file, requestedName = '') {
       throw error;
     }
 
-    // Small uploads can still be stored by the API while Blob is not connected.
     const body = new FormData();
     body.append('file', selected, filename);
     const response = await request('/media', {
@@ -126,8 +125,6 @@ export async function uploadMediaFile(file, requestedName = '') {
     return safeUrl.href;
   }
 
-  // The API has already issued a narrowly scoped, short-lived PUT URL. Upload
-  // directly to Blob instead of asking the browser SDK to mint a second URL.
   let uploadUrl;
   try {
     uploadUrl = new URL(session.uploadUrl);

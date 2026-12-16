@@ -13,7 +13,6 @@ test('passwords must use the salted scrypt format and still verify legacy p=3 ha
     assert.equal(await verifyPassword('legacy-password', 'legacy-password'), false);
     assert.equal(needsRehash(hash), false);
 
-    // Verify backwards compatibility with previously stored p=3 hashes
     const salt = '0123456789abcdef0123456789abcdef';
     const derived = crypto.scryptSync('legacy-p3-password', salt, 64, { N: 2 ** 15, r: 8, p: 3, maxmem: 64 * 1024 * 1024 });
     const legacyP3Hash = `scrypt$32768$8$3$${salt}$${derived.toString('hex')}`;

@@ -521,3 +521,18 @@ test('media upload requires an administrator and rejects files without a support
     }, { method: 'POST', body: JSON.stringify({ data: Buffer.from('not a file').toString('base64') }) });
     assert.equal(invalidFile.response.statusCode, 422);
 });
+
+test('GET /health returns lightweight ok status with security headers', async (t) => {
+    const server = http.createServer(app);
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => server.close());
+
+    const { response, body } = await makeRequest(server, '/health');
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['x-content-type-options'], 'nosniff');
+    assert.equal(response.headers['x-frame-options'], 'DENY');
+    const parsed = JSON.parse(body);
+    assert.equal(parsed.status, 'ok');
+    assert.equal(parsed.service, 'eltor-coptic-api');
+    assert.equal(typeof parsed.uptime, 'number');
+});

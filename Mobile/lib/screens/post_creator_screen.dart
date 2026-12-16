@@ -258,9 +258,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf', 'webp', 'gif'],
       );
       if (file == null || !mounted) return;
-      // Read the selected file bytes directly. On Flutter Web `uri` may be a
-      // browser-local blob URL; that URL is only a picker handle and is never
-      // sent or saved as the post's media URL.
+
       final fileLength = await file.length();
       if (fileLength == null || fileLength <= 0) {
         throw Exception('يرجى اختيار ملف غير فارغ.');

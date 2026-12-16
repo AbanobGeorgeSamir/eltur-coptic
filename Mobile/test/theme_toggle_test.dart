@@ -53,23 +53,18 @@ void main() {
       ),
     );
 
-    // Initial state should show dark_mode icon (to switch to dark)
     expect(find.byType(ThemeToggleButton), findsOneWidget);
     expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
 
-    // Tap toggle button
     await tester.tap(find.byType(ThemeToggleButton));
     await tester.pumpAndSettle();
 
-    // Now theme mode is dark
     expect(ThemeController.themeMode.value, ThemeMode.dark);
     expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
 
-    // Tap toggle button again
     await tester.tap(find.byType(ThemeToggleButton));
     await tester.pumpAndSettle();
 
-    // Theme mode is back to light
     expect(ThemeController.themeMode.value, ThemeMode.light);
     expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
   });

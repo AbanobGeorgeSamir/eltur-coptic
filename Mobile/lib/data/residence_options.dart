@@ -1,5 +1,3 @@
-// Generated from shared/registration-options.json. Do not edit by hand.
-
 const String egyptCountryCode = "EG";
 const String egyptCountryName = "مصر";
 const List<String> egyptGovernorates = [

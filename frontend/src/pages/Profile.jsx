@@ -36,6 +36,7 @@ export default function Profile({ showToast }) {
   const { user, updateUser, logout } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState(() => initialForm(user));
+  const [contactPassword, setContactPassword] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [pictureFailed, setPictureFailed] = useState(false);
@@ -68,6 +69,7 @@ export default function Profile({ showToast }) {
   }));
 
   const hasStudyDetails = user?.role === 'student' && isHigherEducationGrade(form.grade);
+  const contactChanged = normalizeEmail(form.email) !== normalizeEmail(user?.email || '') || (form.phone || '').trim() !== (user?.phone || '').trim();
 
   const save = async (event) => {
     event.preventDefault();
@@ -83,9 +85,14 @@ export default function Profile({ showToast }) {
     }
     setSaving(true);
     try {
+      if (contactChanged && !contactPassword) {
+        setError('يرجى إدخال كلمة المرور الحالية لتأكيد تغيير البريد الإلكتروني أو رقم الهاتف.');
+        return;
+      }
       const profilePayload = {
         ...form,
         email,
+        ...(contactChanged ? { currentPassword: contactPassword } : {}),
       };
       if (!profilePayload.birthDate) delete profilePayload.birthDate;
       if (!profilePayload.gender) delete profilePayload.gender;
@@ -109,6 +116,7 @@ export default function Profile({ showToast }) {
       const result = await api.updateProfile(profilePayload);
       updateUser(result.user);
       setForm((old) => ({ ...old, ...initialForm(result.user) }));
+      setContactPassword('');
       showToast?.('تم حفظ بيانات الملف الشخصي');
     } catch (requestError) {
       setError(requestError.message);
@@ -282,6 +290,20 @@ export default function Profile({ showToast }) {
             onChange={(whatsappNumber) => update('whatsappNumber', whatsappNumber)}
           />
         </div>
+
+        {contactChanged && (
+          <label className="block min-w-0 text-sm text-amber-200">
+            كلمة المرور الحالية (مطلوبة عند تغيير البريد الإلكتروني أو رقم الهاتف)
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={contactPassword}
+              onChange={(event) => setContactPassword(event.target.value)}
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-amber-400/50 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
+            />
+          </label>
+        )}
 
         <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
           <input

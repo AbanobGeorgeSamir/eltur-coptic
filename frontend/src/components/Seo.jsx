@@ -26,7 +26,7 @@ export default function Seo({ title, description, indexable = false }) {
           : `https://${configuredSiteUrl}`;
         origin = new URL(normalized).origin;
       } catch {
-        // Keep default origin fallback
+
       }
     }
     const canonicalUrl = `${origin}${pathname}`;

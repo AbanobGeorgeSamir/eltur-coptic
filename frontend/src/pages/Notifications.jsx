@@ -87,13 +87,13 @@ export default function Notifications({ showToast }) {
               tag: latestId,
             });
           } catch {
-            // Mobile browsers may disallow direct Notification construction outside a Service Worker.
+
           }
         }
         if (latestId) latestEventId.current = latestId;
         setItems(notifications);
       } catch {
-        // Keep the existing inbox visible if a background refresh fails.
+
       }
     };
     const timer = window.setInterval(poll, 60_000);
