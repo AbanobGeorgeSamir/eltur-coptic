@@ -1707,7 +1707,7 @@ router.get('/ministry/posts', auth, async (req, res, next) => {
         if (req.query.includeUnpublished !== undefined && !includeUnpublished) {
             return res.status(422).json({ message: 'The unpublished filter must be 1.' });
         }
-        if (includeUnpublished && (!isAdmin(req.user) || type !== 'liturgy')) {
+        if (includeUnpublished && (!isAdmin(req.user) || !['liturgy', 'trip'].includes(type))) {
             return res.status(403).json({ message: 'Only admins can view archived liturgies.' });
         }
         const upcomingOnly = req.query.upcoming === '1';

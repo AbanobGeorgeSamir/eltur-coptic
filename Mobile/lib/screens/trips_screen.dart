@@ -47,7 +47,7 @@ class _TripsScreenState extends State<TripsScreen> {
     }
     try {
       final values = await Future.wait([
-        ApiService.getPosts(type: 'trip', includeUnpublished: _isAdmin),
+        ApiService.getPosts(type: 'trip'),
         ApiService.getTripRegistrations(),
       ]);
       if (!mounted) return;

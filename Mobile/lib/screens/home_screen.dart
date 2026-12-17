@@ -823,22 +823,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           actions: [
-            IconButton(
-              tooltip: 'الإشعارات',
-              icon: const Icon(Icons.notifications_none_rounded),
-              onPressed: () => unawaited(
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const NotificationsScreen(),
-                  ),
-                ),
-              ),
-            ),
             const ThemeToggleButton(),
             PopupMenuButton<String>(
               tooltip: 'خيارات الحساب',
               onSelected: (value) async {
-                if (value == 'profile') {
+                if (value == 'notifications') {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  );
+                } else if (value == 'profile') {
                   await Navigator.of(context).push(
                     MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
                   );
@@ -857,6 +852,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
               },
               itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'notifications',
+                  child: ListTile(
+                    leading: Icon(Icons.notifications_none_rounded),
+                    title: Text('الإشعارات'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
                 PopupMenuItem(
                   value: 'profile',
                   child: ListTile(

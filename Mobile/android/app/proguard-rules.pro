@@ -19,6 +19,10 @@
 -keep class com.dexterous.flutterlocalnotifications.** { *; }
 -keep class com.google.firebase.** { *; }
 -keep class io.endigo.plugins.pdfviewflutter.** { *; }
+-keep class androidx.pdf.** { *; }
+-dontwarn androidx.pdf.**
+-keep class com.github.barteksc.pdfviewer.** { *; }
+-keep class com.shockwave.pdfium.** { *; }
 
 # Keep Gson / serialization classes used by plugins
 -keepattributes Signature
