@@ -27,9 +27,7 @@ if (!email) {
                     if (adminCount >= 4) throw new Error('Eltor Coptic supports a maximum of four administrators.');
                     user.role = 'admin';
                     user.grade = null;
-                    user.meetingGroup = null;
                     user.assignedAdmin = null;
-                    user.parentApprovedStudentIds = [];
                     user.sessionVersion = Number(user.sessionVersion || 0) + 1;
                     await user.save({ session });
                 }

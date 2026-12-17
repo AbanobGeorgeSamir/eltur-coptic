@@ -40,6 +40,11 @@ export default function Profile({ showToast }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [pictureFailed, setPictureFailed] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteError, setDeleteError] = useState('');
@@ -125,6 +130,31 @@ export default function Profile({ showToast }) {
     }
   };
 
+  const changePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError('');
+    if (newPassword.length < 8) {
+      setPasswordError('يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('تأكيد كلمة المرور الجديدة غير متطابق.');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      showToast?.('تم تغيير كلمة المرور بنجاح.');
+    } catch (requestError) {
+      setPasswordError(requestError.message);
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   const deleteAccount = async (event) => {
     event.preventDefault();
     setDeleteError('');
@@ -162,6 +192,9 @@ export default function Profile({ showToast }) {
           <p className="text-sm text-amber-300">
             {user?.role === 'admin' ? 'الأدمن العام' : isGradeAdminRole(user?.role) ? `أدمن ${gradeLabel(user.grade)}` : user?.confessionFather || ''}
           </p>
+          {user?.username && (
+            <p className="mt-0.5 text-xs font-semibold text-slate-300" dir="ltr">@{user.username}</p>
+          )}
           {isHigherEducationGrade(user?.grade) && (user?.college || user?.academicYear || user?.governorate || user?.city) && (
             <p className="mt-1.5 flex flex-wrap gap-1.5 text-xs sm:gap-2">
               {user.college && <span className="max-w-full break-words rounded-lg bg-amber-400/15 px-2 py-0.5 font-bold text-amber-300">{user.college}</span>}
@@ -326,24 +359,76 @@ export default function Profile({ showToast }) {
           {saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}
         </button>
       </form>
-      <section className="rounded-2xl border border-rose-500/25 bg-rose-950/20 p-4 sm:p-5 md:p-6">
-        <h2 className="font-bold text-rose-200">حذف الحساب</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-400">سيُحذف حسابك والسجلات الشخصية المرتبطة به. لا يمكن التراجع عن هذا الإجراء.</p>
-        {!deleteOpen ? (
-          <button type="button" onClick={() => setDeleteOpen(true)} className="mt-4 min-h-11 w-full rounded-xl border border-rose-400/40 px-4 py-2 text-sm font-bold text-rose-200 hover:bg-rose-500/10 sm:w-auto">حذف حسابي</button>
-        ) : (
-          <form onSubmit={deleteAccount} className="mt-4 space-y-3">
-            <label className="block min-w-0 text-sm text-slate-300">أدخل كلمة المرور للتأكيد
-              <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} className="mt-2 min-h-11 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
-            </label>
-            {deleteError && <p role="alert" className="text-sm text-rose-300">{deleteError}</p>}
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <button type="submit" disabled={deleting} className="min-h-11 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">تأكيد حذف الحساب نهائيًا</button>
-              <button type="button" onClick={() => { setDeleteOpen(false); setDeletePassword(''); setDeleteError(''); }} className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">إلغاء</button>
-            </div>
-          </form>
-        )}
-      </section>
+
+      <form onSubmit={changePassword} className="min-w-0 space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5 md:p-6">
+        <h2 className="font-bold text-amber-300">تغيير كلمة المرور</h2>
+        <div className="grid min-w-0 grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+          <label className="block min-w-0 text-sm text-slate-300 sm:col-span-2">
+            كلمة المرور الحالية
+            <input
+              required
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
+            />
+          </label>
+          <label className="block min-w-0 text-sm text-slate-300">
+            كلمة المرور الجديدة (8 أحرف على الأقل)
+            <input
+              required
+              minLength={8}
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
+            />
+          </label>
+          <label className="block min-w-0 text-sm text-slate-300">
+            تأكيد كلمة المرور الجديدة
+            <input
+              required
+              minLength={8}
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className="mt-1.5 min-h-12 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white focus:border-amber-400"
+            />
+          </label>
+        </div>
+        {passwordError && <p role="alert" className="text-sm text-rose-300">{passwordError}</p>}
+        <button
+          type="submit"
+          disabled={changingPassword}
+          className="min-h-12 w-full rounded-xl border border-amber-400/50 bg-amber-400/10 px-5 py-3 text-sm font-bold text-amber-200 transition hover:bg-amber-400/20 disabled:opacity-50 sm:w-auto"
+        >
+          {changingPassword ? 'جارٍ التحديث...' : 'تحديث كلمة المرور'}
+        </button>
+      </form>
+
+      {user?.role === 'student' && (
+        <section className="rounded-2xl border border-rose-500/25 bg-rose-950/20 p-4 sm:p-5 md:p-6">
+          <h2 className="font-bold text-rose-200">حذف الحساب</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-400">سيُحذف حسابك والسجلات الشخصية المرتبطة به. لا يمكن التراجع عن هذا الإجراء.</p>
+          {!deleteOpen ? (
+            <button type="button" onClick={() => setDeleteOpen(true)} className="mt-4 min-h-11 w-full rounded-xl border border-rose-400/40 px-4 py-2 text-sm font-bold text-rose-200 hover:bg-rose-500/10 sm:w-auto">حذف حسابي</button>
+          ) : (
+            <form onSubmit={deleteAccount} className="mt-4 space-y-3">
+              <label className="block min-w-0 text-sm text-slate-300">أدخل كلمة المرور للتأكيد
+                <input required type="password" autoComplete="current-password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} className="mt-2 min-h-11 min-w-0 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white" />
+              </label>
+              {deleteError && <p role="alert" className="text-sm text-rose-300">{deleteError}</p>}
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button type="submit" disabled={deleting} className="min-h-11 rounded-xl bg-rose-700 px-4 py-2 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">تأكيد حذف الحساب نهائيًا</button>
+                <button type="button" onClick={() => { setDeleteOpen(false); setDeletePassword(''); setDeleteError(''); }} className="min-h-11 rounded-xl border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-slate-800">إلغاء</button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
     </div>
   );
 }

@@ -275,15 +275,6 @@ class PushNotificationService {
     await preferences.setBool(_enabledKey, true);
     await _seedCurrentVerseIfNeeded();
 
-    if (_firebaseInitialized) {
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        await Workmanager().cancelByUniqueName(_backgroundTaskId);
-      }
-      _foregroundTimer?.cancel();
-      _foregroundTimer = null;
-      return;
-    }
-
     if (defaultTargetPlatform == TargetPlatform.android) {
       await Workmanager().registerPeriodicTask(
         _backgroundTaskId,

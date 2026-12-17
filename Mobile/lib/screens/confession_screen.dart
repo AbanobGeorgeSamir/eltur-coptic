@@ -55,7 +55,7 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
     try {
       List<UserModel>? loadedStudents;
       String? nextSelectedStudentId = _selectedStudentId;
-      if (_isAdmin || _user?.role == 'parent') {
+      if (_isAdmin) {
         final users = await ApiService.getUsers(role: 'student');
         if (!mounted) return;
         final uniqueStudents = <String, UserModel>{};
@@ -327,40 +327,6 @@ class _ConfessionScreenState extends State<ConfessionScreen> {
                           ),
                         ),
                       ],
-                    ],
-                    if (_user?.role == 'parent') ...[
-                      Text(
-                        'سجل اعتراف الأبناء (${_students.length})',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      if (_students.isEmpty)
-                        const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('لا يوجد أبناء مرتبطون بحسابك حالياً.'),
-                          ),
-                        )
-                      else
-                        ..._students.map((student) {
-                          final record = _latestByStudent[student.id];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            child: ListTile(
-                              leading: Icon(
-                                Icons.history_edu,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              title: Text(student.name),
-                              subtitle: Text(
-                                record == null
-                                    ? 'لم يُسجَّل موعد اعتراف بعد'
-                                    : '${record.date.split('T').first}${record.note.isEmpty ? '' : '\n${record.note}'}',
-                              ),
-                              isThreeLine: record?.note.isNotEmpty ?? false,
-                            ),
-                          );
-                        }),
                     ],
                     if (_isAdmin) ...[
                       const SizedBox(height: 20),

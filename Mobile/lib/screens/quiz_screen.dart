@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../models/quiz_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/grade_scope_fields.dart';
+import '../widgets/skeleton_loader.dart';
 import 'quiz_solver_screen.dart';
 import 'quiz_creator_screen.dart';
 
@@ -20,7 +21,6 @@ class QuizScreen extends StatefulWidget {
 class _QuizScreenState extends State<QuizScreen> {
   List<QuizModel> _quizzes = [];
   List<QuizAttemptModel> _myAttempts = [];
-  List<Map<String, dynamic>> _parentAttempts = [];
   Map<String, List<QuizResultModel>> _adminResults = {};
   final Set<String> _loadingResultsIds = {};
   Map<String, Map<String, String>> _quizAudiences = {};
@@ -37,14 +37,11 @@ class _QuizScreenState extends State<QuizScreen> {
   Future<void> _loadData() async {
     if (!mounted) return;
     final user = AuthService.currentUser;
-    if (user?.role != 'student' &&
-        user?.role != 'parent' &&
-        !isAdminRole(user?.role)) {
+    if (user?.role != 'student' && !isAdminRole(user?.role)) {
       if (mounted) {
         setState(() {
           _quizzes = [];
           _myAttempts = [];
-          _parentAttempts = [];
           _adminResults = {};
           _error = null;
           _isLoading = false;
@@ -56,23 +53,28 @@ class _QuizScreenState extends State<QuizScreen> {
     final studentId = user?.id ?? '';
 
     try {
-      final quizzes = await ApiService.getQuizzes();
-      final attempts = user?.role == 'student'
-          ? await ApiService.getStudentQuizAttempts(studentId)
-          : <QuizAttemptModel>[];
-      final parentAttempts = user?.role == 'parent'
-          ? await ApiService.getParentQuizAttempts()
-          : <Map<String, dynamic>>[];
+      late final List<QuizModel> quizzes;
+      late final List<QuizAttemptModel> attempts;
+      if (user?.role == 'student') {
+        final results = await Future.wait<Object>([
+          ApiService.getQuizzes(),
+          ApiService.getStudentQuizAttempts(studentId),
+        ]);
+        quizzes = results[0] as List<QuizModel>;
+        attempts = results[1] as List<QuizAttemptModel>;
+      } else {
+        quizzes = await ApiService.getQuizzes();
+        attempts = <QuizAttemptModel>[];
+      }
       final adminResults = <String, List<QuizResultModel>>{};
       if (mounted) {
         setState(() {
           _quizzes = quizzes;
           _quizAudiences = {
             for (final quiz in quizzes)
-              quiz.id: {'grade': quiz.grade, 'meetingGroup': quiz.meetingGroup},
+              quiz.id: {'grade': quiz.grade},
           };
           _myAttempts = attempts;
-          _parentAttempts = parentAttempts;
           _adminResults = adminResults;
           _error = null;
           _isLoading = false;
@@ -112,95 +114,17 @@ class _QuizScreenState extends State<QuizScreen> {
     }
   }
 
-  Widget _buildParentQuizResults() {
-    final attemptsByQuiz = <String, List<Map<String, dynamic>>>{};
-    for (final attempt in _parentAttempts) {
-      final quiz = attempt['quiz'];
-      final quizId = quiz is Map
-          ? (quiz['_id'] ?? quiz['id'] ?? '').toString()
-          : (quiz ?? '').toString();
-      if (quizId.isEmpty) continue;
-      attemptsByQuiz.putIfAbsent(quizId, () => []).add(attempt);
-    }
-
-    return RefreshIndicator(
-      onRefresh: _loadData,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'نتائج اختبارات الأبناء',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          const Text('يمكنك متابعة الاختبارات التي قدمها الأبناء ودرجاتهم.'),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ],
-          if (_quizzes.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 24),
-              child: Text('لا توجد اختبارات منشورة حالياً.'),
-            ),
-          for (final quiz in _quizzes)
-            Card(
-              margin: const EdgeInsets.only(top: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      quiz.title,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    if (quiz.description.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(quiz.description),
-                    ],
-                    const SizedBox(height: 8),
-                    for (final attempt in attemptsByQuiz[quiz.id] ?? const [])
-                      Builder(
-                        builder: (context) {
-                          final student = attempt['student'];
-                          final studentName = student is Map
-                              ? student['name']?.toString() ?? 'أحد الأبناء'
-                              : 'أحد الأبناء';
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(studentName),
-                            subtitle: Text(
-                              'النتيجة: ${attempt['score'] ?? 0} / ${attempt['total'] ?? 0}',
-                            ),
-                          );
-                        },
-                      ),
-                    if ((attemptsByQuiz[quiz.id] ?? const []).isEmpty)
-                      const Text('لم يقدم أحد الأبناء هذا الاختبار بعد.'),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _saveQuizAudience(QuizModel quiz) async {
     setState(() => _savingAudienceId = quiz.id);
     try {
       await ApiService.updateQuizAudience(
         quiz.id,
-        _quizAudiences[quiz.id] ?? const {'grade': '', 'meetingGroup': ''},
+        _quizAudiences[quiz.id] ?? const {'grade': ''},
       );
       await _loadData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم تحديث مرحلة الاختبار واجتماعه.')),
+          const SnackBar(content: Text('تم تحديث مرحلة الاختبار.')),
         );
       }
     } catch (error) {
@@ -295,9 +219,7 @@ class _QuizScreenState extends State<QuizScreen> {
         body: SafeArea(
           top: false,
           child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : userRole == 'parent'
-            ? _buildParentQuizResults()
+            ? const SkeletonCardList(count: 4)
             : userRole != 'student' && !isAdminRole(userRole)
             ? const Center(
                 child: Padding(
@@ -312,7 +234,7 @@ class _QuizScreenState extends State<QuizScreen> {
                 onRefresh: _loadData,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -469,10 +391,6 @@ class _QuizScreenState extends State<QuizScreen> {
                                                 _quizAudiences[quiz
                                                     .id]?['grade'] ??
                                                 '',
-                                            meetingGroup:
-                                                _quizAudiences[quiz
-                                                    .id]?['meetingGroup'] ??
-                                                '',
                                             onChanged: (key, value) => setState(
                                               () {
                                                 final audience =
@@ -482,10 +400,6 @@ class _QuizScreenState extends State<QuizScreen> {
                                                     );
                                                 if (key == 'grade') {
                                                   audience['grade'] = value;
-                                                  audience['meetingGroup'] = '';
-                                                } else {
-                                                  audience['meetingGroup'] =
-                                                      value;
                                                 }
                                                 _quizAudiences[quiz.id] =
                                                     audience;

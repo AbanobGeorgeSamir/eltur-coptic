@@ -83,7 +83,8 @@ export default function Register() {
         next.fatherName = value.trim().split(/\s+/)[1] || '';
       }
       if (key === 'name' && !usernameManuallyEdited.current) {
-        next.username = value.trim().split(/\s+/)[0] || '';
+        const parts = value.trim().split(/\s+/).filter(Boolean);
+        next.username = parts.slice(0, 2).join('_');
       }
       return next;
     });
@@ -193,7 +194,7 @@ export default function Register() {
               <option value="">اختر المرحلة</option>
               {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.label}</option>)}
             </select>
-            <span className="mt-1 block text-xs leading-5 text-slate-400">سيظهر طلب التسجيل للأدمن لاختيار المجموعة أو رفض الطلب.</span>
+            <span className="mt-1 block text-xs leading-5 text-slate-400">سيظهر طلب التسجيل لمسؤول المرحلة للقبول أو الرفض.</span>
           </label>
 
           {isHigherEducationGrade(form.grade) && (

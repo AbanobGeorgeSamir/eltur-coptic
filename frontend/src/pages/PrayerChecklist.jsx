@@ -3,6 +3,7 @@ import { CheckSquare, Save } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { isAdminRole } from '../data/grades';
+import { CardListSkeleton } from '../components/SkeletonLoader';
 
 const prayerOptions = [
   ['morning', 'صلاة باكر'],
@@ -70,9 +71,19 @@ export default function PrayerChecklist({ showToast }) {
   }, [date]);
 
   const setStudentCheck = (field, value) => {
+    const previousEntries = entries;
+    const currentEntry = entries.find((entry) => entry.studentId === user?.id);
+    const nextChecks = { ...(currentEntry?.checks || {}), [field]: value };
     setEntries((current) => current.map((entry) => entry.studentId === user?.id
-      ? { ...entry, checks: { ...(entry.checks || {}), [field]: value } }
+      ? { ...entry, checks: nextChecks }
       : entry));
+    if (isStudent && currentEntry) {
+      api.savePrayerChecklist({ date, checks: nextChecks }).catch((requestError) => {
+        if (!mountedRef.current) return;
+        setEntries(previousEntries);
+        setError(requestError.message);
+      });
+    }
   };
 
   const saveStudent = async () => {
@@ -116,7 +127,7 @@ export default function PrayerChecklist({ showToast }) {
         <label className="text-sm font-semibold text-slate-300">التاريخ<input type="date" value={date} max={today()} onChange={(event) => setDate(event.target.value)} className="mt-1 block w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-white sm:w-auto" /></label>
       </header>
       {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-      {loading ? <p role="status" className="rounded-2xl bg-slate-900 p-5 text-slate-400">جارٍ تحميل الاختيارات...</p> : isAdmin ? (
+      {loading ? <CardListSkeleton count={3} /> : isAdmin ? (
         <section className="space-y-3">
           <p className="text-sm text-slate-400">اختر «تعديل» لتحديث اختيارات الطالب لهذا اليوم.</p>
           <div className="space-y-3 sm:hidden">

@@ -26,7 +26,14 @@ export class ApiError extends Error {
   }
 }
 
+const inFlightGets = new Map();
+
 export async function request(path, { method = 'GET', body, timeoutMs = 15000, signal } = {}) {
+  const dedupeKey = method === 'GET' && body === undefined && !signal ? path : null;
+  if (dedupeKey && inFlightGets.has(dedupeKey)) {
+    return inFlightGets.get(dedupeKey);
+  }
+  const exec = (async () => {
   let response;
   const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const controller = new AbortController();
@@ -91,6 +98,12 @@ export async function request(path, { method = 'GET', body, timeoutMs = 15000, s
     throw new ApiError(data?.message || fallbackMessage, response.status);
   }
   return data ?? {};
+  })();
+  if (dedupeKey) {
+    inFlightGets.set(dedupeKey, exec);
+    exec.finally(() => inFlightGets.delete(dedupeKey)).catch(() => {});
+  }
+  return exec;
 }
 
 export const api = {
@@ -98,11 +111,6 @@ export const api = {
   register: (payload, options = {}) => request('/auth/register', { ...options, method: 'POST', body: payload }),
   me: (options = {}) => request('/auth/me', options),
   grades: (options = {}) => request('/grades', options).then((res) => res.data || []),
-  meetingGroups: (grade, options = {}) => request(`/meeting-groups?grade=${encodeURIComponent(grade)}`, options).then((res) => res.data || []),
-  adminMeetingGroups: (grade, includeInactive = true, options = {}) => request(`/admin/meeting-groups${grade || includeInactive ? `?${[grade ? `grade=${encodeURIComponent(grade)}` : '', includeInactive ? 'includeInactive=1' : ''].filter(Boolean).join('&')}` : ''}`, options).then((res) => res.data || []),
-  createMeetingGroup: (payload) => request('/admin/meeting-groups', { method: 'POST', body: payload }),
-  updateMeetingGroup: (id, payload) => request(`/admin/meeting-groups/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
-  mergeMeetingGroup: (id, targetId) => request(`/admin/meeting-groups/${encodeURIComponent(id)}/merge`, { method: 'POST', body: { targetId } }),
   administrators: (options = {}) => request('/administrators', options).then((res) => res.data || []),
   administratorCandidates: (query, offset = 0, options = {}) => request(`/administrator-candidates?q=${encodeURIComponent(query)}&offset=${offset}`, options).then((res) => ({
     data: res.data || [],
@@ -113,14 +121,28 @@ export const api = {
   deleteAdministrator: (id) => request(`/administrators/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   logout: () => request('/auth/logout', { method: 'POST', body: {}, timeoutMs: 5000 }),
   updateProfile: (payload) => request('/users/me', { method: 'PATCH', body: payload }),
+  changePassword: (currentPassword, newPassword) => request('/users/me/password', {
+    method: 'PATCH',
+    body: { currentPassword, newPassword },
+  }),
   deleteAccount: (password) => request('/users/me', { method: 'DELETE', body: { password } }),
-  featuredVerse: (options = {}) => request('/featured-verse', options).then((res) => res.data || null),
+  featuredVerse: (options = {}) => {
+    const { grade, ...rest } = options;
+    const query = grade !== undefined ? `?grade=${encodeURIComponent(grade)}` : '';
+    return request(`/featured-verse${query}`, rest).then((res) => res.data || null);
+  },
   saveFeaturedVerse: (payload) => request('/featured-verse', {
     method: 'PUT',
     body: { ...payload, requestId: createRequestId() },
   }),
-  dailyReading: (options = {}) => request('/daily-reading', options).then((res) => res.data || null),
+  deleteFeaturedVerse: (grade) => request(`/featured-verse?grade=${encodeURIComponent(grade)}`, { method: 'DELETE' }),
+  dailyReading: (options = {}) => {
+    const { grade, ...rest } = options;
+    const query = grade !== undefined ? `?grade=${encodeURIComponent(grade)}` : '';
+    return request(`/daily-reading${query}`, rest).then((res) => res.data || null);
+  },
   saveDailyReading: (payload) => request('/daily-reading', { method: 'PUT', body: payload }),
+  deleteDailyReading: (grade) => request(`/daily-reading?grade=${encodeURIComponent(grade)}`, { method: 'DELETE' }),
   posts: (type, options = {}) => {
     const params = new URLSearchParams();
     if (type) params.set('type', type);
@@ -152,9 +174,7 @@ export const api = {
   deletePost: (id) => request(`/ministry/posts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   students: (options = {}) => request('/students', options).then((res) => res.data || []),
   unassignedStudents: (options = {}) => request('/students/unassigned', options).then((res) => res.data || []),
-  pendingParents: (options = {}) => request('/parents/pending', options).then((res) => res.data || []),
-  approveParent: (id, studentId) => request(`/parents/${encodeURIComponent(id)}/approve`, { method: 'POST', body: { studentId } }),
-  assignStudent: (id, meetingGroup = '') => request(`/students/${encodeURIComponent(id)}/assign`, { method: 'POST', body: { meetingGroup } }),
+  assignStudent: (id) => request(`/students/${encodeURIComponent(id)}/assign`, { method: 'POST', body: {} }),
   rejectStudent: (id) => request(`/students/${encodeURIComponent(id)}/reject`, { method: 'POST', body: {} }),
   deleteStudent: (id) => request(`/students/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   updateStudent: (id, payload) => request(`/students/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
@@ -172,11 +192,17 @@ export const api = {
     if (options.page) params.set('page', String(options.page));
     if (options.limit) params.set('limit', String(options.limit));
     if (options.studentId) params.set('studentId', options.studentId);
+    if (options.date) params.set('date', options.date);
+    if (options.grade) params.set('grade', options.grade);
     const query = params.size ? `?${params}` : '';
     return request(`/attendance${query}`, { signal: options.signal }).then((res) => res.data || []);
   },
-  attendancePage: (page = 1, limit = 200, options = {}) =>
-    request(`/attendance?page=${page}&limit=${limit}`, options),
+  attendancePage: (page = 1, limit = 200, options = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (options.date) params.set('date', options.date);
+    if (options.grade) params.set('grade', options.grade);
+    return request(`/attendance?${params}`, { signal: options.signal });
+  },
   attendanceSummary: (options = {}) => request('/attendance/summary', options).then((res) => res.data || { overall: null, students: [] }),
   saveAttendance: async (records) => {
     let savedCount = 0;
@@ -201,7 +227,6 @@ export const api = {
   prayerChecklists: (date, options = {}) => request(`/prayer-checklists?date=${encodeURIComponent(date)}`, options).then((res) => res.data || []),
   savePrayerChecklist: (payload) => request('/prayer-checklists', { method: 'POST', body: payload }),
   updatePrayerChecklist: (studentId, payload) => request(`/prayer-checklists/${encodeURIComponent(studentId)}`, { method: 'PATCH', body: payload }),
-  parentDashboard: (options = {}) => request('/parents/dashboard', options).then((res) => res.data || []),
   quizzes: (options = {}) => request('/quizzes', options).then((res) => res.data || []),
   quizAttempts: (options = {}) => request('/quiz-attempts', options).then((res) => res.data || []),
   quizResults: (id, options = {}) => request(`/quizzes/${encodeURIComponent(id)}/results`, options).then((res) => res.data || []),
@@ -213,7 +238,6 @@ export const api = {
   notifications: (options = {}) => request('/notifications', options).then((res) => res.data || []),
   notificationPreferences: (options = {}) => request('/notification-preferences', options).then((res) => res.data || { verseUpdates: true }),
   updateNotificationPreferences: (payload) => request('/notification-preferences', { method: 'PATCH', body: payload }).then((res) => res.data || payload),
-  parentQuizAttempts: (options = {}) => request('/parents/quiz-attempts', options).then((res) => res.data || []),
 };
 
 export { API_URL, TOKEN_KEY };

@@ -7,6 +7,7 @@ import '../utils/roles.dart';
 import '../models/task_model.dart';
 import '../theme/app_theme.dart';
 import '../widgets/grade_scope_fields.dart';
+import '../widgets/skeleton_loader.dart';
 import 'task_assign_screen.dart';
 
 class TasksScreen extends StatefulWidget {
@@ -19,6 +20,8 @@ class TasksScreen extends StatefulWidget {
 class _TasksScreenState extends State<TasksScreen> {
   List<TaskModel> _tasks = [];
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _searchQuery = '';
   String _filter = 'all';
   bool _isLoading = true;
   String? _error;
@@ -35,9 +38,7 @@ class _TasksScreenState extends State<TasksScreen> {
     if (!mounted) return;
     setState(() => _isLoading = true);
     final user = AuthService.currentUser;
-    final studentId = user?.role == 'parent' && user?.childStudentId != null
-        ? user!.childStudentId!
-        : (user?.id ?? '');
+    final studentId = user?.id ?? '';
 
     try {
       final tasks = await ApiService.getStudentTasks(studentId);
@@ -46,7 +47,7 @@ class _TasksScreenState extends State<TasksScreen> {
           _tasks = tasks;
           _taskAudiences = {
             for (final task in tasks.where((task) => task.isGroupTask))
-              task.id: {'grade': task.grade, 'meetingGroup': task.meetingGroup},
+              task.id: {'grade': task.grade},
           };
           _error = null;
           _isLoading = false;
@@ -67,7 +68,7 @@ class _TasksScreenState extends State<TasksScreen> {
     try {
       await ApiService.updateTaskAudience(
         task.id,
-        _taskAudiences[task.id] ?? const {'grade': '', 'meetingGroup': ''},
+        _taskAudiences[task.id] ?? const {'grade': ''},
       );
       if (!mounted) return;
       await _loadTasks();
@@ -91,6 +92,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -168,7 +170,7 @@ class _TasksScreenState extends State<TasksScreen> {
     final completedCount = _tasks.where((task) => task.isCompleted).length;
     final pendingCount = _tasks.length - completedCount;
     final progress = _tasks.isEmpty ? 0.0 : completedCount / _tasks.length;
-    final query = _searchController.text.trim().toLowerCase();
+    final query = _searchQuery;
     final visibleTasks = _tasks.where((task) {
       final statusMatches =
           _filter == 'all' ||
@@ -199,12 +201,12 @@ class _TasksScreenState extends State<TasksScreen> {
         body: SafeArea(
           top: false,
           child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonCardList(count: 4)
             : RefreshIndicator(
                 onRefresh: _loadTasks,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
                   children: [
                     if (_error != null)
                       Padding(
@@ -282,16 +284,29 @@ class _TasksScreenState extends State<TasksScreen> {
                     const SizedBox(height: 10),
                     TextField(
                       controller: _searchController,
-                      onChanged: (_) => setState(() {}),
+                      onChanged: (value) {
+                        _searchDebounce?.cancel();
+                        _searchDebounce = Timer(
+                          const Duration(milliseconds: 300),
+                          () {
+                            if (mounted) {
+                              setState(() {
+                                _searchQuery = value.trim().toLowerCase();
+                              });
+                            }
+                          },
+                        );
+                      },
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search),
-                        suffixIcon: query.isEmpty
+                        suffixIcon: _searchController.text.isEmpty && query.isEmpty
                             ? null
                             : IconButton(
                                 tooltip: 'مسح البحث',
                                 onPressed: () {
+                                  _searchDebounce?.cancel();
                                   _searchController.clear();
-                                  setState(() {});
+                                  setState(() => _searchQuery = '');
                                 },
                                 icon: const Icon(Icons.close),
                               ),
@@ -397,8 +412,7 @@ class _TasksScreenState extends State<TasksScreen> {
                                       'مهمة للمجموعة · أكملها ${task.completedCount} طالب',
                                     ),
                                   ],
-                                  if ((isAdminRole(userRole) ||
-                                          userRole == 'parent') &&
+                                  if (isAdminRole(userRole) &&
                                       task.studentName.isNotEmpty) ...[
                                     const SizedBox(height: 6),
                                     Text('الطالب: ${task.studentName}'),
@@ -451,10 +465,6 @@ class _TasksScreenState extends State<TasksScreen> {
                                       grade:
                                           _taskAudiences[task.id]?['grade'] ??
                                           '',
-                                      meetingGroup:
-                                          _taskAudiences[task
-                                              .id]?['meetingGroup'] ??
-                                          '',
                                       onChanged: (key, value) => setState(() {
                                         final audience =
                                             Map<String, String>.from(
@@ -463,9 +473,6 @@ class _TasksScreenState extends State<TasksScreen> {
                                             );
                                         if (key == 'grade') {
                                           audience['grade'] = value;
-                                          audience['meetingGroup'] = '';
-                                        } else {
-                                          audience['meetingGroup'] = value;
                                         }
                                         _taskAudiences[task.id] = audience;
                                       }),

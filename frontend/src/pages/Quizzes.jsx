@@ -38,7 +38,6 @@ export default function Quizzes() {
   const [quizzes, setQuizzes] = useState([]);
   const [answers, setAnswers] = useState({});
   const [results, setResults] = useState({});
-  const [parentAttempts, setParentAttempts] = useState([]);
   const [adminResults, setAdminResults] = useState({});
   const [expandedResults, setExpandedResults] = useState({});
   const [loadingResultsIds, setLoadingResultsIds] = useState({});
@@ -49,7 +48,7 @@ export default function Quizzes() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState('');
   const [quizForm, setQuizForm] = useState({ title: '', description: '' });
-  const [audience, setAudience] = useState({ grade: '', meetingGroup: '' });
+  const [audience, setAudience] = useState({ grade: '' });
   const [questions, setQuestions] = useState([emptyQuestion()]);
   const [savingQuiz, setSavingQuiz] = useState(false);
   const [quizToDelete, setQuizToDelete] = useState(null);
@@ -62,7 +61,7 @@ export default function Quizzes() {
   }, []);
 
   const load = useCallback(async () => {
-    if (userRole !== 'student' && userRole !== 'parent' && !isAdminRole(userRole)) {
+    if (userRole !== 'student' && !isAdminRole(userRole)) {
       setLoading(false);
       return;
     }
@@ -74,15 +73,10 @@ export default function Quizzes() {
       setQuizzes(quizData);
       setQuizAudiences(Object.fromEntries(quizData.map((quiz) => [quiz._id || quiz.id, {
         grade: quiz.grade || '',
-        meetingGroup: String(quiz.meetingGroup?._id || quiz.meetingGroup || ''),
       }])));
       if (isAdminRole(userRole)) {
         setAdminResults({});
         setExpandedResults({});
-      } else if (userRole === 'parent') {
-        const attempts = await api.parentQuizAttempts();
-        if (!mountedRef.current) return;
-        setParentAttempts(attempts);
       } else {
         const attempts = await api.quizAttempts();
         if (!mountedRef.current) return;
@@ -137,9 +131,9 @@ export default function Quizzes() {
         options,
         answerIndex,
       }));
-      await api.createQuiz({ ...quizForm, questions: sanitizedQuestions, ...audience });
+      await api.createQuiz({ ...quizForm, questions: sanitizedQuestions, grade: audience.grade });
       setQuizForm({ title: '', description: '' });
-      setAudience({ grade: '', meetingGroup: '' });
+      setAudience({ grade: '' });
       setQuestions([emptyQuestion()]);
       setNotice('تم نشر الاختبار، وسيظهر للطلاب في صفحة الاختبارات.');
       await load();
@@ -177,7 +171,7 @@ export default function Quizzes() {
     try {
       await api.updateQuizAudience(quizId, quizAudiences[quizId] || {});
       await load();
-      setNotice('تم تحديث مرحلة الاختبار واجتماعه.');
+      setNotice('تم تحديث مرحلة الاختبار.');
     } catch (requestError) { setError(requestError.message); }
     finally { setSavingAudienceId(''); }
   };
@@ -200,7 +194,7 @@ export default function Quizzes() {
     }
   };
 
-  if (user?.role !== 'student' && user?.role !== 'parent' && !isAdminRole(user?.role)) {
+  if (user?.role !== 'student' && !isAdminRole(user?.role)) {
     return <div className="mx-auto max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-5" dir="rtl">
       <h1 className="text-2xl font-bold text-white">الاختبارات</h1>
       <p className="mt-2 text-sm leading-6 text-slate-300">حل الاختبارات متاح لحسابات الطلاب.</p>
@@ -224,7 +218,7 @@ export default function Quizzes() {
         <label className="block text-sm text-slate-300">وصف الاختبار (اختياري)
           <textarea maxLength={2000} value={quizForm.description} onChange={(event) => setQuizForm((current) => ({ ...current, description: event.target.value }))} placeholder="وصف الاختبار (اختياري)" className="mt-1 min-h-20 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
         </label>
-        <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="quiz-audience" />
+        <GradeScopeFields user={user} grade={audience.grade} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value }))} idPrefix="quiz-audience" />
         {questions.map((question, index) => <fieldset key={question.clientId} className="space-y-3 rounded-xl border border-slate-700 p-4">
           <legend className="px-2 text-sm text-slate-300">السؤال {index + 1}</legend>
           <label className="block text-sm text-slate-300">نص السؤال
@@ -276,7 +270,7 @@ export default function Quizzes() {
             <div className="space-y-3 border-b border-slate-800 p-4">
               <p className="text-xs font-semibold text-slate-400">نطاق ظهور الاختبار للطلاب</p>
               {!quiz.audienceMode && <p role="status" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-100">اختبار قديم بلا نطاق مرحلة محفوظ؛ هو مخفي عن الطلاب حتى يحفظ الأدمن نطاقه أدناه.</p>}
-              <GradeScopeFields user={user} grade={quizAudiences[quizId]?.grade || ''} meetingGroup={quizAudiences[quizId]?.meetingGroup || ''} onChange={(key, value) => setQuizAudiences((current) => ({ ...current, [quizId]: { ...current[quizId], [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) } }))} idPrefix={`quiz-scope-${quizId}`} />
+              <GradeScopeFields user={user} grade={quizAudiences[quizId]?.grade || ''} onChange={(key, value) => setQuizAudiences((current) => ({ ...current, [quizId]: { ...current[quizId], [key]: value } }))} idPrefix={`quiz-scope-${quizId}`} />
               <button type="button" disabled={savingAudienceId === quizId} onClick={() => void saveQuizAudience(quiz)} className="min-h-11 rounded-lg border border-amber-400/30 px-4 py-2 text-xs font-bold text-amber-200 disabled:opacity-50">{savingAudienceId === quizId ? 'جارٍ الحفظ...' : 'حفظ نطاق الاختبار'}</button>
             </div>
             {isExpanded && <div className="overflow-x-auto">
@@ -313,34 +307,6 @@ export default function Quizzes() {
         confirmLabel="حذف الاختبار"
         busy={deletingQuiz}
       />
-    </div>;
-  }
-
-  if (userRole === 'parent') {
-    return <div className="mx-auto max-w-4xl space-y-5" dir="rtl">
-      <header>
-        <h1 className="text-2xl font-bold text-white">اختبارات الأبناء</h1>
-        <p className="mt-1 text-sm leading-6 text-slate-400">تابع الاختبارات المنشورة ونتائج الأبناء المرتبطين بحسابك.</p>
-      </header>
-      {error && <p role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-200">{error}</p>}
-      {loading && <p role="status" className="rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل الاختبارات...</p>}
-      {!loading && !error && quizzes.length === 0 && <p className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-300">لا توجد اختبارات منشورة حاليًا.</p>}
-      {quizzes.map((quiz) => {
-        const quizId = quiz.id || quiz._id;
-        const attempts = parentAttempts.filter((attempt) => String(attempt.quiz?._id || attempt.quiz?.id || attempt.quiz) === String(quizId));
-        return <article key={quizId} className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="font-bold text-amber-200">{quiz.title}</h2>
-          {quiz.description && <p className="mt-1 text-sm text-slate-400">{quiz.description}</p>}
-          <h3 className="mt-4 text-sm font-semibold text-slate-300">نتائج الأبناء</h3>
-          {attempts.length ? <ul className="mt-2 divide-y divide-slate-800 rounded-xl border border-slate-800">
-            {attempts.map((attempt) => <li key={attempt._id || `${attempt.student?._id}-${attempt.submittedAt}`} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
-              <span className="font-semibold text-slate-200">{attempt.student?.name || 'أحد الأبناء'}</span>
-              <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">{attempt.score} / {attempt.total}</span>
-              <time dateTime={attempt.submittedAt} className="text-xs text-slate-400">{submittedAtLabel(attempt.submittedAt)}</time>
-            </li>)}
-          </ul> : <p className="mt-2 text-sm text-slate-400">لم يقدم أحد الأبناء هذا الاختبار بعد.</p>}
-        </article>;
-      })}
     </div>;
   }
 

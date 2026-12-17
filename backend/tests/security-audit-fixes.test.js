@@ -125,13 +125,13 @@ test('PATCH /api/users/me requires currentPassword and rotates sessionVersion on
     assert.equal(decoded.sessionVersion, 3);
 });
 
-test('GET /api/meeting-groups requires authentication', async (t) => {
+test('GET /api/meeting-groups is removed and returns 404', async (t) => {
     const server = http.createServer(app);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     t.after(() => server.close());
 
     const { response } = await makeRequest(server, '/api/meeting-groups?grade=secondary');
-    assert.equal(response.statusCode, 401);
+    assert.equal(response.statusCode, 404);
 });
 
 test('POST /api/push-token validates token format and never mutates other users', async (t) => {

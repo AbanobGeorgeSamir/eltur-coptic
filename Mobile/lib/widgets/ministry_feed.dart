@@ -10,6 +10,7 @@ import '../utils/roles.dart';
 import '../utils/liturgy_schedule.dart';
 import '../theme/app_theme.dart';
 import 'editorial_motion.dart';
+import 'skeleton_loader.dart';
 
 class MinistryFeed extends StatefulWidget {
   final String title;
@@ -111,8 +112,10 @@ class _MinistryFeedState extends State<MinistryFeed> {
           if (bDate == null) return -1;
           return aUpcoming ? aDate.compareTo(bDate) : bDate.compareTo(aDate);
         });
-      } else {
+      } else if (widget.types.contains('trip')) {
         posts.sort((a, b) => b.eventAt.compareTo(a.eventAt));
+      } else {
+        posts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       }
       if (mounted) {
         setState(() {
@@ -481,7 +484,7 @@ class _MinistryFeedState extends State<MinistryFeed> {
         body: SafeArea(
           top: false,
           child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const SkeletonCardList(count: 4)
             : _error != null
             ? Center(
                 child: Padding(

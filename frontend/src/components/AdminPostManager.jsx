@@ -73,7 +73,7 @@ const emptyForm = (type) => ({
   startTime: '',
   endTime: '',
   mediaUrl: '',
-  mediaKind: type === 'gallery' ? 'image' : 'link',
+  mediaKind: 'image',
 });
 
 const sortPosts = (items, isSchedule, now) => items.slice().sort((a, b) => {
@@ -142,11 +142,10 @@ export default function AdminPostManager({ type, title, description, showToast }
   const [saving, setSaving] = useState(false);
   const [deletingPost, setDeletingPost] = useState(null);
   const [deleting, setDeleting] = useState(false);
-  const [imageSource, setImageSource] = useState('link');
   const [selectedFile, setSelectedFile] = useState(null);
   const [filePreview, setFilePreview] = useState('');
   const [scheduleCheckedAt, setScheduleCheckedAt] = useState(0);
-  const [audience, setAudience] = useState({ grade: '', meetingGroup: '' });
+  const [audience, setAudience] = useState({ grade: '' });
   const [originalAudience, setOriginalAudience] = useState(null);
   const [audienceNeedsReview, setAudienceNeedsReview] = useState(false);
   const [audienceReviewed, setAudienceReviewed] = useState(false);
@@ -193,9 +192,8 @@ export default function AdminPostManager({ type, title, description, showToast }
     setForm(emptyForm(type));
     setSelectedFile(null);
     setFilePreview('');
-    setImageSource('link');
     setError('');
-    setAudience({ grade: '', meetingGroup: '' });
+    setAudience({ grade: '' });
     setOriginalAudience(null);
     setAudienceNeedsReview(false);
     setAudienceReviewed(false);
@@ -213,7 +211,6 @@ export default function AdminPostManager({ type, title, description, showToast }
     setEditingId(post._id);
     setSelectedFile(null);
     setFilePreview('');
-    setImageSource('link');
     setForm({
       type,
       title: post.title || '',
@@ -225,15 +222,13 @@ export default function AdminPostManager({ type, title, description, showToast }
       startTime: post.startTime || legacyStartTime,
       endTime: post.endTime || legacyEndTime,
       mediaUrl: post.mediaUrl || '',
-      mediaKind: isGallery ? 'image' : (post.mediaKind || 'link'),
+      mediaKind: post.mediaKind === 'pdf' ? 'pdf' : 'image',
     });
     setAudience({
       grade: post.grade || '',
-      meetingGroup: String(post.meetingGroup?._id || post.meetingGroup || ''),
     });
     setOriginalAudience({
       grade: post.grade || '',
-      meetingGroup: String(post.meetingGroup?._id || post.meetingGroup || ''),
     });
     setAudienceNeedsReview(!post.audienceMode);
     setAudienceReviewed(false);
@@ -250,20 +245,17 @@ export default function AdminPostManager({ type, title, description, showToast }
         throw new Error('يُرجى مراجعة نطاق المرحلة لهذا المحتوى القديم وتأكيده قبل الحفظ.');
       }
       let mediaUrl = form.mediaUrl.trim();
-      if (isGallery && imageSource === 'file' && selectedFile) {
+      if (isGallery && selectedFile) {
         const upload = await prepareImage(selectedFile);
         mediaUrl = await uploadMediaFile(upload);
       } else if (mediaUrl) {
-        if (mediaUrl.toLowerCase().startsWith('blob:')) {
-          throw new Error('لا يمكن استخدام رابط blob مباشرة. يرجى رفع الصورة من جهازك أو إدخال رابط HTTPS موثوق.');
-        }
         const safeUrl = resolveSafeMediaUrl(mediaUrl, API_URL);
         if (!safeUrl || safeUrl.protocol === 'blob:') {
-          throw new Error('رابط الصورة غير صالح أو من نطاق غير موثوق. استخدم رابط HTTPS موثوق أو ارفع الصورة من جهازك.');
+          throw new Error('يرجى رفع الصورة من جهازك.');
         }
         mediaUrl = safeUrl.href;
       }
-      if (isGallery && !mediaUrl) throw new Error('اختر صورة من الجهاز أو أدخل رابط الصورة.');
+      if (isGallery && !mediaUrl) throw new Error('اختر صورة من الجهاز أولاً.');
       let schedulePayload = {};
       if (isSchedule) {
         schedulePayload = { liturgyType: form.liturgyType };
@@ -289,7 +281,6 @@ export default function AdminPostManager({ type, title, description, showToast }
       };
       const audienceChanged = !editingId || !originalAudience
         || audience.grade !== originalAudience.grade
-        || audience.meetingGroup !== originalAudience.meetingGroup
         || (audienceNeedsReview && audienceReviewed);
       if (audienceChanged) Object.assign(payload, audience);
       delete payload.liturgyDate;
@@ -347,8 +338,7 @@ export default function AdminPostManager({ type, title, description, showToast }
         <GradeScopeFields
           user={user}
           grade={audience.grade}
-          meetingGroup={audience.meetingGroup}
-          onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))}
+          onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value }))}
           idPrefix={`${type}-audience`}
         />
         {audienceNeedsReview && <label className="flex min-h-11 items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm leading-6 text-amber-100">
@@ -396,19 +386,11 @@ export default function AdminPostManager({ type, title, description, showToast }
           <p className="text-xs leading-5 text-slate-400">جميع الأوقات بتوقيت القاهرة. القداس الدائم يُحفظ بيوم التشغيل ووقتَي البدء والانتهاء، والقداس المؤقت يُخفى عند وقت الانتهاء (ويدعم قداسات السهرة الممتدة لليوم التالي).</p>
         </div>}
         {isGallery && <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-          <span className="block text-sm font-semibold text-slate-300">طريقة إضافة الصورة</span>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" aria-pressed={imageSource === 'file'} onClick={() => setImageSource('file')} className={`min-h-11 rounded-lg px-4 py-2 text-sm font-semibold ${imageSource === 'file' ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 text-slate-200'}`}>من الكمبيوتر</button>
-            <button type="button" aria-pressed={imageSource === 'link'} onClick={() => setImageSource('link')} className={`min-h-11 rounded-lg px-4 py-2 text-sm font-semibold ${imageSource === 'link' ? 'bg-amber-400 text-slate-950' : 'border border-slate-700 text-slate-200'}`}>من رابط</button>
-          </div>
-          {imageSource === 'file' ? <label className="block text-sm text-slate-300">
+          <label className="block text-sm text-slate-300">
             اختر صورة من جهازك
             <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" required={!form.mediaUrl && !selectedFile} onChange={(event) => selectFile(event.target.files?.[0] || null)} className="mt-2 block w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-white file:me-3 file:rounded-lg file:border-0 file:bg-amber-400 file:px-3 file:py-2 file:font-bold file:text-slate-950" />
             <span className="mt-1 block text-xs text-slate-400">سيتم تصغير الصور الثابتة وضغطها قبل رفعها، والاحتفاظ بصور GIF كما هي. الحد الأقصى ٥ ميجابايت.</span>
-          </label> : <label className="block text-sm text-slate-300">
-            رابط الصورة HTTPS
-            <input required type="url" value={form.mediaUrl} onChange={(event) => update('mediaUrl', event.target.value)} className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-white" placeholder="https://..." />
-          </label>}
+          </label>
         </div>}
         <label className="block text-sm text-slate-300">
           {isGallery ? 'وصف الصورة (اختياري)' : 'تفاصيل الموعد (اختياري)'}

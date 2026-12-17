@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, TOKEN_KEY } from '../services/api';
-import { invalidateMeetingGroupsCache } from '../hooks/useMeetingGroups';
 import { AuthContext } from './authContext';
 
 const USER_KEY = 'eltor_coptic_user';
@@ -48,7 +47,6 @@ export function AuthProvider({ children }) {
       if (error?.name === 'AbortError') return;
 
       if (version === authVersion.current && [401, 403].includes(error?.status)) {
-        invalidateMeetingGroupsCache();
         removeStorage(TOKEN_KEY);
         removeStorage(USER_KEY);
         setUserState(null);
@@ -73,7 +71,6 @@ export function AuthProvider({ children }) {
       if (event.key !== USER_KEY) return;
       authVersion.current += 1;
       if (!event.newValue) {
-        invalidateMeetingGroupsCache();
         removeStorage(TOKEN_KEY);
         setUserState(null);
         setReady(true);
@@ -84,7 +81,6 @@ export function AuthProvider({ children }) {
 
     const handleUnauthorized = () => {
       authVersion.current += 1;
-      invalidateMeetingGroupsCache();
       removeStorage(TOKEN_KEY);
       removeStorage(USER_KEY);
       setUserState(null);
@@ -104,7 +100,6 @@ export function AuthProvider({ children }) {
 
   const saveSession = useCallback((session) => {
     authVersion.current += 1;
-    invalidateMeetingGroupsCache();
 
     removeStorage(TOKEN_KEY);
     notifyAuthChange(Boolean(session?.user));
@@ -121,7 +116,6 @@ export function AuthProvider({ children }) {
   }, [setUserState]);
   const logout = useCallback(async () => {
     authVersion.current += 1;
-    invalidateMeetingGroupsCache();
 
     try {
       await api.logout();

@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../data/colleges.dart';
 import '../data/residence_options.dart';
 import '../widgets/residence_location_fields.dart';
+import '../widgets/skeleton_loader.dart';
 
 class StudentManagementScreen extends StatefulWidget {
   const StudentManagementScreen({super.key});
@@ -24,16 +25,15 @@ class StudentManagementScreen extends StatefulWidget {
 
 class _StudentManagementScreenState extends State<StudentManagementScreen> {
   List<UserModel> _students = [];
-  List<Map<String, dynamic>> _pendingParents = [];
   bool _loading = true;
   final TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   String _query = '';
   String _filterAcademicYear = '';
   String _filterCollege = '';
   String _filterGovernorate = '';
   String _filterCity = '';
   String? _error;
-  String? _approvingParentKey;
   String? _rejectingStudentId;
   String? _assigningStudentId;
   String? _deletingStudentId;
@@ -48,7 +48,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       final results = await Future.wait<Object>([
         ApiService.getUsers(role: 'student'),
         ApiService.getUnassignedStudents(),
-        ApiService.getPendingParentApprovals(),
       ]);
       final students = [
         ...(results[0] as List<UserModel>),
@@ -63,7 +62,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       if (!mounted) return;
       setState(() {
         _students = uniqueStudents.values.toList();
-        _pendingParents = results[2] as List<Map<String, dynamic>>;
         _loading = false;
       });
     } catch (error) {
@@ -79,89 +77,9 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
       error.toString().replaceFirst('Exception: ', '');
 
   Future<void> _assign(UserModel student) async {
-    String? selectedGroupId;
-    final adminMeetingGroup = AuthService.currentUser?.meetingGroup ?? '';
-    if (adminMeetingGroup.isEmpty && student.grade.isNotEmpty) {
-      try {
-        final groups = await ApiService.getAdminMeetingGroups(
-          student.grade,
-          includeInactive: false,
-        );
-        if (!mounted) return;
-        final activeGroups = groups
-            .where((group) => (group['id']?.toString() ?? '').isNotEmpty)
-            .toList();
-        if (activeGroups.isNotEmpty) {
-          var chosenId = activeGroups.first['id']?.toString() ?? '';
-          final confirmedGroupId = await showDialog<String>(
-            context: context,
-            builder: (dialogContext) => StatefulBuilder(
-              builder: (dialogContext, setDialogState) => AlertDialog(
-                scrollable: true,
-                title: const Text('اختيار الاجتماع الفرعي'),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('اختر الاجتماع الفرعي لضم ${student.name}:'),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: chosenId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'الاجتماع الفرعي',
-                        prefixIcon: Icon(Icons.groups_outlined),
-                      ),
-                      items: activeGroups
-                          .map(
-                            (group) => DropdownMenuItem<String>(
-                              value: group['id']?.toString() ?? '',
-                              child: Text(
-                                group['name']?.toString() ?? '',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => chosenId = value);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('إلغاء'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, chosenId),
-                    child: const Text('قبول وضم'),
-                  ),
-                ],
-              ),
-            ),
-          );
-          if (confirmedGroupId == null || !mounted) return;
-          selectedGroupId = confirmedGroupId;
-        }
-      } catch (error) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(_message(error))));
-        }
-        return;
-      }
-    }
     setState(() => _assigningStudentId = student.id);
     try {
-      await ApiService.assignStudent(
-        student.id,
-        meetingGroup: selectedGroupId,
-      );
+      await ApiService.assignStudent(student.id);
       await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -272,31 +190,6 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
     }
   }
 
-  Future<void> _approveParent(Map<String, dynamic> request) async {
-    final parentId = request['parentId']?.toString() ?? '';
-    final studentId = request['studentId']?.toString() ?? '';
-    if (parentId.isEmpty || studentId.isEmpty) return;
-    final key = '$parentId:$studentId';
-    setState(() => _approvingParentKey = key);
-    try {
-      await ApiService.approveParent(parentId, studentId);
-      await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم اعتماد ربط ولي الأمر بالطالب.')),
-        );
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(_message(error))));
-      }
-    } finally {
-      if (mounted) setState(() => _approvingParentKey = null);
-    }
-  }
-
   Future<void> _openWhatsApp(UserModel student) async {
     var number = student.whatsappNumber.replaceAll(RegExp(r'\D'), '');
     if (number.isEmpty) return;
@@ -343,6 +236,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -446,7 +340,12 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                   labelText: 'بحث بالاسم أو البريد أو رقم التواصل',
                   prefixIcon: Icon(Icons.search),
                 ),
-                onChanged: (value) => setState(() => _query = value),
+                onChanged: (value) {
+                  _searchDebounce?.cancel();
+                  _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+                    if (mounted) setState(() => _query = value);
+                  });
+                },
               ),
               const SizedBox(height: 10),
               LayoutBuilder(
@@ -611,6 +510,7 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
                     onPressed: () {
+                      _searchDebounce?.cancel();
                       _searchController.clear();
                       setState(() {
                         _query = '';
@@ -638,93 +538,12 @@ class _StudentManagementScreenState extends State<StudentManagementScreen> {
                     ),
                   ),
                 ),
-              if (_pendingParents.isNotEmpty)
-                Card(
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppTheme.accentGold.withValues(alpha: 0.14)
-                      : AppTheme.lightGold,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'طلبات ربط أولياء الأمور',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'تحقق من هوية ولي الأمر خارج التطبيق قبل منح الوصول لبيانات الطالب.',
-                          style: TextStyle(
-                            height: 1.5,
-                            color: AppTheme.textSecondary(context),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        for (final request in _pendingParents)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.surface,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      request['parentName']?.toString() ?? '',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    Text(
-                                      request['parentPhone']?.toString() ?? '',
-                                      textDirection: TextDirection.ltr,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'طلب متابعة: ${request['studentName'] ?? ''}',
-                                    ),
-                                    Align(
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      child: OutlinedButton.icon(
-                                        onPressed: _approvingParentKey == null
-                                            ? () => unawaited(
-                                                _approveParent(request),
-                                              )
-                                            : null,
-                                        icon: const Icon(
-                                          Icons.verified_user_outlined,
-                                        ),
-                                        label: Text(
-                                          _approvingParentKey ==
-                                                  '${request['parentId']}:${request['studentId']}'
-                                              ? 'جارٍ الاعتماد...'
-                                              : 'اعتماد ربط الطالب',
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
+                const SkeletonCardList(
+                  count: 4,
+                  shrinkWrap: true,
+                  physics: NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
                 )
               else if (_students.isEmpty && _error == null)
                 const Card(

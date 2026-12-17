@@ -24,7 +24,7 @@ const applyThemeToDom = (theme) => {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f7fb' : '#020617');
+  if (meta) meta.setAttribute('content', theme === 'light' ? '#f7f2e8' : '#090d16');
 };
 
 export function ThemeProvider({ children }) {

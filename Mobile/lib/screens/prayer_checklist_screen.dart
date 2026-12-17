@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../utils/roles.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/skeleton_loader.dart';
 
 const _prayerOptions = <(String, String)>[
   ('morning', 'صلاة باكر'),
@@ -93,13 +94,46 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
 
   void _setStudentCheck(String field, bool checked) {
     final studentId = AuthService.currentUser?.id;
+    final previousEntries = _entries
+        .map(
+          (entry) => {
+            ...entry,
+            'checks': _checksOf(entry),
+          },
+        )
+        .toList();
+    Map<String, bool>? updatedChecks;
     setState(() {
+      _error = null;
       _entries = _entries.map((entry) {
         if (entry['studentId']?.toString() != studentId) return entry;
         final checks = _checksOf(entry)..[field] = checked;
+        updatedChecks = checks;
         return {...entry, 'checks': checks};
       }).toList();
     });
+    if (updatedChecks != null) {
+      unawaited(_persistStudentOptimistic(updatedChecks!, previousEntries));
+    }
+  }
+
+  Future<void> _persistStudentOptimistic(
+    Map<String, bool> checks,
+    List<Map<String, dynamic>> previousEntries,
+  ) async {
+    try {
+      await ApiService.savePrayerChecklist(date: _date, checks: checks);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Exception: ', '');
+      setState(() {
+        _entries = previousEntries;
+        _error = message;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
   }
 
   Future<void> _saveStudent() async {
@@ -275,7 +309,7 @@ class _PrayerChecklistScreenState extends State<PrayerChecklistScreen> {
         body: SafeArea(
           top: false,
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const SkeletonCardList(count: 3)
               : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(

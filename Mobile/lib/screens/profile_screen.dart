@@ -5,6 +5,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../utils/roles.dart';
 import '../theme/app_theme.dart';
 import '../data/colleges.dart';
 import '../data/residence_options.dart';
@@ -38,11 +39,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _governorate = '';
   String _city = '';
   String _grade = '';
-  String _meetingGroup = '';
-  List<Map<String, dynamic>> _meetingGroups = [];
-  bool _groupsLoading = false;
-  String? _groupsError;
-  int _groupsLoadVersion = 0;
+  final _currentPasswordController = TextEditingController();
+  final _newPasswordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _isChangingPassword = false;
 
   bool _isDeacon = false;
   bool _isLoading = false;
@@ -77,40 +77,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : user.college;
       _governorate = user.governorate;
       _city = user.city;
-      _meetingGroup = user.meetingGroup;
-    }
-  }
-
-  Future<void> _loadMeetingGroups(String grade) async {
-    final version = ++_groupsLoadVersion;
-    setState(() {
-      _grade = grade;
-      _meetingGroup = '';
-      if (!isHigherEducationGrade(grade)) {
-        _academicYear = '';
-        _collegeChoice = '';
-        _otherCollegeController.clear();
-        _governorate = '';
-        _city = '';
-      }
-      _meetingGroups = [];
-      _groupsLoading = true;
-      _groupsError = null;
-    });
-    try {
-      final groups = await ApiService.getMeetingGroups(grade);
-      if (!mounted || version != _groupsLoadVersion) return;
-      setState(() => _meetingGroups = groups);
-    } catch (_) {
-      if (!mounted || version != _groupsLoadVersion) return;
-      setState(
-        () => _groupsError =
-            'تعذر تحميل الاجتماعات. تحقق من الاتصال ثم أعد اختيار المرحلة.',
-      );
-    } finally {
-      if (mounted && version == _groupsLoadVersion) {
-        setState(() => _groupsLoading = false);
-      }
     }
   }
 
@@ -264,6 +230,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _changePassword() async {
+    final currentPassword = _currentPasswordController.text;
+    final newPassword = _newPasswordController.text;
+    final confirmPassword = _confirmPasswordController.text;
+    if (currentPassword.isEmpty || newPassword.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('أدخل كلمة المرور الحالية والجديدة.'),
+        ),
+      );
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 256) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('كلمة المرور الجديدة يجب أن تكون بين 8 و256 حرفاً.'),
+        ),
+      );
+      return;
+    }
+    if (newPassword != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تأكيد كلمة المرور الجديدة غير متطابق.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _isChangingPassword = true);
+    try {
+      await ApiService.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      if (!mounted) return;
+      _currentPasswordController.clear();
+      _newPasswordController.clear();
+      _confirmPasswordController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تغيير كلمة المرور بنجاح.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isChangingPassword = false);
+    }
+  }
+
   Future<void> _confirmDeleteAccount() async {
     final password = await showDialog<String>(
       context: context,
@@ -305,6 +324,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _emailController.dispose();
     _interestsController.dispose();
     _otherCollegeController.dispose();
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -356,6 +378,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
+                      if (user.username.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          '@${user.username}',
+                          textDirection: TextDirection.ltr,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 4),
                       Text(
                         user.email.isEmpty
@@ -437,120 +471,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                           ],
                         ),
-                      ],
-                      if (user.role == 'student' && user.grade.isEmpty) ...[
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          key: ValueKey('profile-grade-$_grade'),
-                          initialValue: _grade.isEmpty ? null : _grade,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'المرحلة الدراسية (تُحدد مرة واحدة)',
-                            prefixIcon: Icon(Icons.school_outlined),
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'primary_1_3',
-                              child: Text('المرحلة الابتدائية الأولى'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'primary_4_6',
-                              child: Text('المرحلة الابتدائية الثانية'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'preparatory',
-                              child: Text('المرحلة الإعدادية'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'secondary',
-                              child: Text('المرحلة الثانوية'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'university',
-                              child: Text('المرحلة الجامعية'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'expatriates',
-                              child: Text('مرحلة المغتربين'),
-                            ),
-                          ],
-                          onChanged: (value) {
-                            if (value != null) {
-                              unawaited(_loadMeetingGroups(value));
-                            }
-                          },
-                        ),
-                        if (_grade.isNotEmpty && _meetingGroups.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Builder(
-                            builder: (context) {
-                              final validGroupIds = _meetingGroups
-                                  .map((group) => group['id']?.toString() ?? '')
-                                  .where((id) => id.isNotEmpty)
-                                  .toSet();
-                              return DropdownButtonFormField<String>(
-                                key: ValueKey(
-                                  'profile-meeting-group-$_grade-$_meetingGroup',
-                                ),
-                                initialValue:
-                                    validGroupIds.contains(_meetingGroup)
-                                    ? _meetingGroup
-                                    : null,
-                                isExpanded: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'الاجتماع الفرعي',
-                                  prefixIcon: Icon(Icons.groups_outlined),
-                                ),
-                                items: _meetingGroups
-                                    .where(
-                                      (group) =>
-                                          (group['id']?.toString() ?? '')
-                                              .isNotEmpty,
-                                    )
-                                    .map((group) {
-                                      final id = group['id']?.toString() ?? '';
-                                      return DropdownMenuItem(
-                                        value: id,
-                                        child: Text(
-                                          group['name']?.toString() ?? '',
-                                        ),
-                                      );
-                                    })
-                                    .toList(),
-                                onChanged: _groupsLoading
-                                    ? null
-                                    : (value) => setState(
-                                        () => _meetingGroup = value ?? '',
-                                      ),
-                              );
-                            },
-                          ),
-                        ],
-                        if (_groupsLoading)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: LinearProgressIndicator(),
-                          ),
-                        if (_groupsError != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              _groupsError!,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          ),
-                        if (!_groupsLoading &&
-                            _groupsError == null &&
-                            _grade.isNotEmpty &&
-                            _meetingGroups.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(
-                              'لا توجد اجتماعات فرعية محددة لهذه المرحلة.',
-                            ),
-                          ),
                       ],
                       if (user.role == 'student' &&
                           isHigherEducationGrade(_grade)) ...[
@@ -819,23 +739,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               icon: const Icon(Icons.save),
                               label: const Text('حفظ وتحديث البيانات'),
                             ),
-                      const SizedBox(height: 20),
-                      OutlinedButton.icon(
-                        onPressed: _isDeleting ? null : _confirmDeleteAccount,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                          side: BorderSide(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.error.withValues(alpha: 0.5),
+                      const SizedBox(height: 24),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'تغيير كلمة المرور',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _currentPasswordController,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'كلمة المرور الحالية',
+                                  prefixIcon: Icon(Icons.lock_outline),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _newPasswordController,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'كلمة المرور الجديدة (8 أحرف على الأقل)',
+                                  prefixIcon: Icon(Icons.lock_reset_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _confirmPasswordController,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'تأكيد كلمة المرور الجديدة',
+                                  prefixIcon: Icon(Icons.verified_user_outlined),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              ElevatedButton.icon(
+                                onPressed: _isChangingPassword
+                                    ? null
+                                    : _changePassword,
+                                icon: const Icon(Icons.key_outlined),
+                                label: Text(
+                                  _isChangingPassword
+                                      ? 'جارٍ التحديث...'
+                                      : 'تحديث كلمة المرور',
+                                ),
+                              ),
+                            ],
                           ),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        icon: const Icon(Icons.delete_outline),
-                        label: Text(
-                          _isDeleting ? 'جارٍ حذف الحساب...' : 'حذف الحساب',
                         ),
                       ),
+                      if (!isAdminRole(user.role)) ...[
+                        const SizedBox(height: 20),
+                        OutlinedButton.icon(
+                          onPressed: _isDeleting ? null : _confirmDeleteAccount,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.error,
+                            side: BorderSide(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.error.withValues(alpha: 0.5),
+                            ),
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          icon: const Icon(Icons.delete_outline),
+                          label: Text(
+                            _isDeleting ? 'جارٍ حذف الحساب...' : 'حذف الحساب',
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),

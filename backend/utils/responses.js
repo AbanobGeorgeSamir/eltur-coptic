@@ -31,8 +31,6 @@ const sanitizeUser = (user, { includeNationalId = false, maskNationalId = false 
         country: user.country || null,
         governorate: user.governorate || null,
         city: user.city || null,
-        meetingGroup: getId(user.meetingGroup),
-        meetingGroupName: user.meetingGroup && typeof user.meetingGroup === 'object' ? user.meetingGroup.name || null : null,
         isActive: user.isActive !== false,
         fatherName: user.fatherName || null,
         confessionFather: user.confessionFather || null,

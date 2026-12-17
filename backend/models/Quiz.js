@@ -28,10 +28,9 @@ const quizSchema = new mongoose.Schema({
     admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     audienceMode: { type: String, enum: ['shared', 'grade'], index: true },
     grade: { type: String, enum: [...gradeIds], default: null },
-    meetingGroup: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetingGroup', default: null, index: true },
 }, { timestamps: true });
 
-quizSchema.index({ grade: 1, meetingGroup: 1, published: 1, createdAt: -1 });
-quizSchema.index({ published: 1, audienceMode: 1, grade: 1, meetingGroup: 1, createdAt: -1 });
+quizSchema.index({ grade: 1, published: 1, createdAt: -1 });
+quizSchema.index({ published: 1, audienceMode: 1, grade: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Quiz', quizSchema);

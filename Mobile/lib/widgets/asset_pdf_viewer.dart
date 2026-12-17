@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -23,6 +24,9 @@ class AssetPdfViewer extends StatefulWidget {
 class _AssetPdfViewerState extends State<AssetPdfViewer> {
   late Future<({String? filePath, Uint8List? bytes})> _pdfSource;
   String? _viewerError;
+  PDFViewController? _controller;
+  int _currentPage = 0;
+  int _totalPages = 0;
 
   @override
   void initState() {
@@ -36,6 +40,9 @@ class _AssetPdfViewerState extends State<AssetPdfViewer> {
     if (oldWidget.assetPath != widget.assetPath) {
       setState(() {
         _viewerError = null;
+        _controller = null;
+        _currentPage = 0;
+        _totalPages = 0;
         _pdfSource = _loadPdf();
       });
     }
@@ -119,26 +126,96 @@ class _AssetPdfViewerState extends State<AssetPdfViewer> {
           }
 
           final source = snapshot.requireData;
-          return PDFView(
-            key: ValueKey(widget.assetPath),
-            filePath: source.filePath,
-            pdfData: source.filePath == null ? source.bytes : null,
-            defaultPage: widget.initialPageNumber > 0
-                ? widget.initialPageNumber - 1
-                : 0,
-            enableSwipe: true,
-            swipeHorizontal: false,
-            autoSpacing: true,
-            pageFling: false,
-            fitPolicy: FitPolicy.WIDTH,
-            onError: (error) {
-              if (kDebugMode) {
-                debugPrint('PDFView runtime error: $error');
-              }
-              if (mounted) {
-                setState(() => _viewerError = 'تعذر عرض ملف PDF.');
-              }
-            },
+          return Column(
+            children: [
+              Expanded(
+                child: PDFView(
+                  key: ValueKey(widget.assetPath),
+                  filePath: source.filePath,
+                  pdfData: source.filePath == null ? source.bytes : null,
+                  defaultPage: widget.initialPageNumber > 0
+                      ? widget.initialPageNumber - 1
+                      : 0,
+                  enableSwipe: true,
+                  swipeHorizontal: false,
+                  autoSpacing: true,
+                  pageFling: false,
+                  fitPolicy: FitPolicy.WIDTH,
+                  onViewCreated: (controller) {
+                    _controller = controller;
+                  },
+                  onRender: (pages) {
+                    if (mounted && pages != null) {
+                      setState(() => _totalPages = pages);
+                    }
+                  },
+                  onPageChanged: (page, total) {
+                    if (mounted) {
+                      setState(() {
+                        if (page != null) _currentPage = page;
+                        if (total != null) _totalPages = total;
+                      });
+                    }
+                  },
+                  onError: (error) {
+                    if (kDebugMode) {
+                      debugPrint('PDFView runtime error: $error');
+                    }
+                    if (mounted) {
+                      setState(() => _viewerError = 'تعذر عرض ملف PDF.');
+                    }
+                  },
+                ),
+              ),
+              if (_totalPages > 1)
+                Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  elevation: 2,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            tooltip: 'الصفحة السابقة',
+                            onPressed: _currentPage > 0
+                                ? () => unawaited(
+                                    _controller?.setPage(_currentPage - 1),
+                                  )
+                                : null,
+                            icon: const Icon(Icons.chevron_right_rounded),
+                          ),
+                          Semantics(
+                            liveRegion: true,
+                            label:
+                                'صفحة ${_currentPage + 1} من $_totalPages',
+                            child: Text(
+                              'صفحة ${_currentPage + 1} / $_totalPages',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'الصفحة التالية',
+                            onPressed: _currentPage + 1 < _totalPages
+                                ? () => unawaited(
+                                    _controller?.setPage(_currentPage + 1),
+                                  )
+                                : null,
+                            icon: const Icon(Icons.chevron_left_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           );
         },
       );

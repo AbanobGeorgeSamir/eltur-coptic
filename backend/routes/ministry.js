@@ -20,7 +20,6 @@ const VerseUpdateEvent = require('../models/VerseUpdateEvent');
 const { sendFeaturedVerseUpdate } = require('../services/push_notifications');
 const PhotoAsset = require('../models/PhotoAsset');
 const TripRegistration = require('../models/TripRegistration');
-const MeetingGroup = require('../models/MeetingGroup');
 const auth = require('../middleware/authMiddleware');
 const adminOnly = require('../middleware/adminMiddleware');
 const { sanitizeUser } = require('../utils/responses');
@@ -119,31 +118,8 @@ const extractOwnedMediaAssetId = (value, req) => {
 };
 const adminScope = (user) => isGlobalAdmin(user) ? {} : {
     grade: user?.grade || '__invalid_grade__',
-    ...(user?.meetingGroup ? { meetingGroup: user.meetingGroup } : {}),
 };
-const meetingGroupAdminScope = (user) => isGlobalAdmin(user) ? {} : user?.meetingGroup
-    ? { _id: user.meetingGroup }
-    : { grade: user?.grade || '__invalid_grade__' };
 const applyAdminScope = (filter, user) => Object.assign(filter, adminScope(user));
-const moveMeetingGroupReferences = async (sourceId, targetId, session) => {
-
-    const scopedModels = [
-        ['users', User],
-        ['posts', MinistryPost],
-        ['tasks', Task],
-        ['quizzes', Quiz],
-    ];
-    const moved = {};
-    for (const [key, Model] of scopedModels) {
-        const result = await Model.updateMany(
-            { meetingGroup: sourceId },
-            { $set: { meetingGroup: targetId } },
-            { session },
-        );
-        moved[key] = result.modifiedCount || 0;
-    }
-    return moved;
-};
 
 const audienceForStudents = (students) => {
     const scopes = [];
@@ -153,7 +129,6 @@ const audienceForStudents = (students) => {
         scopes.push({
             audienceMode: 'grade',
             grade: student.grade,
-            meetingGroup: { $in: [null, ...(student.meetingGroup ? [student.meetingGroup] : [])] },
         });
     }
     if (!scopes.length) {
@@ -163,39 +138,30 @@ const audienceForStudents = (students) => {
     return { $or: scopes };
 };
 
-const studentScope = (user) => isGlobalAdmin(user) ? { role: 'student', isActive: { $ne: false } } : {
+const studentScope = (user) => isGlobalAdmin(user) ? {
     role: 'student',
     isActive: { $ne: false },
+    assignedAdmin: { $ne: null },
+} : {
+    role: 'student',
+    isActive: { $ne: false },
+    assignedAdmin: { $ne: null },
     ...adminScope(user),
 };
 const pendingStudentScope = (user) => isGlobalAdmin(user) ? { role: 'student', isActive: { $ne: false } } : {
     role: 'student',
     isActive: { $ne: false },
     grade: user?.grade || '__invalid_grade__',
-    ...(user?.meetingGroup ? { meetingGroup: { $in: [user.meetingGroup, null] } } : {}),
 };
 
 const validAudience = async (user, input = {}) => {
     const requestedGrade = input.grade || null;
     const grade = isGlobalAdmin(user) ? requestedGrade : user.grade;
     if (!isGlobalAdmin(user) && requestedGrade && requestedGrade !== user.grade) {
-        return { error: 'You can only manage content for your assigned grade.' };
+        return { error: 'يمكنك إدارة المحتوى الخاص بمرحلتك فقط.' };
     }
-    if (grade && !gradeIds.has(grade)) return { error: 'Choose a valid grade.' };
-    let meetingGroup = input.meetingGroup || null;
-    if (!isGlobalAdmin(user) && user.meetingGroup) {
-        if (meetingGroup && String(meetingGroup) !== String(user.meetingGroup)) {
-            return { error: 'You can only manage your assigned meeting group.' };
-        }
-        meetingGroup = user.meetingGroup;
-    }
-    if (meetingGroup) {
-        if (!grade || !objectId(meetingGroup)) return { error: 'Choose a valid meeting group for a grade.' };
-        const group = await MeetingGroup.findOne({ _id: meetingGroup, grade, isActive: true }).select('_id').lean();
-        if (!group) return { error: 'The selected meeting group does not belong to that grade.' };
-        meetingGroup = group._id;
-    }
-    return { grade, meetingGroup };
+    if (grade && !gradeIds.has(grade)) return { error: 'اختر مرحلة دراسية صالحة.' };
+    return { grade };
 };
 
 const readLiturgySchedule = (input, fallback = {}) => {
@@ -257,22 +223,10 @@ const cronAuthorized = (req) => {
     return crypto.timingSafeEqual(providedHash, expectedHash);
 };
 
-const getChildren = (user) => User.find({
-    _id: { $in: user.parentApprovedStudentIds || [] },
-    role: 'student',
-    guardianPhone: user.phone,
-    isActive: { $ne: false },
-    assignedAdmin: { $ne: null },
-}).select('-nationalId -password');
-
 const getAccessibleStudentIds = async (user) => {
     if (isAdmin(user)) {
         const students = await User.find(studentScope(user)).select('_id').lean();
         return students.map((student) => student._id);
-    }
-    if (user.role === 'parent') {
-        const children = await getChildren(user).select('_id assignedAdmin').lean();
-        return children.filter((child) => Boolean(child.assignedAdmin)).map((child) => child._id);
     }
     if (user.role === 'student' && !user.assignedAdmin) {
         return [];
@@ -284,164 +238,33 @@ const cairoDay = (value) => new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(value);
 
-router.get('/grades', (req, res) => res.json({ data: grades }));
+const scopedReadCache = new Map();
+const SCOPED_CACHE_TTL_MS = 30 * 1000;
 
-router.get('/meeting-groups', auth, async (req, res, next) => {
-    try {
-        const grade = String(req.query.grade || '');
-        if (!gradeIds.has(grade)) return res.status(422).json({ message: 'Choose a valid grade.' });
-        const groups = await MeetingGroup.find({ grade, isActive: true }).select('name grade').sort({ name: 1 }).lean();
-        return res.json({ data: groups.map((group) => ({ id: String(group._id), name: group.name, grade: group.grade })) });
-    } catch (error) {
-        return next(error);
+function readCachedScoped(key) {
+    const entry = scopedReadCache.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+        scopedReadCache.delete(key);
+        return undefined;
     }
-});
+    return entry.value;
+}
 
-router.get('/admin/meeting-groups', auth, adminOnly, async (req, res, next) => {
-    try {
-        let filter = {};
-        if (req.query.grade) {
-            if (!gradeIds.has(String(req.query.grade))) return res.status(422).json({ message: 'Choose a valid grade.' });
-            filter.grade = String(req.query.grade);
-        }
-        if (req.query.includeInactive === '1') filter.isActive = { $in: [true, false] };
-        else filter.isActive = true;
-        if (isGradeAdminRole(req.user.role)) Object.assign(filter, meetingGroupAdminScope(req.user));
-        const groups = await MeetingGroup.find(filter).sort({ grade: 1, name: 1 }).lean();
-        const groupIds = groups.map((group) => group._id);
-        const countByGroup = (entries) => new Map(entries.map((entry) => [String(entry._id), entry.count]));
-        const countReferences = (Model, match = {}) => Model.aggregate([
-            { $match: { ...match, meetingGroup: { $in: groupIds } } },
-            { $group: { _id: '$meetingGroup', count: { $sum: 1 } } },
-        ]);
-        const [studentCounts, postCounts, taskCounts, quizCounts] = groupIds.length
-            ? await Promise.all([
-                countReferences(User, { role: 'student' }),
-                countReferences(MinistryPost),
-                countReferences(Task),
-                countReferences(Quiz),
-            ])
-            : [[], [], [], []];
-        const studentsByGroup = countByGroup(studentCounts);
-        const postsByGroup = countByGroup(postCounts);
-        const tasksByGroup = countByGroup(taskCounts);
-        const quizzesByGroup = countByGroup(quizCounts);
-        return res.json({ data: groups.map((group) => {
-            const id = String(group._id);
-            return {
-                id,
-                name: group.name,
-                grade: group.grade,
-                isActive: group.isActive,
-                items: {
-                    students: studentsByGroup.get(id) || 0,
-                    posts: postsByGroup.get(id) || 0,
-                    tasks: tasksByGroup.get(id) || 0,
-                    quizzes: quizzesByGroup.get(id) || 0,
-                },
-            };
-        }) });
-    } catch (error) {
-        return next(error);
+function writeCachedScoped(key, value) {
+    if (scopedReadCache.size > 200) scopedReadCache.clear();
+    scopedReadCache.set(key, { value, expiresAt: Date.now() + SCOPED_CACHE_TTL_MS });
+}
+
+function invalidateScopedCache(prefix) {
+    for (const key of scopedReadCache.keys()) {
+        if (key.startsWith(prefix)) scopedReadCache.delete(key);
     }
-});
+}
 
-router.post('/admin/meeting-groups', auth, adminOnly, async (req, res, next) => {
-    try {
-        const grade = isGradeAdminRole(req.user.role) ? req.user.grade : String(req.body?.grade || '');
-        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-        if (isGradeAdminRole(req.user.role) && req.user.meetingGroup) {
-            return res.status(403).json({ message: 'Meeting-group admins cannot create another group.' });
-        }
-        if (!gradeIds.has(grade) || name.length < 2 || name.length > 80) {
-            return res.status(422).json({ message: 'Choose a grade and a meeting-group name from 2 to 80 characters.' });
-        }
-        const group = await MeetingGroup.create({ grade, name, createdBy: req.user._id });
-        return res.status(201).json({ message: 'Meeting group created.', data: { id: String(group._id), name: group.name, grade: group.grade, isActive: group.isActive } });
-    } catch (error) {
-        if (error?.code === 11000) return res.status(409).json({ message: 'A meeting group with that name already exists in this grade.' });
-        return next(error);
-    }
-});
-
-router.patch('/admin/meeting-groups/:id', auth, adminOnly, async (req, res, next) => {
-    try {
-        if (!objectId(req.params.id)) return res.status(404).json({ message: 'Meeting group not found.' });
-        const filter = { _id: req.params.id, ...meetingGroupAdminScope(req.user) };
-        const group = await MeetingGroup.findOne(filter);
-        if (!group) return res.status(404).json({ message: 'Meeting group not found in your scope.' });
-        if (req.body?.name !== undefined) {
-            const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
-            if (name.length < 2 || name.length > 80) return res.status(422).json({ message: 'Meeting-group name must contain 2 to 80 characters.' });
-            group.name = name;
-        }
-        if (req.body?.isActive !== undefined) {
-            if (typeof req.body.isActive !== 'boolean') return res.status(422).json({ message: 'Meeting-group status is invalid.' });
-            if (!req.body.isActive) {
-                const linkedRecords = await Promise.all([
-                    User.exists({ meetingGroup: group._id }),
-                    MinistryPost.exists({ meetingGroup: group._id }),
-                    Task.exists({ meetingGroup: group._id }),
-                    Quiz.exists({ meetingGroup: group._id }),
-                ]);
-                if (linkedRecords.some(Boolean)) {
-                    return res.status(409).json({ message: 'Move this group into another active group before disabling it.' });
-                }
-            }
-            group.isActive = req.body.isActive;
-        }
-        await group.save();
-        return res.json({ message: 'Meeting group updated.', data: { id: String(group._id), name: group.name, grade: group.grade, isActive: group.isActive } });
-    } catch (error) {
-        if (error?.code === 11000) return res.status(409).json({ message: 'A meeting group with that name already exists in this grade.' });
-        return next(error);
-    }
-});
-
-router.post('/admin/meeting-groups/:id/merge', auth, adminOnly, async (req, res, next) => {
-    if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Only the global administrator can merge meeting groups.' });
-    const sourceId = String(req.params.id || '');
-    const targetId = String(req.body?.targetId || '');
-    if (!objectId(sourceId) || !objectId(targetId) || sourceId === targetId) {
-        return res.status(422).json({ message: 'Choose two different valid meeting groups.' });
-    }
-
-    const session = await mongoose.startSession();
-    let result;
-    try {
-        await session.withTransaction(async () => {
-            const source = await MeetingGroup.findOne({ _id: sourceId, isActive: true }).session(session);
-            const target = await MeetingGroup.findOne({ _id: targetId, isActive: true }).session(session);
-            if (!source || !target) {
-                result = { status: 404, message: 'Both meeting groups must be active.' };
-                return;
-            }
-            if (String(source.grade) !== String(target.grade)) {
-                result = { status: 422, message: 'Meeting groups can only be merged within the same stage.' };
-                return;
-            }
-
-            const moved = await moveMeetingGroupReferences(source._id, target._id, session);
-
-            source.isActive = false;
-            await source.save({ session });
-            result = {
-                status: 200,
-                data: {
-                    sourceId: String(source._id),
-                    targetId: String(target._id),
-                    grade: source.grade,
-                    moved,
-                },
-            };
-        });
-        if (result?.status !== 200) return res.status(result?.status || 409).json({ message: result?.message || 'The meeting-group merge could not be completed.' });
-        return res.json({ message: 'Meeting group merged and archived.', data: result.data });
-    } catch (error) {
-        return next(error);
-    } finally {
-        await session.endSession();
-    }
+router.get('/grades', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    return res.json({ data: grades });
 });
 
 router.get('/administrator-candidates', auth, adminSearchRateLimit, async (req, res) => {
@@ -456,10 +279,10 @@ router.get('/administrator-candidates', auth, adminSearchRateLimit, async (req, 
     const limit = 40;
     const search = new RegExp(escapeRegex(query), 'i');
     const filter = {
-        role: { $in: ['student', 'parent'] },
+        role: 'student',
         $or: [{ name: search }, { username: search }, { email: search }, { phone: search }],
     };
-    const exactUsername = await User.findOne({ role: { $in: ['student', 'parent'] }, username: query.toLowerCase() })
+    const exactUsername = await User.findOne({ role: 'student', username: query.toLowerCase() })
         .select('name username email phone role grade isActive')
         .lean();
     const resultsFilter = exactUsername
@@ -485,15 +308,13 @@ router.get('/administrator-candidates', auth, adminSearchRateLimit, async (req, 
 router.get('/administrators', auth, async (req, res) => {
     if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Public administrator access required.' });
     const admins = await User.find({ role: { $in: ['admin', ...gradeAdminRoles] } })
-        .select('name username email phone role grade meetingGroup isActive')
-        .populate('meetingGroup', 'name')
+        .select('name username email phone role grade isActive')
         .sort({ role: 1, grade: 1, name: 1 })
         .limit(200)
         .lean();
     return res.json({ data: admins.map((item) => ({
         id: String(item._id), name: item.name, username: item.username, email: item.email || '', phone: item.phone,
         role: item.role, roleLabel: roleLabelFor(item.role, item.grade), grade: item.grade || null, stage: item.grade || null,
-        meetingGroup: item.meetingGroup ? { id: String(item.meetingGroup._id), name: item.meetingGroup.name } : null,
         isActive: item.isActive !== false,
     })) });
 });
@@ -515,56 +336,40 @@ router.post('/administrators', auth, async (req, res, next) => {
         }
         const grade = requestedStage || legacyGrade;
         const role = adminRoleForGrade(grade);
-        const groupInput = req.body?.meetingGroup;
-        const meetingGroupId = String(groupInput && typeof groupInput === 'object'
-            ? groupInput.id ?? groupInput._id ?? ''
-            : groupInput || '').trim();
         const accountInput = req.body?.userId ?? req.body?.user;
         const userId = String(accountInput && typeof accountInput === 'object'
             ? accountInput.id ?? accountInput._id ?? ''
             : accountInput || '').trim();
         if (!gradeIds.has(grade) || !role || role === 'grade_admin') {
-            return res.status(422).json({ message: 'Choose a valid stage for the administrator.' });
-        }
-        if (await User.exists({ role: { $in: gradeAdminRoles }, grade, isActive: true })) {
-            return res.status(409).json({ message: 'An active administrator is already assigned to that stage.' });
-        }
-        let meetingGroup = null;
-        if (meetingGroupId) {
-            if (!objectId(meetingGroupId)) return res.status(422).json({ message: 'Choose a valid meeting group.' });
-            meetingGroup = await MeetingGroup.findOne({ _id: meetingGroupId, grade, isActive: true }).select('_id').lean();
-            if (!meetingGroup) return res.status(422).json({ message: 'The selected meeting group does not belong to that grade.' });
-            meetingGroup = meetingGroup._id;
+            return res.status(422).json({ message: 'اختر مرحلة صالحة للمسؤول.' });
         }
         if (userId) {
-            if (!objectId(userId)) return res.status(422).json({ message: 'Choose a valid registered account.' });
+            if (!objectId(userId)) return res.status(422).json({ message: 'اختر حساباً مسجلاً صالحاً.' });
             const admin = await User.findOne({
                 _id: userId,
-                role: { $in: ['student', 'parent'] },
+                role: 'student',
                 isActive: { $ne: false },
             });
-            if (!admin) return res.status(404).json({ message: 'That active registered account could not be found.' });
+            if (!admin) return res.status(404).json({ message: 'لم يتم العثور على هذا الحساب النشط.' });
             admin.role = role;
             admin.grade = grade;
-            admin.meetingGroup = meetingGroup || null;
             admin.assignedAdmin = null;
-            admin.parentApprovedStudentIds = [];
             admin.sessionVersion = Number(admin.sessionVersion || 0) + 1;
             await admin.save();
             return res.status(201).json({
-                message: 'Registered account assigned as grade administrator.',
-                data: { id: String(admin._id), name: admin.name, username: admin.username, role: admin.role, roleLabel: roleLabelFor(admin.role, admin.grade), grade: admin.grade, stage: admin.grade, meetingGroup: admin.meetingGroup, isActive: admin.isActive },
+                message: 'تم تعيين الحساب كمسؤول مرحلة.',
+                data: { id: String(admin._id), name: admin.name, username: admin.username, role: admin.role, roleLabel: roleLabelFor(admin.role, admin.grade), grade: admin.grade, stage: admin.grade, isActive: admin.isActive },
             });
         }
         if (name.length < 7 || name.length > 160 || !username || username.length > 160
             || !validPhone(phone) || (email && !validEmail(email)) || password.length < 8 || password.length > 256) {
-            return res.status(422).json({ message: 'Enter a name (7–160 characters), an international phone number such as +201001234567, a valid optional email, and a password of 8–256 characters.' });
+            return res.status(422).json({ message: 'أدخل اسماً من 7 إلى 160 حرفاً ورقم هاتف دولي مثل +201001234567 وبريداً إلكترونياً اختيارياً صالحاً وكلمة مرور من 8 إلى 256 حرفاً.' });
         }
         const admin = await User.create({
             name, username, ...(email ? { email } : {}), phone, password: await hashPassword(password),
-            role, grade, meetingGroup, privacyAcceptedAt: new Date(),
+            role, grade, privacyAcceptedAt: new Date(),
         });
-        return res.status(201).json({ message: 'Grade administrator created.', data: { id: String(admin._id), name: admin.name, username: admin.username, role: admin.role, roleLabel: roleLabelFor(admin.role, admin.grade), grade: admin.grade, stage: admin.grade, meetingGroup: admin.meetingGroup, isActive: admin.isActive } });
+        return res.status(201).json({ message: 'تم إنشاء حساب مسؤول المرحلة.', data: { id: String(admin._id), name: admin.name, username: admin.username, role: admin.role, roleLabel: roleLabelFor(admin.role, admin.grade), grade: admin.grade, stage: admin.grade, isActive: admin.isActive } });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: 'That username, phone, or email is already registered.' });
         return next(error);
@@ -579,7 +384,6 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         if (!admin) return res.status(404).json({ message: 'Administrator not found.' });
         const requestedRole = req.body?.role ?? admin.role;
         const grade = req.body?.grade === undefined ? admin.grade : normalizeGradeId(req.body.grade);
-        const groupId = req.body?.meetingGroup === undefined ? String(admin.meetingGroup || '') : String(req.body.meetingGroup || '');
         const isStageRole = requestedRole === 'grade_admin' || isGradeAdminRole(requestedRole);
         const role = requestedRole === 'admin' ? 'admin' : isStageRole ? adminRoleForGrade(grade) : null;
         if (!role || (isGradeAdminRole(requestedRole) && requestedRole !== 'grade_admin'
@@ -597,24 +401,12 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         const promotesGlobalAdmin = role === 'admin' && remainsActive && (admin.role !== 'admin' || admin.isActive === false);
         const previousRole = admin.role;
         const previousGrade = admin.grade || null;
-        const previousMeetingGroup = String(admin.meetingGroup || '');
         const previousIsActive = admin.isActive !== false;
         if (isGradeAdminRole(role)) {
-            if (!gradeIds.has(grade)) return res.status(422).json({ message: 'A valid grade is required for a grade administrator.' });
-            if (remainsActive && await User.exists({ _id: { $ne: admin._id }, role: { $in: gradeAdminRoles }, grade, isActive: true })) {
-                return res.status(409).json({ message: 'An active administrator is already assigned to that stage.' });
-            }
-            let group = null;
-            if (groupId) {
-                if (!objectId(groupId)) return res.status(422).json({ message: 'Choose a valid meeting group.' });
-                group = await MeetingGroup.findOne({ _id: groupId, grade, isActive: true }).select('_id').lean();
-                if (!group) return res.status(422).json({ message: 'Meeting group must belong to the assigned grade.' });
-            }
+            if (!gradeIds.has(grade)) return res.status(422).json({ message: 'المرحلة الدراسية مطلوبة لمسؤول المرحلة.' });
             admin.grade = grade;
-            admin.meetingGroup = group?._id || null;
         } else {
             admin.grade = null;
-            admin.meetingGroup = null;
         }
         admin.role = role;
         if (req.body?.isActive !== undefined) {
@@ -622,7 +414,6 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
         }
         const scopeOrStatusChanged = admin.role !== previousRole
             || (admin.grade || null) !== previousGrade
-            || String(admin.meetingGroup || '') !== previousMeetingGroup
             || (admin.isActive !== false) !== previousIsActive;
         if (scopeOrStatusChanged) {
             admin.sessionVersion = Number(admin.sessionVersion || 0) + 1;
@@ -694,13 +485,11 @@ router.delete('/administrators/:id', auth, async (req, res, next) => {
             await PrayerChecklist.updateMany({ admin: administratorId }, { $set: { admin: replacementAdminId } }, { session });
             await Quiz.updateMany({ admin: administratorId }, { $set: { admin: replacementAdminId } }, { session });
             await TripRegistration.updateMany({ admin: administratorId }, { $set: { admin: replacementAdminId } }, { session });
-            await MeetingGroup.updateMany({ createdBy: administratorId }, { $set: { createdBy: replacementAdminId } }, { session });
             await FeaturedVerse.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
             await DailyReading.updateMany({ updatedBy: administratorId }, { $set: { updatedBy: replacementAdminId } }, { session });
             await PhotoAsset.updateMany({ owner: administratorId }, { $set: { owner: replacementAdminId } }, { session });
             await User.updateMany({ assignedAdmin: administratorId }, { $set: { assignedAdmin: replacementAdminId } }, { session });
             await User.updateMany({ rejectedBy: administratorId }, { $set: { rejectedBy: replacementAdminId } }, { session });
-            await User.updateMany({ parentApprovedStudentIds: administratorId }, { $pull: { parentApprovedStudentIds: administratorId } }, { session });
             const result = await User.deleteOne({ _id: administratorId }, { session });
             if (result.deletedCount) removedAdministratorId = String(administratorId);
         });
@@ -799,7 +588,6 @@ const hideQuizAnswers = (quiz) => ({
     published: quiz.published !== false,
     audienceMode: quiz.audienceMode || 'shared',
     grade: quiz.grade || null,
-    meetingGroup: quiz.meetingGroup ? String(quiz.meetingGroup) : null,
     questions: quiz.questions.map(({ prompt, options }) => ({ prompt, options })),
     createdAt: quiz.createdAt,
 });
@@ -1143,21 +931,6 @@ const canAccessMediaAsset = async (user, asset) => {
         });
         return { allowed: accessible, status: 403 };
     }
-    if (user.role === 'parent') {
-        const children = await getChildren(user).select('_id grade meetingGroup assignedAdmin').lean();
-        if (!children.length) {
-            return { allowed: false, status: 403, message: 'Parent access requires an approved student link.' };
-        }
-        const childIds = children.map((child) => child._id);
-        const accessible = await hasAccessiblePost({
-            published: true,
-            $and: [
-                audienceForStudents(children),
-                { $or: [{ type: { $ne: 'trip' } }, { assignToGroup: { $ne: false } }, { assignedStudents: { $in: childIds } }] },
-            ],
-        });
-        return { allowed: accessible, status: 403 };
-    }
     return { allowed: false, status: 403 };
 };
 
@@ -1238,23 +1011,74 @@ router.get('/media/:id', auth, mediaReadRateLimit, async (req, res, next) => {
     }
 });
 
-router.get('/featured-verse', async (req, res, next) => {
-    try {
-        const verse = await FeaturedVerse.findOne({ key: 'global' })
-            .select('text reference updatedAt')
+const scopedContentKey = (grade) => (grade ? `grade:${grade}` : 'global');
+
+async function resolveScopedRecord(Model, req, selectFields) {
+    if (isGlobalAdmin(req.user) && req.query.grade !== undefined) {
+        const requestedGrade = String(req.query.grade || '').trim();
+        if (requestedGrade && !gradeIds.has(requestedGrade)) {
+            return { errorStatus: 422, errorMessage: 'اختر مرحلة دراسية صالحة.' };
+        }
+        const record = await Model.findOne({ key: scopedContentKey(requestedGrade || null) })
+            .select(selectFields)
             .lean();
-        return res.json({ data: verse });
+        return { data: record || null };
+    }
+
+    if (req.user && !isGlobalAdmin(req.user) && req.user.grade && gradeIds.has(req.user.grade)) {
+        const gradeRecord = await Model.findOne({ key: scopedContentKey(req.user.grade) })
+            .select(selectFields)
+            .lean();
+        if (gradeRecord) return { data: gradeRecord };
+    }
+
+    const globalRecord = await Model.findOne({ key: 'global' })
+        .select(selectFields)
+        .lean();
+    return { data: globalRecord || null };
+}
+
+router.get('/featured-verse', auth.optionalAuth, async (req, res, next) => {
+    try {
+        const scopeTag = req.query.grade !== undefined
+            ? 'q:' + String(req.query.grade || '')
+            : (req.user?.grade ? 'u:' + req.user.grade : 'global');
+        const cacheKey = 'verse:' + scopeTag;
+        if (!req.user || req.user.role === 'student') {
+            const cached = readCachedScoped(cacheKey);
+            if (cached !== undefined) {
+                res.set('Cache-Control', req.user ? 'private, max-age=30, stale-while-revalidate=60' : 'public, max-age=60, stale-while-revalidate=120');
+                return res.json({ data: cached });
+            }
+        }
+        const result = await resolveScopedRecord(FeaturedVerse, req, 'text reference grade updatedAt');
+        if (result.errorStatus) return res.status(result.errorStatus).json({ message: result.errorMessage });
+        if (!req.user || req.user.role === 'student') writeCachedScoped(cacheKey, result.data);
+        res.set('Cache-Control', req.user ? 'private, max-age=30, stale-while-revalidate=60' : 'public, max-age=60, stale-while-revalidate=120');
+        return res.json({ data: result.data });
     } catch (error) {
         return next(error);
     }
 });
 
-router.get('/daily-reading', async (req, res, next) => {
+router.get('/daily-reading', auth.optionalAuth, async (req, res, next) => {
     try {
-        const reading = await DailyReading.findOne({ key: 'global' })
-            .select('bookId bookName chapter startVerse endVerse reference text updatedAt')
-            .lean();
-        return res.json({ data: reading });
+        const scopeTag = req.query.grade !== undefined
+            ? 'q:' + String(req.query.grade || '')
+            : (req.user?.grade ? 'u:' + req.user.grade : 'global');
+        const cacheKey = 'reading:' + scopeTag;
+        if (!req.user || req.user.role === 'student') {
+            const cached = readCachedScoped(cacheKey);
+            if (cached !== undefined) {
+                res.set('Cache-Control', req.user ? 'private, max-age=30, stale-while-revalidate=60' : 'public, max-age=60, stale-while-revalidate=120');
+                return res.json({ data: cached });
+            }
+        }
+        const result = await resolveScopedRecord(DailyReading, req, 'bookId bookName chapter startVerse endVerse reference text grade updatedAt');
+        if (result.errorStatus) return res.status(result.errorStatus).json({ message: result.errorMessage });
+        if (!req.user || req.user.role === 'student') writeCachedScoped(cacheKey, result.data);
+        res.set('Cache-Control', req.user ? 'private, max-age=30, stale-while-revalidate=60' : 'public, max-age=60, stale-while-revalidate=120');
+        return res.json({ data: result.data });
     } catch (error) {
         return next(error);
     }
@@ -1263,6 +1087,12 @@ router.get('/daily-reading', async (req, res, next) => {
 router.put('/daily-reading', auth, adminOnly, async (req, res, next) => {
     if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Only the public administrator can edit the shared daily reading.' });
     try {
+        const requestedGrade = typeof req.body?.grade === 'string' ? req.body.grade.trim() : '';
+        if (requestedGrade && !gradeIds.has(requestedGrade)) {
+            return res.status(422).json({ message: 'Choose a valid grade.' });
+        }
+        const targetGrade = requestedGrade || null;
+        const targetKey = scopedContentKey(targetGrade);
         const bookId = typeof req.body?.bookId === 'string' ? req.body.bookId.trim() : '';
         const bookName = typeof req.body?.bookName === 'string' ? req.body.bookName.trim() : '';
         const chapter = Number(req.body?.chapter);
@@ -1280,12 +1110,46 @@ router.put('/daily-reading', auth, adminOnly, async (req, res, next) => {
             return res.status(422).json({ message: 'تحقق من السفر والإصحاح ونطاق الآيات ونص القراءة.' });
         }
 
-        const reading = await DailyReading.findOneAndUpdate(
-            { key: 'global' },
-            { $set: { bookId, bookName, chapter, startVerse, endVerse, reference, text, updatedBy: req.user._id } },
+        invalidateScopedCache('reading:'); const reading = await DailyReading.findOneAndUpdate(
+            { key: targetKey },
+            { $set: { grade: targetGrade, bookId, bookName, chapter, startVerse, endVerse, reference, text, updatedBy: req.user._id } },
             { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
-        ).select('bookId bookName chapter startVerse endVerse reference text updatedAt').lean();
+        ).select('bookId bookName chapter startVerse endVerse reference text grade updatedAt').lean();
         return res.json({ message: 'تم تحديث القراءة اليومية.', data: reading });
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.delete('/daily-reading', auth, adminOnly, async (req, res, next) => {
+    if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'هذا الإجراء متاح للأدمن العام فقط.' });
+    try {
+        const requestedGrade = typeof req.query?.grade === 'string' ? req.query.grade.trim() : '';
+        if (!requestedGrade || !gradeIds.has(requestedGrade)) {
+            return res.status(422).json({ message: 'اختر مرحلة صالحة لإلغاء تخصيصها.' });
+        }
+        const deleted = invalidateScopedCache('reading:'); await DailyReading.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        return res.json({
+            message: 'تم إلغاء تخصيص المرحلة والعودة للقراءة اليومية العامة.',
+            deleted: Boolean(deleted),
+        });
+    } catch (error) {
+        return next(error);
+    }
+});
+
+router.delete('/featured-verse', auth, adminOnly, async (req, res, next) => {
+    if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'هذا الإجراء متاح للأدمن العام فقط.' });
+    try {
+        const requestedGrade = typeof req.query?.grade === 'string' ? req.query.grade.trim() : '';
+        if (!requestedGrade || !gradeIds.has(requestedGrade)) {
+            return res.status(422).json({ message: 'اختر مرحلة صالحة لإلغاء تخصيصها.' });
+        }
+        const deleted = invalidateScopedCache('verse:'); await FeaturedVerse.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        return res.json({
+            message: 'تم إلغاء تخصيص المرحلة والعودة لآية اليوم العامة.',
+            deleted: Boolean(deleted),
+        });
     } catch (error) {
         return next(error);
     }
@@ -1294,6 +1158,12 @@ router.put('/daily-reading', auth, adminOnly, async (req, res, next) => {
 router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (req, res, next) => {
     if (!isGlobalAdmin(req.user)) return res.status(403).json({ message: 'Only the public administrator can edit the shared featured verse.' });
     try {
+        const requestedGrade = typeof req.body?.grade === 'string' ? req.body.grade.trim() : '';
+        if (requestedGrade && !gradeIds.has(requestedGrade)) {
+            return res.status(422).json({ message: 'Choose a valid grade.' });
+        }
+        const targetGrade = requestedGrade || null;
+        const targetKey = scopedContentKey(targetGrade);
         const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
         const reference = typeof req.body?.reference === 'string' ? req.body.reference.trim() : '';
         const requestIdInput = typeof req.body?.requestId === 'string' ? req.body.requestId.trim() : '';
@@ -1307,12 +1177,13 @@ router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (r
 
         const priorEvent = await VerseUpdateEvent.findOne({ requestId }).lean();
         if (priorEvent) {
-            if (priorEvent.text !== text || priorEvent.reference !== reference) {
+            if (priorEvent.text !== text || priorEvent.reference !== reference || (priorEvent.grade || null) !== targetGrade) {
                 return res.status(409).json({ message: 'This update request ID was already used for different content.' });
             }
             return res.json({ message: 'The featured verse was already updated.', data: {
                 text: priorEvent.text,
                 reference: priorEvent.reference,
+                grade: priorEvent.grade || null,
                 updatedAt: priorEvent.updatedAt,
             } });
         }
@@ -1322,11 +1193,17 @@ router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (r
         let verseChanged = false;
         try {
             await session.withTransaction(async () => {
-                const current = await FeaturedVerse.findOne({ key: 'global' }).session(session).lean();
+                const current = await FeaturedVerse.findOne({ key: targetKey }).session(session).lean();
                 if (current?.text === text && current?.reference === reference) {
-                    savedVerse = { text: current.text, reference: current.reference, updatedAt: current.updatedAt };
+                    savedVerse = {
+                        text: current.text,
+                        reference: current.reference,
+                        grade: current.grade || targetGrade,
+                        updatedAt: current.updatedAt,
+                    };
                     await VerseUpdateEvent.create([{
                         requestId,
+                        grade: targetGrade,
                         title: 'The featured ayah was updated',
                         text: current.text,
                         reference: current.reference,
@@ -1336,14 +1213,15 @@ router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (r
                     }], { session });
                     return;
                 }
-                const verse = await FeaturedVerse.findOneAndUpdate(
-                    { key: 'global' },
-                    { $set: { text, reference, updatedBy: req.user._id } },
+                invalidateScopedCache('verse:'); const verse = await FeaturedVerse.findOneAndUpdate(
+                    { key: targetKey },
+                    { $set: { grade: targetGrade, text, reference, updatedBy: req.user._id } },
                     { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true, session },
-                ).select('text reference updatedAt').lean();
+                ).select('text reference grade updatedAt').lean();
                 verseChanged = true;
                 await VerseUpdateEvent.create([{
                     requestId,
+                    grade: targetGrade,
                     title: 'The featured ayah was updated',
                     text: verse.text,
                     reference: verse.reference,
@@ -1355,10 +1233,11 @@ router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (r
         } catch (error) {
             if (error?.code === 11000) {
                 const existing = await VerseUpdateEvent.findOne({ requestId }).lean();
-                if (existing?.text === text && existing?.reference === reference) {
+                if (existing?.text === text && existing?.reference === reference && (existing.grade || null) === targetGrade) {
                     return res.json({ message: 'The featured verse was already updated.', data: {
                         text: existing.text,
                         reference: existing.reference,
+                        grade: existing.grade || null,
                         updatedAt: existing.updatedAt,
                     } });
                 }
@@ -1383,13 +1262,33 @@ router.put('/featured-verse', auth, adminOnly, broadcastWriteRateLimit, async (r
 router.get('/notifications', auth, async (req, res, next) => {
     try {
         if (req.user?.notificationPreferences?.verseUpdates === false) return res.json({ data: [] });
-        const events = await VerseUpdateEvent.find()
-            .where({ notify: true })
-            .select('title text reference deepLink updatedAt createdAt')
-            .sort({ createdAt: -1, _id: -1 })
-            .limit(50)
-            .lean();
-        return res.json({ data: events });
+        const filter = { notify: true };
+        if (!isGlobalAdmin(req.user)) {
+            const allowedGrades = [];
+            if (req.user.grade && gradeIds.has(req.user.grade)) {
+                allowedGrades.push(req.user.grade);
+            }
+            const uniqueGrades = [...new Set(allowedGrades)];
+            filter.$or = [
+                { grade: null },
+                { grade: { $exists: false } },
+                ...(uniqueGrades.length ? [{ grade: { $in: uniqueGrades } }] : []),
+            ];
+        }
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
+        const limit = Math.max(1, Math.min(50, Number.parseInt(req.query.limit, 10) || 20));
+        let query = VerseUpdateEvent.find(filter)
+            .select('title text reference grade deepLink updatedAt createdAt')
+            .sort({ createdAt: -1, _id: -1 });
+        query = paginationRequested ? query.skip((page - 1) * limit).limit(limit + 1) : query.limit(50);
+        const events = await query.lean();
+        if (!paginationRequested) return res.json({ data: events });
+        const hasMore = events.length > limit;
+        return res.json({
+            data: events.slice(0, limit),
+            pagination: { page, limit, hasMore },
+        });
     } catch (error) {
         return next(error);
     }
@@ -1481,13 +1380,22 @@ router.delete('/push-fid', auth, pushTokenRateLimit, async (req, res, next) => {
 
 router.get('/students', auth, adminOnly, async (req, res, next) => {
     try {
-        const students = await User.find(studentScope(req.user))
-            .populate('meetingGroup', 'name')
-            .select('+nationalId')
-            .sort({ name: 1 })
-            .limit(500)
-            .lean();
-        return res.json({ data: students.map((student) => sanitizeUser(student, { includeNationalId: true })) });
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const page = Math.max(1, Math.min(1000, Number.parseInt(req.query.page, 10) || 1));
+        const limit = Math.max(1, Math.min(200, Number.parseInt(req.query.limit, 10) || 50));
+        let query = User.find(studentScope(req.user))
+            .select('-password -pushTokens -pushFids +nationalId')
+            .sort({ name: 1 });
+        query = paginationRequested ? query.skip((page - 1) * limit).limit(limit + 1) : query.limit(500);
+        const students = await query.lean();
+        if (!paginationRequested) {
+            return res.json({ data: students.map((student) => sanitizeUser(student, { includeNationalId: true })) });
+        }
+        const hasMore = students.length > limit;
+        return res.json({
+            data: students.slice(0, limit).map((student) => sanitizeUser(student, { includeNationalId: true })),
+            pagination: { page, limit, hasMore },
+        });
     } catch (error) {
         return next(error);
     }
@@ -1496,8 +1404,7 @@ router.get('/students', auth, adminOnly, async (req, res, next) => {
 router.get('/students/unassigned', auth, adminOnly, async (req, res, next) => {
     try {
         const students = await User.find({ ...pendingStudentScope(req.user), assignedAdmin: null })
-            .populate('meetingGroup', 'name')
-            .select('+nationalId')
+            .select('-password -pushTokens -pushFids +nationalId')
             .sort({ createdAt: -1 })
             .limit(200)
             .lean();
@@ -1521,8 +1428,7 @@ router.get('/students/:id', auth, adminOnly, async (req, res, next) => {
                 ],
             };
         const student = await User.findOne(query)
-            .populate('meetingGroup', 'name')
-            .select('+nationalId')
+            .select('-password -pushTokens -pushFids +nationalId')
             .lean();
         if (!student) return res.status(404).json({ message: 'Student not found.' });
         return res.json({ data: sanitizeUser(student, { includeNationalId: true }) });
@@ -1664,38 +1570,19 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
                 student[field] = req.body[field].trim();
             }
         }
-        if (req.body?.grade !== undefined || req.body?.meetingGroup !== undefined) {
-            const grade = req.body.grade === undefined ? student.grade : String(req.body.grade || '');
-            const groupId = req.body.meetingGroup === undefined ? String(student.meetingGroup || '') : String(req.body.meetingGroup || '');
-            const scopeChanged = grade !== student.grade || groupId !== String(student.meetingGroup || '');
+        if (req.body?.grade !== undefined) {
+            const grade = String(req.body.grade || '');
+            const scopeChanged = grade !== student.grade;
             if (!gradeIds.has(grade)) return res.status(422).json({ message: 'Choose a valid study grade.' });
             if (isGradeAdminRole(req.user.role) && grade !== req.user.grade) {
                 return res.status(403).json({ message: 'You can only assign students within your grade.' });
             }
-            if (groupId) {
-                if (!objectId(groupId)) return res.status(422).json({ message: 'Choose a valid meeting group.' });
-                const group = await MeetingGroup.findOne({ _id: groupId, grade, isActive: true }).select('_id').lean();
-                if (!group) return res.status(422).json({ message: 'The meeting group must belong to the selected grade.' });
-                if (isGradeAdminRole(req.user.role) && req.user.meetingGroup && String(group._id) !== String(req.user.meetingGroup)) {
-                    return res.status(403).json({ message: 'You can only assign students to your meeting group.' });
-                }
-                student.meetingGroup = group._id;
-            } else {
-                if (await MeetingGroup.exists({ grade, isActive: true })) {
-                    return res.status(422).json({ message: 'Choose an active meeting group for this grade.' });
-                }
-                if (isGradeAdminRole(req.user.role) && req.user.meetingGroup) {
-                    return res.status(403).json({ message: 'You cannot remove a student from your assigned meeting group.' });
-                }
-                student.meetingGroup = null;
-            }
             student.grade = grade;
             if (scopeChanged) {
                 const gradeAdmins = await User.find({ role: { $in: gradeAdminRoles }, grade, isActive: true })
-                    .select('_id meetingGroup')
+                    .select('_id')
                     .lean();
-                student.assignedAdmin = gradeAdmins.find((admin) => String(admin.meetingGroup || '') === groupId)?._id
-                    || gradeAdmins.find((admin) => !admin.meetingGroup)?._id
+                student.assignedAdmin = gradeAdmins[0]?._id
                     || student.assignedAdmin
                     || req.user._id;
             }
@@ -1772,13 +1659,7 @@ router.patch('/students/:id', auth, adminOnly, async (req, res, next) => {
             student.sessionVersion = Number(student.sessionVersion || 0) + 1;
         }
         await student.save();
-        if ((student.guardianPhone || '') !== previousGuardianPhone) {
-            await User.updateMany(
-                { role: 'parent', parentApprovedStudentIds: student._id },
-                { $pull: { parentApprovedStudentIds: student._id } },
-            );
-        }
-        return res.json({ message: 'Student profile updated.', user: sanitizeUser(student) });
+        return res.json({ message: 'تم تحديث بيانات المخدوم.', user: sanitizeUser(student) });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ message: 'Email, phone, or login name is already in use.' });
         return next(error);
@@ -1801,88 +1682,18 @@ router.post('/students/:id/assign', auth, adminOnly, async (req, res, next) => {
         }
         student.grade = grade;
 
-        let groupId = String(req.body?.meetingGroup || '').trim();
-        if (!groupId && isGradeAdminRole(req.user.role) && req.user.meetingGroup) {
-            groupId = String(req.user.meetingGroup);
-        }
-        let meetingGroup = null;
-        if (groupId) {
-            if (!objectId(groupId)) return res.status(422).json({ message: 'Choose a valid meeting group.' });
-            meetingGroup = await MeetingGroup.findOne({ _id: groupId, grade, isActive: true }).select('_id').lean();
-            if (!meetingGroup) return res.status(422).json({ message: 'Choose an active meeting group for the student stage.' });
-            if (isGradeAdminRole(req.user.role) && req.user.meetingGroup
-                && String(meetingGroup._id) !== String(req.user.meetingGroup)) {
-                return res.status(403).json({ message: 'You can only assign students to your meeting group.' });
-            }
-        } else if (!isGlobalAdmin(req.user) && await MeetingGroup.exists({ grade, isActive: true })) {
-            return res.status(422).json({ message: 'Choose an active meeting group before accepting this student.' });
-        }
-
         const updated = await User.findOneAndUpdate(
             { _id: student._id, ...pendingStudentScope(req.user), assignedAdmin: null },
-            { $set: { grade, meetingGroup: meetingGroup?._id || null, assignedAdmin: req.user._id } },
+            { $set: { grade, assignedAdmin: req.user._id } },
             { returnDocument: 'after', runValidators: true },
         );
         if (!updated) {
-            return res.status(409).json({ message: 'This student is already assigned or outside your management scope.' });
+            return res.status(409).json({ message: 'تم قبول هذا المخدوم مسبقاً أو أنه خارج نطاق إدارتك.' });
         }
         return res.json({
-            message: meetingGroup ? 'Student accepted into the selected group.' : 'Student registration accepted.',
+            message: 'تم قبول تسجيل المخدوم بنجاح.',
             user: sanitizeUser(updated),
         });
-    } catch (error) {
-        return next(error);
-    }
-});
-
-router.get('/parents/pending', auth, adminOnly, async (req, res, next) => {
-    try {
-        const students = await User.find(studentScope(req.user))
-            .select('name guardianPhone parentApprovedStudentIds')
-            .limit(500)
-            .lean();
-        const phoneNumbers = [...new Set(students.map((student) => student.guardianPhone).filter(Boolean))];
-        if (!phoneNumbers.length) return res.json({ data: [] });
-        const parents = await User.find({ role: 'parent', phone: { $in: phoneNumbers } })
-            .select('name phone parentApprovedStudentIds')
-            .sort({ createdAt: 1 })
-            .limit(500)
-            .lean();
-        const parentsByPhone = new Map(parents.map((parent) => [parent.phone, parent]));
-        const data = students.flatMap((student) => {
-            const parent = parentsByPhone.get(student.guardianPhone);
-            if (!parent || (parent.parentApprovedStudentIds || []).some((id) => String(id) === String(student._id))) return [];
-            return [{
-                parentId: String(parent._id),
-                parentName: parent.name,
-                parentPhone: parent.phone,
-                studentId: String(student._id),
-                studentName: student.name,
-            }];
-        });
-        return res.json({ data });
-    } catch (error) {
-        return next(error);
-    }
-});
-
-router.post('/parents/:id/approve', auth, adminOnly, async (req, res, next) => {
-    try {
-        if (!objectId(req.params.id) || !objectId(req.body?.studentId)) {
-            return res.status(404).json({ message: 'Parent approval request not found.' });
-        }
-        const parent = await User.findOne({ _id: req.params.id, role: 'parent' });
-        if (!parent) return res.status(404).json({ message: 'Parent approval request not found.' });
-        const student = await User.findOne({
-            _id: req.body.studentId,
-            role: 'student',
-            guardianPhone: parent.phone,
-            ...adminScope(req.user),
-        }).select('_id');
-        if (!student) return res.status(404).json({ message: 'The student is not in your group or the guardian phone does not match.' });
-        parent.parentApprovedStudentIds.addToSet(student._id);
-        await parent.save();
-        return res.json({ message: 'Parent access approved for this student.' });
     } catch (error) {
         return next(error);
     }
@@ -1932,20 +1743,14 @@ router.get('/ministry/posts', auth, async (req, res, next) => {
             if (isGlobalAdmin(req.user)) {
                 if (req.query.grade !== undefined) {
                     const grade = String(req.query.grade || '');
-                    if (grade && !gradeIds.has(grade)) return res.status(422).json({ message: 'Choose a valid grade.' });
+                    if (grade && !gradeIds.has(grade)) return res.status(422).json({ message: 'اختر مرحلة دراسية صالحة.' });
                     filter.grade = grade || null;
-                }
-                if (req.query.meetingGroup) {
-                    if (!objectId(req.query.meetingGroup)) return res.status(422).json({ message: 'Choose a valid meeting group.' });
-                    filter.meetingGroup = req.query.meetingGroup;
                 }
             } else {
                 applyAdminScope(filter, req.user);
             }
         } else {
-            const students = req.user.role === 'parent'
-                ? await getChildren(req.user).select('_id grade meetingGroup assignedAdmin').lean()
-                : (req.user.assignedAdmin ? [req.user] : []);
+            const students = req.user.assignedAdmin ? [req.user] : [];
             const studentIds = students.map((student) => student._id);
             if (type === 'trip') {
                 filter.$and ||= [];
@@ -2019,10 +1824,10 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
             return res.status(422).json({ message: 'Event date must be valid.' });
         }
         if (!await validMediaUrl(mediaUrl, req)) {
-            return res.status(422).json({ message: 'Media URL must use HTTPS.' });
+            return res.status(422).json({ message: 'يرجى رفع الملف من خلال المنصة.' });
         }
-        if (!['image', 'pdf', 'link'].includes(mediaKind)) {
-            return res.status(422).json({ message: 'Media type must be image, PDF, or link.' });
+        if (!['image', 'pdf'].includes(mediaKind)) {
+            return res.status(422).json({ message: 'نوع المرفق المسموح هو صورة أو ملف PDF فقط.' });
         }
         const audience = await validAudience(req.user, req.body || {});
         if (audience.error) return res.status(422).json({ message: audience.error });
@@ -2045,13 +1850,12 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
             }
             if (assignedStudents.length) {
                 const targetedStudents = await User.find({ _id: { $in: assignedStudents }, ...studentScope(req.user) })
-                    .select('_id grade meetingGroup').lean();
+                    .select('_id grade').lean();
                 if (targetedStudents.length !== assignedStudents.length) {
-                    return res.status(422).json({ message: 'Every selected account must be a student.' });
+                    return res.status(422).json({ message: 'يجب أن تكون كل الحسابات المختارة لمخدومين مقبولين.' });
                 }
-                if (audience.grade && targetedStudents.some((student) => student.grade !== audience.grade
-                    || (audience.meetingGroup && String(student.meetingGroup || '') !== String(audience.meetingGroup)))) {
-                    return res.status(422).json({ message: 'Selected students must belong to the trip grade and meeting group.' });
+                if (audience.grade && targetedStudents.some((student) => student.grade !== audience.grade)) {
+                    return res.status(422).json({ message: 'يجب أن ينتمي المخدومون المختارون إلى مرحلة الرحلة.' });
                 }
             }
         }
@@ -2065,7 +1869,6 @@ router.post('/ministry/posts', auth, adminOnly, async (req, res, next) => {
             mediaKind,
             audienceMode: audience.grade ? 'grade' : 'shared',
             grade: audience.grade,
-            meetingGroup: audience.meetingGroup,
             eventAt: type === 'liturgy' ? liturgySchedule.eventAt : (eventAt || undefined),
             ...(type === 'liturgy' ? liturgySchedule : {}),
             feeAmount,
@@ -2121,8 +1924,8 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
             post.eventAt = req.body.eventAt || undefined;
         }
         if (req.body?.mediaKind !== undefined) {
-            if (!['image', 'pdf', 'link'].includes(req.body.mediaKind)) {
-                return res.status(422).json({ message: 'Media type must be image, PDF, or link.' });
+            if (!['image', 'pdf'].includes(req.body.mediaKind)) {
+                return res.status(422).json({ message: 'نوع المرفق المسموح هو صورة أو ملف PDF فقط.' });
             }
             post.mediaKind = req.body.mediaKind;
         }
@@ -2130,14 +1933,12 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
             if (!postTypes.has(req.body.type)) return res.status(422).json({ message: 'Unknown ministry content type.' });
             post.type = req.body.type;
         }
-        if (req.body?.grade !== undefined || req.body?.meetingGroup !== undefined) {
+        if (req.body?.grade !== undefined) {
             const audience = await validAudience(req.user, {
                 grade: req.body.grade === undefined ? post.grade : req.body.grade,
-                meetingGroup: req.body.meetingGroup === undefined ? post.meetingGroup : req.body.meetingGroup,
             });
             if (audience.error) return res.status(422).json({ message: audience.error });
             post.grade = audience.grade;
-            post.meetingGroup = audience.meetingGroup;
             post.audienceMode = audience.grade ? 'grade' : 'shared';
         }
         const liturgyScheduleSubmitted = ['liturgyType', 'dayOfWeek', 'startTime', 'endTime', 'startAt', 'endAt', 'autoDeleteAt'].some((key) => req.body?.[key] !== undefined);
@@ -2197,10 +1998,9 @@ router.patch('/ministry/posts/:id', auth, adminOnly, async (req, res, next) => {
                 _id: { $in: post.assignedStudents },
                 role: 'student',
                 grade: post.grade,
-                ...(post.meetingGroup ? { meetingGroup: post.meetingGroup } : {}),
             });
             if (matchingTargets !== post.assignedStudents.length) {
-                return res.status(422).json({ message: 'Selected students must belong to the trip grade and meeting group.' });
+                return res.status(422).json({ message: 'يجب أن ينتمي المخدومون المختارون إلى مرحلة الرحلة.' });
             }
         }
         if (req.body?.mediaUrl !== undefined && post.mediaUrl !== previousMediaUrl && !await validMediaUrl(post.mediaUrl, req)) {
@@ -2283,8 +2083,7 @@ router.post('/trips/:id/register', auth, async (req, res, next) => {
         const trip = await MinistryPost.findOne({ _id: req.params.id, type: 'trip', published: true }).lean();
         const gradeVisible = Boolean(trip && (
             trip.audienceMode === 'shared'
-            || (trip.audienceMode === 'grade' && trip.grade === req.user.grade
-                && (!trip.meetingGroup || String(trip.meetingGroup) === String(req.user.meetingGroup || '')))
+            || (trip.audienceMode === 'grade' && trip.grade === req.user.grade)
         ));
         const canSeeTrip = Boolean(trip && (
             (trip.assignToGroup !== false && gradeVisible)
@@ -2327,14 +2126,11 @@ router.get('/trip-registrations', auth, async (req, res, next) => {
             }
         } else if (req.user.role === 'student') {
             filter = { student: req.user._id };
-        } else if (req.user.role === 'parent') {
-            const children = await getChildren(req.user).select('_id').lean();
-            filter = { student: { $in: children.map((child) => child._id) } };
         } else {
-            return res.status(403).json({ message: 'You cannot view trip registrations.' });
+            return res.status(403).json({ message: 'غير مصرح لك بعرض تسجيلات الرحلات.' });
         }
         let registrationsQuery = TripRegistration.find(filter)
-            .populate('trip', 'title body eventAt feeAmount grade meetingGroup')
+            .populate('trip', 'title body eventAt feeAmount grade')
             .populate('student', 'name username phone')
             .sort({ createdAt: -1 });
         registrationsQuery = registrationsQuery.limit(1000);
@@ -2352,11 +2148,9 @@ router.patch('/trip-registrations/:id/payment', auth, adminOnly, async (req, res
         if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > 1000000) {
             return res.status(422).json({ message: 'Enter a valid payment amount.' });
         }
-        const registration = await TripRegistration.findById(req.params.id).populate('trip', 'grade meetingGroup');
-        if (!registration || (!isGlobalAdmin(req.user) && (
-            registration.trip?.grade !== req.user.grade
-            || (req.user.meetingGroup && String(registration.trip?.meetingGroup || '') !== String(req.user.meetingGroup))
-        )) || (!isGlobalAdmin(req.user) && !await User.exists({ _id: registration.student, ...studentScope(req.user) }))) {
+        const registration = await TripRegistration.findById(req.params.id).populate('trip', 'grade');
+        if (!registration || (!isGlobalAdmin(req.user) && registration.trip?.grade !== req.user.grade)
+            || (!isGlobalAdmin(req.user) && !await User.exists({ _id: registration.student, ...studentScope(req.user) }))) {
             return res.status(404).json({ message: 'Trip registration not found.' });
         }
         if (amountPaid > registration.amountDue) {
@@ -2373,11 +2167,9 @@ router.patch('/trip-registrations/:id/payment', auth, adminOnly, async (req, res
 router.delete('/trip-registrations/:id', auth, adminOnly, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Trip registration not found.' });
-        const registration = await TripRegistration.findById(req.params.id).populate('trip', 'grade meetingGroup');
-        if (!registration || (!isGlobalAdmin(req.user) && (
-            registration.trip?.grade !== req.user.grade
-            || (req.user.meetingGroup && String(registration.trip?.meetingGroup || '') !== String(req.user.meetingGroup))
-        )) || (!isGlobalAdmin(req.user) && !await User.exists({ _id: registration.student, ...studentScope(req.user) }))) {
+        const registration = await TripRegistration.findById(req.params.id).populate('trip', 'grade');
+        if (!registration || (!isGlobalAdmin(req.user) && registration.trip?.grade !== req.user.grade)
+            || (!isGlobalAdmin(req.user) && !await User.exists({ _id: registration.student, ...studentScope(req.user) }))) {
             return res.status(404).json({ message: 'Trip registration not found.' });
         }
         await registration.deleteOne();
@@ -2397,19 +2189,48 @@ router.get('/attendance', auth, async (req, res, next) => {
             || !Number.isInteger(limit) || limit < 1 || limit > 200) {
             return res.status(422).json({ message: 'Page must be 1–1000 and limit must be 1–200.' });
         }
-        const accessibleIds = isGlobalAdmin(req.user) ? null : await getAccessibleStudentIds(req.user);
+        const requestedDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
+        let dateFilter = null;
+        if (requestedDate) {
+            if (!/^d{4}-d{2}-d{2}$/.test(requestedDate)) {
+                return res.status(422).json({ message: 'صيغة التاريخ يجب أن تكون YYYY-MM-DD.' });
+            }
+            const start = new Date(`${requestedDate}T00:00:00.000Z`);
+            if (Number.isNaN(start.getTime())) {
+                return res.status(422).json({ message: 'تاريخ الحضور غير صالح.' });
+            }
+            const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+            dateFilter = { $gte: start, $lt: end };
+        }
+        let accessibleIds = isGlobalAdmin(req.user) ? null : await getAccessibleStudentIds(req.user);
+        const requestedGrade = typeof req.query.grade === 'string' ? req.query.grade.trim() : '';
+        if (requestedGrade && isGlobalAdmin(req.user)) {
+            if (!gradeIds.has(requestedGrade)) {
+                return res.status(422).json({ message: 'اختر مرحلة دراسية صالحة.' });
+            }
+            const gradeStudents = await User.find({
+                role: 'student',
+                isActive: { $ne: false },
+                assignedAdmin: { $ne: null },
+                grade: requestedGrade,
+            }).select('_id').lean();
+            accessibleIds = gradeStudents.map((s) => s._id);
+        }
         const requestedStudentId = typeof req.query.studentId === 'string' ? req.query.studentId.trim() : '';
         if (requestedStudentId && !objectId(requestedStudentId)) {
-            return res.status(422).json({ message: 'Invalid studentId.' });
+            return res.status(422).json({ message: 'معرّف المخدوم غير صالح.' });
         }
         if (requestedStudentId && accessibleIds && !accessibleIds.some((id) => String(id) === requestedStudentId)) {
             return res.json({ data: [], pagination: { page, limit, hasMore: false } });
         }
-        const matchFilter = requestedStudentId
-            ? { student: new mongoose.Types.ObjectId(requestedStudentId) }
-            : (accessibleIds
-                ? { student: { $in: accessibleIds.map((id) => new mongoose.Types.ObjectId(String(id))) } }
-                : {});
+        const matchFilter = {
+            ...(requestedStudentId
+                ? { student: new mongoose.Types.ObjectId(requestedStudentId) }
+                : (accessibleIds
+                    ? { student: { $in: accessibleIds.map((id) => new mongoose.Types.ObjectId(String(id))) } }
+                    : {})),
+            ...(dateFilter ? { date: dateFilter } : {}),
+        };
         const skip = (page - 1) * limit;
         const rows = await Attendance.aggregate([
             { $match: matchFilter },
@@ -2822,9 +2643,7 @@ router.get('/tasks', auth, async (req, res, next) => {
         if (isAdmin(req.user)) {
             filter = applyAdminScope({}, req.user);
         } else {
-            const students = req.user.role === 'parent'
-                ? await getChildren(req.user).select('_id grade meetingGroup assignedAdmin').lean()
-                : [req.user];
+            const students = [req.user];
             filter = {
                 $or: [
                     { student: { $in: studentIds } },
@@ -2846,10 +2665,6 @@ router.get('/tasks', auth, async (req, res, next) => {
         }
         if (isAdmin(req.user)) return res.json({ data: tasks });
 
-        const accessibleStudents = req.user.role === 'parent'
-            ? await User.find({ _id: { $in: studentIds } }).select('name username grade meetingGroup').lean()
-            : [];
-        const studentsById = new Map(accessibleStudents.map((student) => [String(student._id), student]));
         const visible = [];
         for (const task of tasks) {
             if (!task.assignToGroup) {
@@ -2857,10 +2672,9 @@ router.get('/tasks', auth, async (req, res, next) => {
                 continue;
             }
             for (const studentId of studentIds) {
-                const studentRecord = req.user.role === 'parent' ? studentsById.get(String(studentId)) : req.user;
+                const studentRecord = req.user;
                 const childMatchesTask = task.audienceMode === 'shared'
-                    || (task.audienceMode === 'grade' && task.grade === studentRecord?.grade
-                        && (!task.meetingGroup || String(task.meetingGroup) === String(studentRecord?.meetingGroup || '')));
+                    || (task.audienceMode === 'grade' && task.grade === studentRecord?.grade);
                 if (!childMatchesTask) continue;
                 const completion = taskCompletionFor(task, studentId);
                 const student = studentRecord
@@ -2869,7 +2683,7 @@ router.get('/tasks', auth, async (req, res, next) => {
                 if (!student) continue;
                 visible.push({
                     ...task,
-                    _id: req.user.role === 'student' ? task._id : `${task._id}:${studentId}`,
+                    _id: task._id,
                     taskId: String(task._id),
                     student,
                     completedAt: completion?.completedAt || null,
@@ -2908,8 +2722,8 @@ router.post('/tasks', auth, adminOnly, bulkWriteRateLimit, async (req, res, next
             targetStudents = await User.find({
                 _id: { $in: targets },
                 ...studentScope(req.user),
-            }).select('_id grade meetingGroup').lean();
-            if (targetStudents.length !== targets.length) return res.status(403).json({ message: 'All selected accounts must be students in your scope.' });
+            }).select('_id grade').lean();
+            if (targetStudents.length !== targets.length) return res.status(403).json({ message: 'يجب أن تكون كل الحسابات المختارة لمخدومين ضمن نطاق إدارتك.' });
         }
         const tasks = assignToGroup
             ? [{
@@ -2919,7 +2733,6 @@ router.post('/tasks', auth, adminOnly, bulkWriteRateLimit, async (req, res, next
                 admin: req.user._id,
                 audienceMode: audience.grade ? 'grade' : 'shared',
                 grade: audience.grade,
-                meetingGroup: audience.meetingGroup,
                 assignToGroup: true,
                 dueAt: parsedDueAt,
             }]
@@ -2929,7 +2742,6 @@ router.post('/tasks', auth, adminOnly, bulkWriteRateLimit, async (req, res, next
                 student: student._id,
                 admin: req.user._id,
                 grade: student.grade || null,
-                meetingGroup: student.meetingGroup || null,
                 dueAt: parsedDueAt,
             }));
         const created = await Task.insertMany(tasks);
@@ -2947,7 +2759,6 @@ router.patch('/tasks/:id/audience', auth, adminOnly, async (req, res, next) => {
         const audience = await validAudience(req.user, req.body || {});
         if (audience.error) return res.status(422).json({ message: audience.error });
         task.grade = audience.grade;
-        task.meetingGroup = audience.meetingGroup;
         task.audienceMode = audience.grade ? 'grade' : 'shared';
         task.admin = req.user._id;
         await task.save();
@@ -2967,8 +2778,7 @@ router.patch('/tasks/:id/complete', auth, async (req, res, next) => {
         const completionNote = typeof req.body?.completionNote === 'string' ? req.body.completionNote.slice(0, 2000) : '';
         if (task.assignToGroup) {
             const groupVisible = task.audienceMode === 'shared'
-                || (task.audienceMode === 'grade' && task.grade === req.user.grade
-                    && (!task.meetingGroup || String(task.meetingGroup) === String(req.user.meetingGroup || '')));
+                || (task.audienceMode === 'grade' && task.grade === req.user.grade);
             if (!groupVisible) return res.status(404).json({ message: 'Task not found.' });
             const now = new Date();
             const updated = await Task.updateOne(
@@ -3019,10 +2829,7 @@ router.get('/quizzes', auth, async (req, res, next) => {
         const filter = { published: true };
         if (isAdmin(req.user)) applyAdminScope(filter, req.user);
         else {
-            const students = req.user.role === 'parent'
-                ? await getChildren(req.user).select('_id grade meetingGroup assignedAdmin').lean()
-                : [req.user];
-            filter.$and = [audienceForStudents(students)];
+            filter.$and = [audienceForStudents([req.user])];
         }
         const quizzes = await Quiz.find(filter).sort({ createdAt: -1 }).limit(200).lean();
         if (isAdmin(req.user)) {
@@ -3084,7 +2891,7 @@ router.post('/quizzes', auth, adminOnly, async (req, res, next) => {
         const quiz = await Quiz.create({
             title: title.trim(), description, questions: normalizedQuestions, published: published !== false, admin: req.user._id,
             audienceMode: audience.grade ? 'grade' : 'shared',
-            grade: audience.grade, meetingGroup: audience.meetingGroup,
+            grade: audience.grade,
         });
         return res.status(201).json({ message: 'Quiz created.', data: hideQuizAnswers(quiz) });
     } catch (error) {
@@ -3100,7 +2907,6 @@ router.patch('/quizzes/:id/audience', auth, adminOnly, async (req, res, next) =>
         const audience = await validAudience(req.user, req.body || {});
         if (audience.error) return res.status(422).json({ message: audience.error });
         quiz.grade = audience.grade;
-        quiz.meetingGroup = audience.meetingGroup;
         quiz.audienceMode = audience.grade ? 'grade' : 'shared';
         quiz.admin = req.user._id;
         await quiz.save();
@@ -3146,8 +2952,7 @@ router.post('/quizzes/:id/submit', auth, async (req, res, next) => {
         });
         if (!quiz) return res.status(404).json({ message: 'Quiz not found.' });
         const audienceVisible = quiz.audienceMode === 'shared'
-            || (quiz.audienceMode === 'grade' && quiz.grade === req.user.grade
-                && (!quiz.meetingGroup || String(quiz.meetingGroup) === String(req.user.meetingGroup || '')));
+            || (quiz.audienceMode === 'grade' && quiz.grade === req.user.grade);
         if (!audienceVisible) {
             return res.status(404).json({ message: 'Quiz not found.' });
         }
@@ -3194,24 +2999,6 @@ router.get('/quiz-attempts', auth, async (req, res, next) => {
     }
 });
 
-router.get('/parents/quiz-attempts', auth, async (req, res, next) => {
-    try {
-        if (req.user.role !== 'parent') {
-            return res.status(403).json({ message: 'Parent account required.' });
-        }
-        const children = await getChildren(req.user).lean();
-        const attempts = await QuizAttempt.find({ student: { $in: children.map((child) => child._id) } })
-            .populate('quiz', 'title')
-            .populate('student', 'name')
-            .sort({ submittedAt: -1 })
-            .limit(500)
-            .lean();
-        return res.json({ data: attempts });
-    } catch (error) {
-        return next(error);
-    }
-});
-
 router.get('/quizzes/:id/results', auth, adminOnly, async (req, res, next) => {
     try {
         if (!objectId(req.params.id)) return res.status(404).json({ message: 'Quiz not found.' });
@@ -3226,56 +3013,6 @@ router.get('/quizzes/:id/results', auth, adminOnly, async (req, res, next) => {
             .limit(500)
             .lean();
         return res.json({ data: results });
-    } catch (error) {
-        return next(error);
-    }
-});
-
-router.get('/parents/dashboard', auth, async (req, res, next) => {
-    try {
-        if (req.user.role !== 'parent') return res.status(403).json({ message: 'Parent account required.' });
-        const children = await getChildren(req.user).lean();
-        const childIds = children.map((child) => child._id);
-        const [latestConfessions, allAttendance] = childIds.length
-            ? await Promise.all([
-                Confession.aggregate([
-                    { $match: { student: { $in: childIds } } },
-                    { $sort: { date: -1, createdAt: -1 } },
-                    { $group: { _id: '$student', doc: { $first: { _id: '$_id', student: '$student', date: '$date', note: '$note' } } } },
-                ]),
-                Attendance.aggregate([
-                    { $match: { student: { $in: childIds } } },
-                    { $sort: { student: 1, date: -1, createdAt: -1 } },
-                    {
-                        $group: {
-                            _id: '$student',
-                            records: {
-                                $topN: {
-                                    n: 30,
-                                    sortBy: { date: -1, createdAt: -1 },
-                                    output: { _id: '$_id', student: '$student', date: '$date', service: '$service', status: '$status' },
-                                },
-                            },
-                        },
-                    },
-                ]),
-            ])
-            : [[], []];
-        const latestConfessionByChild = new Map(
-            latestConfessions.map((entry) => [String(entry._id), entry.doc]),
-        );
-        const attendanceByChild = new Map(
-            allAttendance.map((entry) => [String(entry._id), entry.records || []]),
-        );
-        const data = children.map((child) => {
-            const key = String(child._id);
-            return {
-                student: sanitizeUser(child),
-                latestConfession: latestConfessionByChild.get(key) || null,
-                attendance: attendanceByChild.get(key) || [],
-            };
-        });
-        return res.json({ data });
     } catch (error) {
         return next(error);
     }
@@ -3310,7 +3047,7 @@ router.get('/privacy-policy', (req, res) => res.json({
     updatedAt: '2026-10-10',
     sections: [
         { title: 'Information collected', body: 'We store account, contact, student profile, attendance, lessons, task, and confession-record information submitted to this service.' },
-        { title: 'Use and access', body: 'Administrators can access students assigned to them. Students access their own records. Verified parent accounts can access records for children matching their verified guardian phone number.' },
+        { title: 'Use and access', body: 'Administrators can access students in their assigned stage. Students access their own records.' },
         { title: 'Security and retention', body: 'Passwords are stored as salted hashes and access is authenticated. Administrators should only enter pastoral notes necessary for the service.' },
         { title: 'Your choices', body: 'Contact the church administrators to correct account information or request deletion. Do not enter emergency or highly sensitive information into optional notes.' },
     ],

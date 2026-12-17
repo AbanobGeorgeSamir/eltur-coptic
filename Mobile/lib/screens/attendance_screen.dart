@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../models/user_model.dart';
 import '../models/attendance_model.dart';
 import '../theme/app_theme.dart';
@@ -15,8 +16,24 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  static const _grades = <({String id, String label})>[
+    (id: 'primary_1_3', label: 'المرحلة الابتدائية الأولى'),
+    (id: 'primary_4_6', label: 'المرحلة الابتدائية الثانية'),
+    (id: 'preparatory', label: 'المرحلة الإعدادية'),
+    (id: 'secondary', label: 'المرحلة الثانوية'),
+    (id: 'university', label: 'المرحلة الجامعية'),
+    (id: 'expatriates', label: 'مرحلة المغتربين'),
+  ];
+
   List<UserModel> _students = [];
+  String _selectedGrade = '';
   final Map<String, String> _attendanceMap = {};
+
+  bool get _isGlobalAdmin => AuthService.currentUser?.role == 'admin';
+
+  List<UserModel> get _visibleStudents => _selectedGrade.isEmpty
+      ? _students
+      : _students.where((student) => student.grade == _selectedGrade).toList();
   Map<String, List<AttendanceModel>> _recordsByStudent = {};
   Map<String, Map<String, dynamic>> _summaryByStudent = {};
   Map<String, dynamic> _summary = {};
@@ -51,7 +68,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     try {
       final results = await Future.wait([
         ApiService.getUsers(role: 'student'),
-        ApiService.getAttendanceRecords(),
+        ApiService.getAttendanceRecords(
+          date: _selectedDate,
+          grade: _isGlobalAdmin && _selectedGrade.isNotEmpty
+              ? _selectedGrade
+              : null,
+        ),
         ApiService.getAttendanceSummary(),
       ]);
       final students = results[0] as List<UserModel>;
@@ -79,10 +101,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Future<void> _saveSessionAttendance() async {
-    if (_isSavingAll || _students.isEmpty) return;
+    final targetStudents = _visibleStudents;
+    if (_isSavingAll || targetStudents.isEmpty) return;
     setState(() => _isSavingAll = true);
     try {
-      final payload = _students
+      final payload = targetStudents
           .map(
             (student) => {
               'studentId': student.id,
@@ -95,7 +118,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           .toList();
       await ApiService.saveAttendanceBatch(payload);
       final refreshed = await Future.wait([
-        ApiService.getAttendanceRecords(),
+        ApiService.getAttendanceRecords(
+          date: _selectedDate,
+          grade: _isGlobalAdmin && _selectedGrade.isNotEmpty
+              ? _selectedGrade
+              : null,
+        ),
         ApiService.getAttendanceSummary(),
       ]);
       if (!mounted) return;
@@ -225,7 +253,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         .whereType<Map<String, dynamic>>()
         .where((item) => (item['total'] as num? ?? 0) > 0)
         .length;
-    final presentToday = _students.where((s) {
+    final targetStudents = _visibleStudents;
+    final presentToday = targetStudents.where((s) {
       final st = _attendanceMap[s.id] ?? 'absent';
       return st == 'present' || st == 'late';
     }).length;
@@ -255,7 +284,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
                 _SummaryMetric(
                   label: 'حضور اليوم المحدد',
-                  value: '$presentToday من ${_students.length}',
+                  value: '$presentToday من ${targetStudents.length}',
                 ),
                 _SummaryMetric(
                   label: 'حضور محتسب',
@@ -370,8 +399,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                                           setState(() {
                                             _selectedDate =
                                                 picked.toString().split(' ')[0];
-                                            _syncSelectedDateMap();
                                           });
+                                          unawaited(_loadData());
                                         }
                                       },
                                 icon: const Icon(Icons.edit_calendar, size: 16),
@@ -379,7 +408,38 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                               ),
                             ],
                           ),
-                          if (_students.isNotEmpty) ...[
+                          if (_isGlobalAdmin) ...[
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String>(
+                              key: ValueKey('attendance-grade-$_selectedGrade'),
+                              initialValue: _selectedGrade,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'تصفية حسب المرحلة',
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('كل المراحل'),
+                                ),
+                                ..._grades.map(
+                                  (item) => DropdownMenuItem(
+                                    value: item.id,
+                                    child: Text(item.label),
+                                  ),
+                                ),
+                              ],
+                              onChanged: _isSavingAll
+                                  ? null
+                                  : (value) {
+                                      setState(
+                                        () => _selectedGrade = value ?? '',
+                                      );
+                                      unawaited(_loadData());
+                                    },
+                            ),
+                          ],
+                          if (_visibleStudents.isNotEmpty) ...[
                             const SizedBox(height: 10),
                             ElevatedButton.icon(
                               onPressed: _isSavingAll
@@ -405,16 +465,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     ),
                     Expanded(
-                      child: _students.isEmpty
+                      child: _visibleStudents.isEmpty
                           ? const Center(
-                              child: Text('لا يوجد مخدومين مضافين حالياً'),
+                              child: Text('لا يوجد مخدومين في النطاق المختار حالياً'),
                             )
                           : ListView.builder(
                               padding: const EdgeInsets.all(16),
-                              itemCount: _students.length + 1,
+                              itemCount: _visibleStudents.length + 1,
                               itemBuilder: (context, index) {
                                 if (index == 0) return _buildSummaryCard();
-                                final student = _students[index - 1];
+                                final student = _visibleStudents[index - 1];
                                 final currentStatus =
                                     _attendanceMap[student.id] ?? 'absent';
                                 final studentHistory =

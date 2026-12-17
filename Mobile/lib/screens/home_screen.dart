@@ -11,7 +11,6 @@ import '../services/auth_service.dart';
 import '../services/push_notification_service.dart';
 import '../models/user_model.dart';
 import '../models/confession_model.dart';
-import '../models/attendance_model.dart';
 import '../models/ministry_post_model.dart';
 import '../models/task_model.dart';
 import '../theme/app_theme.dart';
@@ -40,7 +39,6 @@ import 'public_home_screen.dart';
 import 'featured_verse_screen.dart';
 import 'daily_reading_screen.dart';
 import 'student_management_screen.dart';
-import 'parent_dashboard_screen.dart';
 import 'admin_access_screen.dart';
 import 'notifications_screen.dart';
 
@@ -53,9 +51,6 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   ConfessionModel? _lastConfession;
-  List<AttendanceModel> _attendanceHistory = [];
-  UserModel? _childStudent;
-  List<UserModel> _children = [];
   Map<String, dynamic> _attendanceSummary = {};
   List<MinistryPostModel> _dailyReadings = [];
   List<MinistryPostModel> _newsPosts = [];
@@ -126,60 +121,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final featuredVerse = initialResults[6] as Map<String, dynamic>?;
       final dailyReading = initialResults[7] as Map<String, dynamic>?;
       ConfessionModel? confession;
-      List<AttendanceModel> attendances = [];
-      UserModel? child;
-      List<UserModel> children = [];
       if (currentUser?.role == 'student') {
-        final personalResults = await Future.wait<dynamic>([
-          ApiService.getLastConfession(currentUser!.id).catchError((_) {
-            partialFailure = true;
-            return null;
-          }),
-          ApiService.getStudentAttendance(currentUser.id).catchError((_) {
-            partialFailure = true;
-            return <AttendanceModel>[];
-          }),
-        ]);
-        confession = personalResults[0] as ConfessionModel?;
-        attendances = personalResults[1] as List<AttendanceModel>;
-      } else if (currentUser?.role == 'parent') {
-        final parentRecords = await ApiService.getParentDashboard().catchError((
-          _,
-        ) {
+        confession = await ApiService.getLastConfession(currentUser!.id).catchError((_) {
           partialFailure = true;
-          return <Map<String, dynamic>>[];
+          return null;
         });
-        final validParentRecords = parentRecords
-            .where((record) => record['student'] is Map<String, dynamic>)
-            .toList();
-        children = validParentRecords
-            .map(
-              (record) => UserModel.fromJson(
-                Map<String, dynamic>.from(record['student'] as Map<String, dynamic>),
-              ),
-            )
-            .toList();
-        if (children.isNotEmpty) {
-          child = children.first;
-          final childRecord = validParentRecords.first;
-          final latestConfession = childRecord['latestConfession'];
-          if (latestConfession is Map<String, dynamic>) {
-            confession = ConfessionModel.fromJson(
-              Map<String, dynamic>.from(latestConfession),
-            );
-          }
-          final attendance = childRecord['attendance'];
-          if (attendance is List) {
-            attendances = attendance
-                .whereType<Map<String, dynamic>>()
-                .map(
-                  (record) => AttendanceModel.fromJson(
-                    Map<String, dynamic>.from(record),
-                  ),
-                )
-                .toList();
-          }
-        }
       }
       if (mounted) {
         setState(() {
@@ -190,9 +136,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ).take(2).toList();
           _openTaskCount = tasks.where((task) => !task.isCompleted).length;
           _lastConfession = confession;
-          _attendanceHistory = attendances;
-          _childStudent = child;
-          _children = children;
           _attendanceSummary = attendanceSummary;
           _featuredVerse = featuredVerse;
           _dailyReading = dailyReading;
@@ -573,18 +516,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Map<String, dynamic>? _studentAttendanceSummary(String? studentId) {
-    if (studentId == null) return null;
-    final entries = _attendanceSummary['students'];
-    if (entries is! List) return null;
-    for (final entry in entries) {
-      if (entry is Map<String, dynamic> && entry['studentId']?.toString() == studentId) {
-        return Map<String, dynamic>.from(entry);
-      }
-    }
-    return null;
-  }
-
   String _attendancePercentage(Object? rawValue) {
     if (rawValue is! num) return '—';
     final value = rawValue.toDouble();
@@ -598,8 +529,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : null;
     final roleLabel = user?.role == 'student'
         ? 'نسبة حضورك'
-        : user?.role == 'parent'
-        ? 'متوسط حضور الأبناء'
         : 'متوسط حضور المجموعة';
     final attended = overall?['attended'] ?? 0;
     final total = overall?['total'] ?? 0;
@@ -894,6 +823,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              tooltip: 'الإشعارات',
+              icon: const Icon(Icons.notifications_none_rounded),
+              onPressed: () => unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotificationsScreen(),
+                  ),
+                ),
+              ),
+            ),
             const ThemeToggleButton(),
             PopupMenuButton<String>(
               tooltip: 'خيارات الحساب',
@@ -1155,7 +1095,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                             .brightness ==
                                                         Brightness.dark
                                                     ? AppTheme.accentGold
-                                                    : Colors.amber.shade900,
+                                                    : const Color(0xFF6D3B00),
                                               ),
                                             ),
                                           ),
@@ -1170,7 +1110,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                           color: Theme.of(context).brightness ==
                                                   Brightness.dark
                                               ? AppTheme.darkTextLight
-                                              : Colors.brown.shade800,
+                                              : const Color(0xFF3E2723),
                                         ),
                                       ),
                                     ],
@@ -1477,7 +1417,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                       if (user?.role == 'student' ||
-                                          user?.role == 'parent' ||
                                           isAdminRole(user?.role))
                                         _buildServiceTile(
                                           icon: Icons.quiz,
@@ -1492,13 +1431,23 @@ class _HomeScreenState extends State<HomeScreen> {
                                               ),
                                         ),
                                       _buildServiceTile(
-                                        icon: Icons.directions_bus,
-                                        title: 'الرحلات والإعلانات',
+                                        icon: Icons.campaign,
+                                        title: 'النشرات والإعلانات',
                                         color: Colors.indigo.shade800,
                                         onTap: () => Navigator.of(context).push(
                                           MaterialPageRoute<void>(
                                             builder: (_) =>
                                                 const NewslettersScreen(),
+                                          ),
+                                        ),
+                                      ),
+                                      _buildServiceTile(
+                                        icon: Icons.directions_bus,
+                                        title: 'الرحلات والتسجيل',
+                                        color: Colors.deepPurple.shade700,
+                                        onTap: () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => const TripsScreen(),
                                           ),
                                         ),
                                       ),
@@ -1543,7 +1492,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       if (user?.role == 'admin')
                                         _buildServiceTile(
                                           icon: Icons.format_quote,
-                                          title: 'الآية للجميع',
+                                          title: 'إدارة آية اليوم',
                                           color: AppTheme.primaryBurgundy,
                                           onTap: () => Navigator.of(context).push(
                                             MaterialPageRoute<void>(
@@ -1558,10 +1507,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 24),
 
-                              if (user?.role == 'parent') ...[
-
-                                _buildParentPanel(),
-                              ] else if (user?.role == 'student') ...[
+                              if (user?.role == 'student') ...[
 
                                 _buildStudentPanel(),
                               ] else if (isAdminRole(user?.role)) ...[
@@ -1705,7 +1651,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Colors.deepPurple,
       const TripsScreen(),
     );
-    if (user?.role == 'student' || user?.role == 'parent' || isAdmin) {
+    if (user?.role == 'student' || isAdmin) {
       addPage(
         'الاختبارات',
         Icons.quiz_rounded,
@@ -1713,17 +1659,9 @@ class _HomeScreenState extends State<HomeScreen> {
         const QuizScreen(),
       );
     }
-    if (user?.role == 'parent') {
-      addPage(
-        'متابعة الأبناء',
-        Icons.family_restroom_rounded,
-        AppTheme.primaryBurgundy,
-        const ParentDashboardScreen(),
-      );
-    }
     if (isAdmin) {
       addPage(
-        'إدارة المراحل والاجتماعات',
+        'إدارة مسؤولي المراحل',
         Icons.admin_panel_settings_rounded,
         AppTheme.primaryBurgundy,
         const AdminAccessScreen(),
@@ -1933,150 +1871,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      ),
-    );
-  }
-
-  Widget _buildParentPanel() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = Theme.of(context).colorScheme.primary;
-    return Card(
-      color: isDark
-          ? AppTheme.accentGold.withValues(alpha: 0.12)
-          : AppTheme.lightGold,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.family_restroom,
-                  color: accentColor,
-                  size: 28,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'متابعة الأبناء (${_children.length})',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: accentColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const Divider(),
-            const SizedBox(height: 8),
-
-            Text(
-              'نسبة الحضور لكل ابن',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (_children.isEmpty)
-              const Text('لا توجد حسابات أبناء مرتبطة بهذا الرقم حالياً.')
-            else
-              ..._children.map((child) {
-                final summary = _studentAttendanceSummary(child.id);
-                final name = child.fullNameArabic.isNotEmpty
-                    ? child.fullNameArabic
-                    : child.name;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${summary?['attended'] ?? 0} من ${summary?['total'] ?? 0} سجلاً محتسباً',
-                    ),
-                    trailing: Text(
-                      _attendancePercentage(summary?['percentage']),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                );
-              }),
-
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(
-                Icons.bookmark_added,
-                color: accentColor,
-              ),
-              title: Text(
-                _childStudent == null
-                    ? 'آخر تاريخ اعتراف:'
-                    : 'آخر تاريخ اعتراف لـ ${_childStudent!.name}:',
-              ),
-              subtitle: Text(
-                _lastConfession != null
-                    ? '${_lastConfession!.date} مع ${_lastConfession!.adminName}'
-                    : 'لم يتم تسجيل اعتراف مؤخراً',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-            Text(
-              'آخر سجلات حضور ${_childStudent?.name ?? "المخدوم"}:',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 6),
-            _attendanceHistory.isEmpty
-                ? const Text('لا توجد سجلات حضور مسجلة بعد')
-                : Column(
-                    children: _attendanceHistory.map((att) {
-                      final semantic = SemanticColors.of(context);
-                      final statusColor = switch (att.status) {
-                        'present' => semantic.success,
-                        'late' => semantic.warning,
-                        'excused' => AppTheme.textSecondary(context),
-                        _ => semantic.danger,
-                      };
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            Text('التاريخ: ${att.date}'),
-                            Chip(
-                              label: Text(
-                                att.statusInArabic,
-                                style: TextStyle(
-                                  color: statusColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              backgroundColor: statusColor.withValues(
-                                alpha: isDark ? 0.25 : 0.14,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-          ],
-        ),
       ),
     );
   }

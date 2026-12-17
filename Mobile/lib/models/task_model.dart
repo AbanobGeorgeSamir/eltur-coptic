@@ -11,7 +11,6 @@ class TaskModel {
   final bool isGroupTask;
   final String audienceMode;
   final String grade;
-  final String meetingGroup;
   final int completedCount;
   final List<TaskCompletionModel> completions;
 
@@ -28,7 +27,6 @@ class TaskModel {
     required this.isGroupTask,
     required this.audienceMode,
     required this.grade,
-    required this.meetingGroup,
     required this.completedCount,
     required this.completions,
   });
@@ -36,7 +34,6 @@ class TaskModel {
   factory TaskModel.fromJson(Map<String, dynamic> json) {
     final admin = json['admin'];
     final student = json['student'];
-    final meetingGroupRaw = json['meetingGroup'];
     final aName = admin is Map<String, dynamic> && admin['name'] != null
         ? admin['name'].toString()
         : 'الخادم المسؤول';
@@ -63,9 +60,6 @@ class TaskModel {
       isGroupTask: json['assignToGroup'] == true,
       audienceMode: (json['audienceMode'] ?? '').toString(),
       grade: (json['grade'] ?? '').toString(),
-      meetingGroup: meetingGroupRaw is Map<String, dynamic>
-          ? (meetingGroupRaw['_id'] ?? meetingGroupRaw['id'] ?? '').toString()
-          : (meetingGroupRaw ?? '').toString(),
       completedCount: completionsList.length,
       completions: completionsList,
     );

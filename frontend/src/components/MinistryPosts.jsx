@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
+import { CardListSkeleton } from './SkeletonLoader';
 import PostMedia from './PostMedia';
 
 const PAGE_SIZE = 18;
@@ -124,7 +125,7 @@ export default function MinistryPosts({ types, title, description, gallery = fal
           {!posts.length && <button type="button" onClick={() => setReloadKey((key) => key + 1)} className="min-h-11 rounded-lg border border-rose-300/25 px-3 text-sm font-bold text-rose-100">إعادة المحاولة</button>}
         </div>
       )}
-      {loading && <p role="status" aria-busy="true" className="animate-pulse rounded-2xl bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل المحتوى...</p>}
+      {loading && <CardListSkeleton count={3} />}
       {!loading && !error && posts.length === 0 && <p className="rounded-2xl bg-slate-900 p-5 text-slate-400">لا يوجد محتوى منشور حالياً.</p>}
       <div className={gallery ? 'grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3' : 'space-y-3'}>
         {posts.map((post) => (

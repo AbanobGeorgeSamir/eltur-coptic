@@ -259,15 +259,15 @@ test('validation, activeGradeIds, fieldEncryption, rateLimit account keying, cas
         await loginAccountRateLimit({ ip, body: { username: accountName } }, res, () => {});
         return res;
     };
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 10; i += 1) {
         const r = await sendAccountAttempt('10.0.0.10');
         assert.equal(r.statusCode, 200);
         assert.ok(Number(r.headers['RateLimit-Reset']) >= 1);
     }
     const blockedSameIp = await sendAccountAttempt('10.0.0.10');
     assert.equal(blockedSameIp.statusCode, 429);
-    const allowedOtherIp = await sendAccountAttempt('10.0.0.99');
-    assert.equal(allowedOtherIp.statusCode, 200);
+    const blockedOtherIp = await sendAccountAttempt('10.0.0.99');
+    assert.equal(blockedOtherIp.statusCode, 429);
 
     const badReading = new DailyReading({
         bookId: 'GEN', bookName: 'Genesis', chapter: 1, startVerse: 10, endVerse: 5, reference: 'Gen 1:10-5', text: 'text',

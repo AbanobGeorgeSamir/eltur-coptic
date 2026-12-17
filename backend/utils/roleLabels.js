@@ -6,7 +6,6 @@ const roleLabelFor = (role, grade) => {
         const stage = grades.find((item) => item.id === grade)?.label;
         return stage ? `مسؤول ${stage}` : 'مسؤول مرحلة';
     }
-    if (role === 'parent') return 'ولي أمر';
     return 'المخدوم';
 };
 

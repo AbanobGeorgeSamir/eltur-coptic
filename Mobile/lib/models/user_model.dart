@@ -27,7 +27,6 @@ class UserModel {
   final String country;
   final String governorate;
   final String city;
-  final String meetingGroup;
   final String? assignedAdmin;
   final String fullNameArabic;
   final String confessionFather;
@@ -41,7 +40,6 @@ class UserModel {
   final bool isDeacon;
   final String whatsappNumber;
   final bool privacyPolicyAccepted;
-  final String? childStudentId;
 
   @override
   bool operator ==(Object other) =>
@@ -66,7 +64,6 @@ class UserModel {
     this.country = '',
     this.governorate = '',
     this.city = '',
-    required this.meetingGroup,
     this.assignedAdmin,
     required this.fullNameArabic,
     required this.confessionFather,
@@ -80,11 +77,9 @@ class UserModel {
     required this.isDeacon,
     required this.whatsappNumber,
     required this.privacyPolicyAccepted,
-    this.childStudentId,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
-    final meetingGroupRaw = json['meetingGroup'];
     return UserModel(
       id: _str(json['_id'] ?? json['id']),
       name: _str(json['name']),
@@ -100,9 +95,6 @@ class UserModel {
       country: _str(json['country']),
       governorate: _str(json['governorate']),
       city: _str(json['city']),
-      meetingGroup: meetingGroupRaw is Map
-          ? _str(meetingGroupRaw['_id'] ?? meetingGroupRaw['id'])
-          : _str(meetingGroupRaw),
       assignedAdmin: _nullableId(json['assignedAdmin']),
       fullNameArabic: _str(json['fullNameArabic'] ?? json['name']),
       confessionFather: _str(json['confessionFather']),
@@ -118,7 +110,6 @@ class UserModel {
       privacyPolicyAccepted:
           json['privacyAcceptedAt'] != null ||
           json['privacyPolicyAccepted'] == true,
-      childStudentId: _nullableId(json['childStudentId']),
     );
   }
 
@@ -138,7 +129,6 @@ class UserModel {
       'country': country,
       'governorate': governorate,
       'city': city,
-      'meetingGroup': meetingGroup,
       'assignedAdmin': assignedAdmin,
       'fullNameArabic': fullNameArabic,
       'confessionFather': confessionFather,
@@ -152,7 +142,6 @@ class UserModel {
       'isDeacon': isDeacon,
       'whatsappNumber': whatsappNumber,
       'privacyAcceptedAt': privacyPolicyAccepted ? true : null,
-      'childStudentId': childStudentId,
     };
   }
 
@@ -170,7 +159,6 @@ class UserModel {
     'country': country,
     'governorate': governorate,
     'city': city,
-    'meetingGroup': meetingGroup,
     'assignedAdmin': assignedAdmin,
   };
 
@@ -187,8 +175,6 @@ class UserModel {
         return 'مسؤول خدمة (أمين عام)';
       case 'servant':
         return 'خادم إعدادي خدمة';
-      case 'parent':
-        return 'ولي أمر (أب/أم)';
       case 'student':
       default:
         return 'المخدوم';

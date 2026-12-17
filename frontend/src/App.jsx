@@ -36,7 +36,6 @@ const AdminTasks = lazy(() => import('./pages/AdminTasks'));
 const AdminVerse = lazy(() => import('./pages/AdminVerse'));
 const AdminDailyReading = lazy(() => import('./pages/AdminDailyReading'));
 const AdminAccess = lazy(() => import('./pages/AdminAccess'));
-const FatherDashboard = lazy(() => import('./pages/FatherDashboard'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Newsletters = lazy(() => import('./pages/Newsletters'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -164,7 +163,6 @@ export function AppRoutes({ showToast, serverPages = null }) {
             <Route path="/admin-verse" element={only('admin', <AdminVerse showToast={showToast} />)} />
             <Route path="/admin-daily-reading" element={only('admin', <AdminDailyReading showToast={showToast} />)} />
             <Route path="/admin-access" element={only('admin', <AdminAccess showToast={showToast} />)} />
-            <Route path="/father-dashboard" element={only('parent', <FatherDashboard showToast={showToast} />)} />
           </Route>
           <Route path="*" element={<NotFound />} />
         </Routes>

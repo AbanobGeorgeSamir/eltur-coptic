@@ -11,11 +11,10 @@ const postSchema = new mongoose.Schema({
     body: { type: String, trim: true, maxlength: 20000 },
     mediaUrl: { type: String, trim: true, maxlength: 2048 },
     mediaAssetId: { type: mongoose.Schema.Types.ObjectId, ref: 'PhotoAsset', default: null, index: true },
-    mediaKind: { type: String, enum: ['image', 'pdf', 'link'], default: 'image' },
+    mediaKind: { type: String, enum: ['image', 'pdf'], default: 'image' },
     eventAt: { type: Date },
     audienceMode: { type: String, enum: ['shared', 'grade'] },
     grade: { type: String, enum: [...gradeIds], default: null },
-    meetingGroup: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetingGroup', default: null, index: true },
     liturgyType: { type: String, enum: ['permanent', 'temporary'] },
     dayOfWeek: { type: String, enum: ['saturday', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday'] },
     startTime: { type: String, match: /^(?:[01]\d|2[0-3]):[0-5]\d$/ },
@@ -34,8 +33,8 @@ const postSchema = new mongoose.Schema({
 postSchema.index({ type: 1, published: 1, createdAt: -1, _id: -1 });
 postSchema.index({ type: 1, published: 1, eventAt: 1, _id: 1 });
 postSchema.index({ type: 1, liturgyType: 1, published: 1, autoDeleteAt: 1 });
-postSchema.index({ type: 1, grade: 1, meetingGroup: 1, published: 1, createdAt: -1 });
-postSchema.index({ type: 1, audienceMode: 1, grade: 1, meetingGroup: 1, published: 1, createdAt: -1 });
+postSchema.index({ type: 1, grade: 1, published: 1, createdAt: -1 });
+postSchema.index({ type: 1, audienceMode: 1, grade: 1, published: 1, createdAt: -1 });
 postSchema.index({ admin: 1, type: 1, createdAt: -1, _id: -1 });
 
 postSchema.index({ assignedStudents: 1 });

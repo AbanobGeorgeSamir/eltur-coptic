@@ -10,7 +10,7 @@ import { collegeChoiceFor } from '../utils/studyDetails';
 import { resolveDisplayMediaUrl } from '../utils/mediaUrl';
 import { isValidEgyptianNationalId } from '../utils/egyptianNationalId';
 import ConfirmModal from '../components/ConfirmModal';
-import { useMeetingGroups } from '../hooks/useMeetingGroups';
+import { CardListSkeleton } from '../components/SkeletonLoader';
 
 const PAGE_SIZE = 24;
 const VISIBILITY_THROTTLE_MS = 30_000;
@@ -18,8 +18,6 @@ const VISIBILITY_THROTTLE_MS = 30_000;
 export default function AdminStudents({ showToast }) {
   const { user } = useAuth();
   const [students, setStudents] = useState([]);
-  const [pendingParents, setPendingParents] = useState([]);
-  const [approvingParent, setApprovingParent] = useState('');
   const [assigningId, setAssigningId] = useState('');
   const [rejectingId, setRejectingId] = useState('');
   const [deletingId, setDeletingId] = useState('');
@@ -46,15 +44,13 @@ export default function AdminStudents({ showToast }) {
   const load = useCallback(async () => {
     const reqId = ++loadRequestIdRef.current;
     try {
-      const [assignedStudents, unassignedStudents, parents] = await Promise.all([
+      const [assignedStudents, unassignedStudents] = await Promise.all([
         api.students(),
         api.unassignedStudents(),
-        api.pendingParents(),
       ]);
       if (!mountedRef.current || reqId !== loadRequestIdRef.current) return;
       lastLoadedAtRef.current = Date.now();
       setStudents([...new Map([...unassignedStudents, ...assignedStudents].map((student) => [student.id, student])).values()]);
-      setPendingParents(parents);
       setError('');
     } catch (requestError) {
       if (mountedRef.current && reqId === loadRequestIdRef.current) setError(requestError.message);
@@ -114,11 +110,6 @@ export default function AdminStudents({ showToast }) {
     () => [...new Set([...(EGYPT_PLACES_BY_GOVERNORATE[filterGovernorate] || Object.values(EGYPT_PLACES_BY_GOVERNORATE).flat()), ...students.map((student) => student.city).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'ar')),
     [students, filterGovernorate],
   );
-  const hasPendingStudents = useMemo(() => students.some((student) => !student.assignedAdmin), [students]);
-  const { groups: pendingGroups } = useMeetingGroups(
-    isGradeAdminRole(user?.role) ? (user?.grade || '') : '',
-    { admin: true, includeInactive: true, allowAll: !isGradeAdminRole(user?.role), enabled: hasPendingStudents },
-  );
 
   const pendingCount = visibleStudents.filter((student) => !student.assignedAdmin).length;
   const hasActiveFilters = Boolean(filterGrade || filterAcademicYear || filterCollege || filterGovernorate || filterCity || query);
@@ -133,13 +124,13 @@ export default function AdminStudents({ showToast }) {
     setPage(1);
   };
 
-  const assign = async (id, meetingGroup) => {
+  const assign = async (id) => {
     setError('');
     setNotice('');
     setAssigningId(id);
     try {
-      await api.assignStudent(id, meetingGroup);
-      const message = meetingGroup ? 'تم ضم الطالب إلى المجموعة.' : 'تم قبول طلب الطالب.';
+      await api.assignStudent(id);
+      const message = 'تم قبول طلب الطالب بنجاح.';
       setNotice(message);
       showToast?.(message);
       await refresh();
@@ -207,20 +198,6 @@ export default function AdminStudents({ showToast }) {
     }
   };
 
-  const approveParent = async (parentId, studentId) => {
-    setError('');
-    setApprovingParent(`${parentId}:${studentId}`);
-    try {
-      await api.approveParent(parentId, studentId);
-      showToast?.('تم اعتماد ربط ولي الأمر بنجاح.');
-      await refresh();
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setApprovingParent('');
-    }
-  };
-
   const edit = (student) => {
     setEditingId(student.id);
     setDraft({
@@ -243,14 +220,13 @@ export default function AdminStudents({ showToast }) {
       collegeChoice: collegeChoiceFor(student.college || ''),
       governorate: student.governorate || '',
       city: student.city || '',
-      meetingGroup: student.meetingGroup || '',
     });
   };
 
   const updateDraft = (key, value) => setDraft((current) => ({
     ...current,
     [key]: value,
-    ...(key === 'grade' ? { meetingGroup: '', ...(!isHigherEducationGrade(value) ? { academicYear: '', college: '', collegeChoice: '', governorate: '', city: '' } : {}) } : {}),
+    ...(key === 'grade' ? (!isHigherEducationGrade(value) ? { academicYear: '', college: '', collegeChoice: '', governorate: '', city: '' } : {}) : {}),
     ...(key === 'governorate' ? { city: '' } : {}),
   }));
 
@@ -277,10 +253,8 @@ export default function AdminStudents({ showToast }) {
         delete studentPayload.nationalId;
       }
       delete studentPayload.collegeChoice;
-      if (draft.grade === (originalStudent?.grade || '')
-        && draft.meetingGroup === (originalStudent?.meetingGroup || '')) {
+      if (draft.grade === (originalStudent?.grade || '')) {
         delete studentPayload.grade;
-        delete studentPayload.meetingGroup;
       }
       await api.updateStudent(editingId, studentPayload);
       setEditingId('');
@@ -416,40 +390,7 @@ export default function AdminStudents({ showToast }) {
       {error && <p role="alert" className="text-sm text-rose-300 bg-rose-950/40 border border-rose-800 p-3 rounded-xl">{error}</p>}
       {notice && <p role="status" className="text-sm text-emerald-300 bg-emerald-950/40 border border-emerald-800 p-3 rounded-xl">{notice}</p>}
 
-      {pendingParents.length > 0 && (
-        <section aria-labelledby="parent-approval-title" className="space-y-3 rounded-2xl border border-amber-400/20 bg-amber-400/[0.04] p-4 sm:p-5">
-          <div>
-            <h2 id="parent-approval-title" className="font-bold text-white">طلبات ربط أولياء الأمور</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-400">تأكد من هوية ولي الأمر خارج التطبيق قبل منح الوصول إلى بيانات الطالب.</p>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {pendingParents.map((item) => {
-              const key = `${item.parentId}:${item.studentId}`;
-              return (
-                <article key={key} className="rounded-xl border border-white/[0.08] bg-slate-950/70 p-3">
-                  <p className="font-semibold text-white">{item.parentName}</p>
-                  <p className="mt-1 text-sm text-slate-300" dir="ltr">{item.parentPhone}</p>
-                  <p className="mt-2 text-xs text-slate-400">يريد متابعة: <span className="font-semibold text-amber-200">{item.studentName}</span></p>
-                  <button
-                    type="button"
-                    disabled={Boolean(approvingParent)}
-                    onClick={() => void approveParent(item.parentId, item.studentId)}
-                    className="mt-3 min-h-11 rounded-xl bg-amber-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:cursor-wait disabled:opacity-50"
-                  >
-                    {approvingParent === key ? 'جارٍ الاعتماد...' : 'اعتماد ربط الطالب'}
-                  </button>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {loading && students.length === 0 && (
-        <p role="status" className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-center text-sm text-slate-400">
-          جارٍ تحميل قائمة الطلاب...
-        </p>
-      )}
+      {loading && students.length === 0 && <CardListSkeleton count={4} />}
 
       {!error && !loading && students.length === 0 && (
         <p className="bg-slate-900 p-5 rounded-2xl text-slate-400 text-center">لا يوجد طلاب مسجلون حاليًا.</p>
@@ -471,7 +412,7 @@ export default function AdminStudents({ showToast }) {
       {pendingCount > 0 && (
         <section aria-live="polite" className="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-4">
           <h2 className="font-bold text-amber-200">طلبات تسجيل بانتظار قرار الأدمن ({pendingCount})</h2>
-          <p className="mt-1 text-sm text-slate-400">اختر مجموعة لضم الطالب إليها، أو ارفض طلب التسجيل.</p>
+          <p className="mt-1 text-sm text-slate-400">اقبل الطالب لربطه بالمرحلة، أو ارفض طلب التسجيل.</p>
         </section>
       )}
 
@@ -494,9 +435,9 @@ export default function AdminStudents({ showToast }) {
                   <h3 className="break-words font-bold text-white text-base">{student.name}</h3>
                   {student.email && <p className="mt-0.5 break-all text-xs text-slate-400">{student.email}</p>}
                   <p className="mt-1 text-xs font-semibold text-amber-200">
-                    {gradeLabel(student.grade)}{student.meetingGroupName ? ` · ${student.meetingGroupName}` : ''}
+                    {gradeLabel(student.grade)}
                   </p>
-                  {!student.assignedAdmin && <p className="mt-0.5 text-xs font-medium text-amber-400/80">لم يتم ربطه بمسؤول بعد</p>}
+                  {!student.assignedAdmin && <p className="mt-0.5 text-xs font-medium text-amber-400/80">بانتظار القبول</p>}
                 </div>
               </div>
 
@@ -551,12 +492,10 @@ export default function AdminStudents({ showToast }) {
               {!student.assignedAdmin && (
                 <PendingStudentActions
                   studentName={student.name}
-                  groups={pendingGroups.filter((group) => !student.grade || !group.grade || group.grade === student.grade)}
-                  user={user}
                   busy={loading || Boolean(assigningId || rejectingId)}
                   assigning={assigningId === student.id}
                   rejecting={rejectingId === student.id}
-                  onAssign={(meetingGroup) => void assign(student.id, meetingGroup)}
+                  onAssign={() => void assign(student.id)}
                   onReject={() => requestReject(student)}
                 />
               )}
@@ -654,8 +593,6 @@ export default function AdminStudents({ showToast }) {
                         <StudentStudyDetailsFields value={draft} onChange={updateDraft} />
                       </div>
                     )}
-
-                    <StudentGroupSelector user={user} grade={draft.grade} value={draft.meetingGroup} onChange={(value) => updateDraft('meetingGroup', value)} />
                   </div>
                   <label className="flex min-h-11 items-center gap-2 text-sm text-slate-300">
                     <input type="checkbox" checked={draft.isDeacon} onChange={(event) => updateDraft('isDeacon', event.target.checked)} className="h-5 w-5 accent-amber-400" />شماس
@@ -709,55 +646,19 @@ export default function AdminStudents({ showToast }) {
   );
 }
 
-function StudentGroupSelector({ user, grade, value, onChange }) {
-  const { groups } = useMeetingGroups(grade, { admin: true, includeInactive: true, enabled: Boolean(grade) });
-  const allowedGroups = isGradeAdminRole(user?.role) && user.meetingGroup
-    ? groups.filter((group) => group.id === user.meetingGroup)
-    : groups;
-  return (
-    <label className="block text-xs text-slate-400">مجموعة الاجتماع (اختياري)
-      <select
-        value={value}
-        disabled={isGradeAdminRole(user?.role) && Boolean(user.meetingGroup)}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-sm text-white disabled:opacity-60"
-      >
-        <option value="">دون مجموعة محددة</option>
-        {allowedGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-      </select>
-    </label>
-  );
-}
-
-function PendingStudentActions({ studentName, groups = [], user, busy, assigning, rejecting, onAssign, onReject }) {
-  const [selectedGroup, setSelectedGroup] = useState('');
-  const meetingGroup = isGradeAdminRole(user?.role) ? user?.meetingGroup || '' : '';
-  const allowedGroups = meetingGroup ? groups.filter((group) => group.id === meetingGroup) : groups;
+function PendingStudentActions({ studentName, busy, assigning, rejecting, onAssign, onReject }) {
   return (
     <div className="mt-4 space-y-2 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3">
-      <p className="text-xs font-semibold text-amber-200">طلب تسجيل بحاجة لضم أو رفض</p>
-      {allowedGroups.length > 0 && (
-        <label className="block text-xs text-slate-300">ضم إلى مجموعة (اختياري)
-          <select
-            value={selectedGroup}
-            disabled={busy}
-            onChange={(event) => setSelectedGroup(event.target.value)}
-            className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-2 text-xs text-white"
-          >
-            <option value="">ضم دون تحديد مجموعة</option>
-            {allowedGroups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}
-          </select>
-        </label>
-      )}
+      <p className="text-xs font-semibold text-amber-200">طلب تسجيل بحاجة لقبول أو رفض</p>
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"
-          aria-label={`قبول وضم ${studentName}`}
+          aria-label={`قبول ${studentName}`}
           disabled={busy}
-          onClick={() => onAssign(selectedGroup)}
+          onClick={onAssign}
           className="min-h-11 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50"
         >
-          {assigning ? 'جارٍ الضم...' : 'قبول وضم الطالب'}
+          {assigning ? 'جارٍ القبول...' : 'قبول الطالب'}
         </button>
         <button
           type="button"

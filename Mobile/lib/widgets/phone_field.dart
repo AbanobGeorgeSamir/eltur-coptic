@@ -107,6 +107,7 @@ class _PhoneFieldState extends State<PhoneField> {
                 initialValue: _countryName,
                 isExpanded: true,
                 decoration: const InputDecoration(
+                  labelText: 'رمز الدولة',
                   contentPadding: EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 12,

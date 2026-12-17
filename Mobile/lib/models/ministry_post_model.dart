@@ -17,7 +17,6 @@ class MinistryPostModel {
   final String endTime;
   final String audienceMode;
   final String grade;
-  final String meetingGroup;
   final String createdAt;
   final bool published;
   final double feeAmount;
@@ -42,7 +41,6 @@ class MinistryPostModel {
     required this.endTime,
     required this.audienceMode,
     required this.grade,
-    required this.meetingGroup,
     required this.createdAt,
     required this.published,
     required this.feeAmount,
@@ -68,7 +66,6 @@ class MinistryPostModel {
     final parsedFeeAmount = rawFeeAmount is num
         ? rawFeeAmount.toDouble()
         : double.tryParse(rawFeeAmount?.toString().trim() ?? '');
-    final meetingGroupRaw = json['meetingGroup'];
     final rawMediaKind = json['mediaKind']?.toString().trim() ?? '';
     return MinistryPostModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
@@ -91,9 +88,6 @@ class MinistryPostModel {
       endTime: (json['endTime'] ?? '').toString(),
       audienceMode: (json['audienceMode'] ?? '').toString(),
       grade: (json['grade'] ?? '').toString(),
-      meetingGroup: meetingGroupRaw is Map
-          ? (meetingGroupRaw['_id'] ?? meetingGroupRaw['id'] ?? '').toString()
-          : (meetingGroupRaw ?? '').toString(),
       createdAt: (json['createdAt'] ?? '').toString(),
       published: json['published'] == true,
       feeAmount: parsedFeeAmount != null &&

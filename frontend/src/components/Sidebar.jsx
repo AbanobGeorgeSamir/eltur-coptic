@@ -63,14 +63,11 @@ export default function Sidebar() {
   const isGlobalAdmin = user?.role === 'admin';
   const isStageAdmin = isGradeAdminRole(user?.role);
   const isStudent = user?.role === 'student';
-  const isParent = user?.role === 'parent';
 
   const sectionLabel = isGlobalAdmin
     ? 'الإدارة العامة'
     : isStageAdmin
     ? 'إدارة المرحلة'
-    : isParent
-    ? 'بوابة ولي الأمر'
     : 'خدمات الكنيسة';
 
   const studentLinks = [
@@ -90,24 +87,6 @@ export default function Sidebar() {
     ['/profile', 'الملف الشخصي', UserRound],
   ];
 
-  const parentLinks = [
-    ['/', 'الرئيسية', Home],
-    ['/bible', 'الإنجيل', BookOpen],
-    ['/agpeya', 'الأجبية', BookOpen],
-    ['/liturgy', 'القداسات', Calendar],
-    ['/tasks', 'واجبات الأبناء', CheckSquare],
-    ['/quizzes', 'مسابقات الأبناء', Award],
-    ['/trips', 'الرحلات والتسجيل', MapPin],
-    ['/newsletters', 'الإعلانات والنشرات', Layers],
-    ['/confession', 'الاعتراف', Heart],
-    ['/sunday-school', 'مدارس الأحد', Sparkles],
-    ['/prayers', 'متابعة الصلاة', CheckSquare],
-    ['/gallery', 'معرض الصور', Image],
-    ['/notifications', 'الإشعارات', Bell],
-    ['/father-dashboard', 'متابعة الأبناء', Users],
-    ['/profile', 'الملف الشخصي', UserRound],
-  ];
-
   const adminLinks = isGlobalAdmin
     ? [
         ['/', 'الرئيسية', Home],
@@ -121,8 +100,11 @@ export default function Sidebar() {
         ['/admin-verse', 'آية اليوم', Sparkles],
         ['/admin-daily-reading', 'القراءة اليومية', BookOpen],
         ['/admin-newsletter', 'إدارة الإعلانات والدروس', Layers],
-        ['/admin-gallery', 'إدارة المعرض', Image],
+        ['/sunday-school', 'مدارس الأحد', Sparkles],
+        ['/liturgy', 'عرض القداسات', Calendar],
         ['/admin-liturgy', 'إدارة القداسات', Calendar],
+        ['/gallery', 'عرض المعرض', Image],
+        ['/admin-gallery', 'إدارة المعرض', Image],
         ['/confession', 'سجلات الاعتراف', Heart],
         ['/prayers', 'متابعة الصلاة', CheckSquare],
         ['/notifications', 'الإشعارات', Bell],
@@ -151,7 +133,7 @@ export default function Sidebar() {
       ]
     : studentLinks;
 
-  const links = isParent ? parentLinks : isStudent ? studentLinks : adminLinks;
+  const links = isStudent ? studentLinks : adminLinks;
 
   const primaryLinks = links.slice(0, 4);
   const secondaryLinks = links.slice(4);

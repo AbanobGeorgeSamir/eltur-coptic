@@ -48,7 +48,6 @@ class QuizModel {
   final bool published;
   final String audienceMode;
   final String grade;
-  final String meetingGroup;
 
   QuizModel({
     required this.id,
@@ -58,12 +57,10 @@ class QuizModel {
     required this.published,
     required this.audienceMode,
     required this.grade,
-    required this.meetingGroup,
   });
 
   factory QuizModel.fromJson(Map<String, dynamic> json) {
     final qList = json['questions'] as List? ?? const [];
-    final meetingGroupRaw = json['meetingGroup'];
     return QuizModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
       title: (json['title'] ?? '').toString(),
@@ -75,9 +72,6 @@ class QuizModel {
       published: json['published'] == true,
       audienceMode: (json['audienceMode'] ?? '').toString(),
       grade: (json['grade'] ?? '').toString(),
-      meetingGroup: meetingGroupRaw is Map<String, dynamic>
-          ? (meetingGroupRaw['_id'] ?? meetingGroupRaw['id'] ?? '').toString()
-          : (meetingGroupRaw ?? '').toString(),
     );
   }
 }
@@ -126,6 +120,8 @@ class QuizResultModel {
   final int total;
   final String submittedAt;
 
+  String get displayName => studentName.isNotEmpty ? studentName : (studentUsername.isNotEmpty ? studentUsername : 'طالب');
+
   const QuizResultModel({
     required this.id,
     required this.studentName,
@@ -148,8 +144,4 @@ class QuizResultModel {
       submittedAt: (json['submittedAt'] ?? '').toString(),
     );
   }
-
-  String get displayName => studentName.isNotEmpty
-      ? studentName
-      : (studentUsername.isNotEmpty ? studentUsername : '—');
 }

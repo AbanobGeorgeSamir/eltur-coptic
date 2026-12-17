@@ -291,7 +291,7 @@ class _FullScreenImageDialog extends StatelessWidget {
   }
 }
 
-class _ProtectedPdfScreen extends StatelessWidget {
+class _ProtectedPdfScreen extends StatefulWidget {
   final String filePath;
   final String title;
 
@@ -301,13 +301,25 @@ class _ProtectedPdfScreen extends StatelessWidget {
   });
 
   @override
+  State<_ProtectedPdfScreen> createState() => _ProtectedPdfScreenState();
+}
+
+class _ProtectedPdfScreenState extends State<_ProtectedPdfScreen> {
+  @override
+  void dispose() {
+    final tempFile = File(widget.filePath);
+    unawaited(tempFile.delete().catchError((_) => tempFile));
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(title: Text(widget.title)),
         body: PDFView(
-          filePath: filePath,
+          filePath: widget.filePath,
           enableSwipe: true,
           swipeHorizontal: false,
           autoSpacing: true,

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ArrowLeft, ArrowUp, BookOpen, CalendarDays, CheckSquare, Heart, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import churchIcon from '../images/kenesa-icon.png';
+import churchIconWebp from '../images/kenesa-icon.webp';
 import ThemeToggle from '../components/ThemeToggle';
 import UpcomingSynaxarium from '../components/UpcomingSynaxarium';
 import FathersSection from '../components/FathersSection';
@@ -51,7 +52,7 @@ export default function PublicHome() {
         <nav aria-label="التنقل الرئيسي" className="mx-auto flex min-h-[68px] max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <a href="#home" aria-label="كنيسة موسى النبي ومارمرقس الرسول - طور سيناء" className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden text-white sm:gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-300/30 bg-amber-200 shadow-lg shadow-amber-950/20 sm:h-11 sm:w-11">
-              <img src={churchIcon} alt="" width="44" height="44" loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" />
+              <picture className="h-full w-full"><source srcSet={churchIconWebp} type="image/webp" /><img src={churchIcon} alt="" width="44" height="44" loading="eager" fetchPriority="high" decoding="async" className="h-full w-full object-cover" /></picture>
             </span>
             <span className="hidden min-w-0 overflow-hidden sm:block">
               <span className="block truncate text-sm font-extrabold md:text-base">كنيسة موسى النبي ومارمرقس الرسول</span>
@@ -99,7 +100,7 @@ export default function PublicHome() {
             <div aria-hidden="true" className="absolute -end-20 -top-20 h-56 w-56 rounded-full border border-amber-200/[0.08]" />
             <div className="relative flex items-center gap-4 sm:gap-5">
               <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-[1.5rem] border border-amber-200/30 bg-amber-100 shadow-xl shadow-amber-950/40 sm:h-24 sm:w-24">
-                <img src={churchIcon} alt="أيقونة كنيسة موسى النبي ومارمرقس الرسول" width="96" height="96" className="h-full w-full object-cover" />
+                <picture className="h-full w-full"><source srcSet={churchIconWebp} type="image/webp" /><img src={churchIcon} alt="أيقونة كنيسة موسى النبي ومارمرقس الرسول" width="96" height="96" loading="eager" decoding="async" className="h-full w-full object-cover" /></picture>
               </div>
               <div>
                 <h2 className="mt-1 text-xl font-extrabold leading-8 text-white sm:text-2xl">طور سيناء</h2>

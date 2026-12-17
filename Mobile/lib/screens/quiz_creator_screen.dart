@@ -28,7 +28,6 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
 
   bool _isLoading = false;
   String _audienceGrade = '';
-  String _audienceMeetingGroup = '';
 
   void _disposeQuestion(Map<String, dynamic> q) {
     (q['questionText'] as TextEditingController?)?.dispose();
@@ -97,7 +96,6 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
       'questions': questionsPayload,
       'published': true,
       'grade': _audienceGrade,
-      'meetingGroup': _audienceMeetingGroup,
     };
 
     var routeClosed = false;
@@ -144,13 +142,9 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
                 GradeScopeFields(
                   user: AuthService.currentUser,
                   grade: _audienceGrade,
-                  meetingGroup: _audienceMeetingGroup,
                   onChanged: (key, value) => setState(() {
                     if (key == 'grade') {
                       _audienceGrade = value;
-                      _audienceMeetingGroup = '';
-                    } else {
-                      _audienceMeetingGroup = value;
                     }
                   }),
                 ),

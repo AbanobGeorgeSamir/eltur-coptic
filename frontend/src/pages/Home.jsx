@@ -213,7 +213,7 @@ export default function Home() {
               <Link to="/tasks" className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200">الانتقال إلى المهام <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" /></Link>
             </article>}
             {attendanceSummary?.overall && <article className="rounded-2xl border border-slate-800 bg-slate-900 p-4 transition-[transform,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-emerald-400/30 hover:shadow-lg hover:shadow-emerald-400/5 sm:p-5">
-              <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300"><UserCheck aria-hidden="true" className="h-5 w-5" /></span><p className="text-sm font-semibold text-slate-300">{user?.role === 'student' ? 'نسبة حضورك' : user?.role === 'parent' ? 'حضور الأبناء' : 'حضور المجموعة'}</p></div>
+              <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-400/10 text-emerald-300"><UserCheck aria-hidden="true" className="h-5 w-5" /></span><p className="text-sm font-semibold text-slate-300">{user?.role === 'student' ? 'نسبة حضورك' : 'حضور المجموعة'}</p></div>
               <p className="mt-4 text-3xl font-extrabold text-white">{formatAttendancePercentage(attendanceSummary.overall.percentage)}</p>
               <p className="mt-1 text-xs text-slate-400">{formatAttendanceCount(attendanceSummary.overall)}</p>
             </article>}

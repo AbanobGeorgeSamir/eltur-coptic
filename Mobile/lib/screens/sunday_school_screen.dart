@@ -4,6 +4,7 @@ import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../utils/roles.dart';
 import '../models/ministry_post_model.dart';
+import 'post_creator_screen.dart';
 
 class SundaySchoolScreen extends StatefulWidget {
   const SundaySchoolScreen({super.key});
@@ -58,6 +59,20 @@ class _SundaySchoolScreenState extends State<SundaySchoolScreen> {
     }
   }
 
+  Future<void> _openEditor([MinistryPostModel? post]) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => PostCreatorScreen(
+          initialType: post == null ? 'sunday_lesson' : null,
+          postToEdit: post,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      setState(() => _refreshKey++);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAdmin = isAdminRole(AuthService.currentUser?.role);
@@ -65,6 +80,14 @@ class _SundaySchoolScreenState extends State<SundaySchoolScreen> {
       title: 'دروس مدارس الأحد',
       types: const ['sunday_lesson'],
       refreshKey: _refreshKey,
+      floatingActionButton: isAdmin
+          ? FloatingActionButton.extended(
+              onPressed: () => _openEditor(),
+              icon: const Icon(Icons.add),
+              label: const Text('إضافة درس'),
+            )
+          : null,
+      onEditPost: isAdmin ? _openEditor : null,
       onDeletePost: isAdmin ? _deleteLesson : null,
     );
   }

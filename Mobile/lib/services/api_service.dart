@@ -47,6 +47,7 @@ class ApiService {
   }
 
   static http.Client _client = http.Client();
+  static final Map<String, Future<dynamic>> _inFlightGets = {};
   static const String _productionBaseUrl =
       'https://eltur-coptic-api-server.vercel.app/api';
   static const int _legacyMediaFallbackLimit = 5 * 1024 * 1024;
@@ -69,6 +70,7 @@ class ApiService {
   static void setHttpClientForTesting(http.Client? client) {
     final previous = _client;
     _client = client ?? http.Client();
+    _inFlightGets.clear();
     previous.close();
   }
 
@@ -208,15 +210,59 @@ class ApiService {
     String? baseUrlOverride,
     Duration timeout = const Duration(seconds: 20),
     bool allowRetry = true,
+  }) {
+    final normalizedMethod = method.toUpperCase();
+    final token = AuthService.token;
+    final requestBaseUrl = baseUrlOverride ?? baseUrl;
+    if (normalizedMethod == 'GET' && body == null) {
+      final dedupKey = '$requestBaseUrl$endpoint|${authenticated ? (token ?? '') : 'anon'}';
+      final existing = _inFlightGets[dedupKey];
+      if (existing != null) return existing;
+      final future = _executeRequest(
+        normalizedMethod,
+        endpoint,
+        body: body,
+        authenticated: authenticated,
+        token: token,
+        requestBaseUrl: requestBaseUrl,
+        timeout: timeout,
+        allowRetry: allowRetry,
+      );
+      _inFlightGets[dedupKey] = future;
+      return future.whenComplete(() {
+        if (identical(_inFlightGets[dedupKey], future)) {
+          _inFlightGets.remove(dedupKey);
+        }
+      });
+    }
+    return _executeRequest(
+      normalizedMethod,
+      endpoint,
+      body: body,
+      authenticated: authenticated,
+      token: token,
+      requestBaseUrl: requestBaseUrl,
+      timeout: timeout,
+      allowRetry: allowRetry,
+    );
+  }
+
+  static Future<dynamic> _executeRequest(
+    String method,
+    String endpoint, {
+    Map<String, dynamic>? body,
+    required bool authenticated,
+    required String? token,
+    required String requestBaseUrl,
+    required Duration timeout,
+    required bool allowRetry,
   }) async {
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';
-    final token = AuthService.token;
     if (authenticated && token != null && token.isNotEmpty) {
       headers['Authorization'] = 'Bearer $token';
     }
 
-    final requestBaseUrl = baseUrlOverride ?? baseUrl;
     final uri = Uri.parse('$requestBaseUrl$endpoint');
     final isRetryableGet = allowRetry && method.toUpperCase() == 'GET';
     final maxAttempts = isRetryableGet ? 3 : 1;
@@ -327,11 +373,11 @@ class ApiService {
     return [];
   }
 
-  static Future<Map<String, dynamic>?> getFeaturedVerse() async {
+  static Future<Map<String, dynamic>?> getFeaturedVerse({String? grade}) async {
+    final query = grade != null ? '?grade=${Uri.encodeQueryComponent(grade)}' : '';
     final response = await _request(
       'GET',
-      '/featured-verse',
-      authenticated: false,
+      '/featured-verse$query',
     );
     if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
       return Map<String, dynamic>.from(response['data'] as Map<String, dynamic>);
@@ -339,8 +385,9 @@ class ApiService {
     return null;
   }
 
-  static Future<Map<String, dynamic>?> getDailyReading() async {
-    final response = await _request('GET', '/daily-reading');
+  static Future<Map<String, dynamic>?> getDailyReading({String? grade}) async {
+    final query = grade != null ? '?grade=${Uri.encodeQueryComponent(grade)}' : '';
+    final response = await _request('GET', '/daily-reading$query');
     if (response is Map<String, dynamic> && response['data'] is Map<String, dynamic>) {
       return Map<String, dynamic>.from(response['data'] as Map<String, dynamic>);
     }
@@ -355,11 +402,13 @@ class ApiService {
     required int endVerse,
     required String reference,
     required String text,
+    String grade = '',
   }) async => _asMap(
     await _request(
       'PUT',
       '/daily-reading',
       body: {
+        'grade': grade,
         'bookId': bookId,
         'bookName': bookName,
         'chapter': chapter,
@@ -374,17 +423,33 @@ class ApiService {
   static Future<Map<String, dynamic>> updateFeaturedVerse({
     required String text,
     required String reference,
+    String grade = '',
   }) async => _asMap(
     await _request(
       'PUT',
       '/featured-verse',
       body: {
+        'grade': grade,
         'text': text,
         'reference': reference,
         'requestId': _newRequestId(),
       },
     ),
   );
+
+  static Future<void> deleteFeaturedVerse({String grade = ''}) async {
+    final query = grade.trim().isNotEmpty
+        ? '?grade=${Uri.encodeQueryComponent(grade.trim())}'
+        : '';
+    await _request('DELETE', '/featured-verse$query');
+  }
+
+  static Future<void> deleteDailyReading({String grade = ''}) async {
+    final query = grade.trim().isNotEmpty
+        ? '?grade=${Uri.encodeQueryComponent(grade.trim())}'
+        : '';
+    await _request('DELETE', '/daily-reading$query');
+  }
 
   static Future<List<Map<String, dynamic>>> getNotifications() async =>
       _asMapList(await _request('GET', '/notifications'));
@@ -445,6 +510,27 @@ class ApiService {
     } catch (_) {}
     final preferences = await SharedPreferences.getInstance();
     await preferences.remove(_pushFidKey);
+  }
+
+  static Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    final response = await _request(
+      'PATCH',
+      '/users/me/password',
+      body: {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      },
+    );
+    if (response is Map<String, dynamic>) {
+      final token = response['token']?.toString() ?? '';
+      final user = AuthService.currentUser;
+      if (token.isNotEmpty && user != null) {
+        await AuthService.saveSession(user, token);
+      }
+    }
   }
 
   static Future<void> deleteAccount(String password) async {
@@ -514,73 +600,6 @@ class ApiService {
     );
   }
 
-  static Future<List<Map<String, dynamic>>> getMeetingGroups(
-    String grade,
-  ) async {
-    final response = await _request(
-      'GET',
-      '/meeting-groups?grade=${Uri.encodeQueryComponent(grade)}',
-      authenticated: false,
-    );
-    return _dataList(
-      response,
-    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
-  }
-
-  static Future<List<Map<String, dynamic>>> getAdminMeetingGroups(
-    String grade, {
-    bool includeInactive = true,
-  }) async {
-    final response = await _request(
-      'GET',
-      '/admin/meeting-groups?grade=${Uri.encodeQueryComponent(grade)}'
-          '${includeInactive ? '&includeInactive=1' : ''}',
-    );
-    return _dataList(
-      response,
-    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
-  }
-
-  static Future<void> createMeetingGroup({
-    required String grade,
-    required String name,
-  }) async {
-    await _request(
-      'POST',
-      '/admin/meeting-groups',
-      body: {'grade': grade, 'name': name},
-    );
-  }
-
-  static Future<void> updateMeetingGroup(
-    String id, {
-    String? name,
-    bool? isActive,
-  }) async {
-    await _request(
-      'PATCH',
-      '/admin/meeting-groups/${Uri.encodeComponent(id)}',
-      body: {
-        if (name case final String value) 'name': value,
-        if (isActive case final bool value) 'isActive': value,
-      },
-    );
-  }
-
-  static Future<Map<String, dynamic>> mergeMeetingGroup(
-    String sourceId,
-    String targetId,
-  ) async {
-    final response = await _request(
-      'POST',
-      '/admin/meeting-groups/${Uri.encodeComponent(sourceId)}/merge',
-      body: {'targetId': targetId},
-    );
-    return response is Map<String, dynamic>
-        ? Map<String, dynamic>.from(response)
-        : <String, dynamic>{};
-  }
-
   static Future<List<Map<String, dynamic>>> getAdministrators() async =>
       _dataList(await _request('GET', '/administrators'))
           .whereType<Map<String, dynamic>>()
@@ -634,17 +653,6 @@ class ApiService {
   }) async {
     dynamic response;
     final currentUser = AuthService.currentUser;
-    if (currentUser?.role == 'parent') {
-      final children = (await getParentDashboard())
-          .whereType<Map<String, dynamic>>()
-          .map((item) => item['student'])
-          .whereType<Map<String, dynamic>>()
-          .map((item) => UserModel.fromJson(Map<String, dynamic>.from(item)))
-          .toList();
-      return _uniqueUsers(
-        children.where((user) => role == null || role == 'student'),
-      );
-    }
     if (!isAdminRole(currentUser?.role) ||
         (role != null && role != 'student')) {
       return [];
@@ -676,27 +684,6 @@ class ApiService {
         .toList();
   }
 
-  static Future<List<Map<String, dynamic>>> getPendingParentApprovals() async =>
-      _dataList(await _request('GET', '/parents/pending'))
-          .whereType<Map<String, dynamic>>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-
-  static Future<void> approveParent(String parentId, String studentId) async {
-    await _request(
-      'POST',
-      '/parents/${Uri.encodeComponent(parentId)}/approve',
-      body: {'studentId': studentId},
-    );
-  }
-
-  static Future<List<Map<String, dynamic>>> getParentDashboard() async {
-    final response = await _request('GET', '/parents/dashboard');
-    return _dataList(
-      response,
-    ).whereType<Map<String, dynamic>>().map((item) => Map<String, dynamic>.from(item)).toList();
-  }
-
   static Future<UserModel?> updateUser(
     String id,
     Map<String, dynamic> updates,
@@ -717,17 +704,11 @@ class ApiService {
     return updated;
   }
 
-  static Future<UserModel?> assignStudent(
-    String id, {
-    String? meetingGroup,
-  }) async {
+  static Future<UserModel?> assignStudent(String id) async {
     final response = await _request(
       'POST',
       '/students/${Uri.encodeComponent(id)}/assign',
-      body: {
-        if (meetingGroup != null && meetingGroup.isNotEmpty)
-          'meetingGroup': meetingGroup,
-      },
+      body: const {},
     );
     if (response is! Map<String, dynamic> || response['user'] is! Map<String, dynamic>) return null;
     return UserModel.fromJson(Map<String, dynamic>.from(response['user'] as Map<String, dynamic>));
@@ -781,9 +762,18 @@ class ApiService {
   static Future<List<AttendanceModel>> getAttendanceRecords({
     int page = 1,
     int limit = 200,
+    String? date,
+    String? grade,
   }) async {
+    final params = <String, String>{
+      'page': '$page',
+      'limit': '$limit',
+      if (date != null && date.trim().isNotEmpty) 'date': date.trim(),
+      if (grade != null && grade.trim().isNotEmpty) 'grade': grade.trim(),
+    };
+    final query = Uri(queryParameters: params).query;
     return _asMapList(
-      await _request('GET', '/attendance?page=$page&limit=$limit'),
+      await _request('GET', '/attendance?$query'),
     ).map(AttendanceModel.fromJson).toList();
   }
 
@@ -1234,9 +1224,6 @@ class ApiService {
         .toList();
   }
 
-  static Future<List<Map<String, dynamic>>> getParentQuizAttempts() async =>
-      _asMapList(await _request('GET', '/parents/quiz-attempts'));
-
   static Future<List<QuizResultModel>> getQuizResults(String quizId) async {
     return _asMapList(
           await _request(
@@ -1269,7 +1256,7 @@ class ApiService {
     final tasks = _asMapList(await _request('GET', '/tasks'))
         .map(TaskModel.fromJson)
         .toList();
-    if (isAdminRole(currentUser?.role) || currentUser?.role == 'parent') {
+    if (isAdminRole(currentUser?.role)) {
       return tasks;
     }
     return tasks.where((task) => task.studentId == studentId).toList();
@@ -1290,8 +1277,6 @@ class ApiService {
       if (taskData['dueAt'] != null && taskData['dueAt'] != '')
         'dueAt': taskData['dueAt'],
       if (taskData['grade'] != null) 'grade': taskData['grade'],
-      if (taskData['meetingGroup'] != null)
-        'meetingGroup': taskData['meetingGroup'],
     };
     await _request('POST', '/tasks', body: payload);
     return true;

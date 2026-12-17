@@ -33,11 +33,8 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _candidateSearchController = TextEditingController();
-
-  List<Map<String, dynamic>> _groups = [];
   List<Map<String, dynamic>> _administrators = [];
   String _grade = '';
-  String _newAdminGroup = '';
   bool _loading = true;
   bool _saving = false;
   bool _obscurePassword = true;
@@ -127,7 +124,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
 
   Future<void> _load() async {
     final loadVersion = ++_loadVersion;
-    final grade = _grade;
     if (mounted) {
       setState(() {
         _loading = true;
@@ -135,25 +131,12 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
       });
     }
     try {
-      final results = await Future.wait<dynamic>([
-        ApiService.getAdminMeetingGroups(grade),
-        if (_isGlobalAdmin)
-          ApiService.getAdministrators()
-        else
-          Future.value(<Map<String, dynamic>>[]),
-      ]);
+      final administrators = _isGlobalAdmin
+          ? await ApiService.getAdministrators()
+          : <Map<String, dynamic>>[];
       if (!mounted || loadVersion != _loadVersion) return;
-      final groups = results[0] as List<Map<String, dynamic>>;
-      final administrators = results[1] as List<Map<String, dynamic>>;
       setState(() {
-        _groups = groups;
         _administrators = administrators;
-        if (!_groups.any(
-          (group) =>
-              group['id'] == _newAdminGroup && group['isActive'] != false,
-        )) {
-          _newAdminGroup = '';
-        }
       });
     } catch (error) {
       if (mounted && loadVersion == _loadVersion) {
@@ -192,20 +175,9 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
       _showMessage('ابحث عن حساب مسجل واختره أولاً.');
       return;
     }
-    final alreadyAssigned = _administrators.any(
-      (administrator) =>
-          administrator['role'] != 'admin' &&
-          administrator['grade'] == selectedStage &&
-          administrator['isActive'] != false,
-    );
-    if (alreadyAssigned) {
-      _showMessage('يوجد مسؤول نشط لهذه المرحلة بالفعل.');
-      return;
-    }
     if (_grade != selectedStage) {
       setState(() {
         _grade = selectedStage;
-        _newAdminGroup = '';
       });
     }
     setState(() => _saving = true);
@@ -219,7 +191,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
         if (!_useExistingAccount) 'password': _passwordController.text,
         'stage': selectedStage,
         'grade': selectedStage,
-        'meetingGroup': _newAdminGroup,
       });
       if (!mounted) return;
       _nameController.clear();
@@ -228,7 +199,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
       _emailController.clear();
       _passwordController.clear();
       _candidateSearchController.clear();
-      _newAdminGroup = '';
       setState(() {
         _selectedCandidate = null;
         _candidateQuery = '';
@@ -261,53 +231,12 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
     var grade = (administrator['grade'] ?? _grades.first.id).toString();
     if (!_grades.any((item) => item.id == grade)) grade = _grades.first.id;
     var isActive = administrator['isActive'] != false;
-    final currentGroup = administrator['meetingGroup'];
-    var groupId = currentGroup is Map<String, dynamic>
-        ? (currentGroup['id'] ?? '').toString()
-        : '';
-    var groupOptions = <Map<String, dynamic>>[];
-    var groupsLoading = false;
-    if (!globalRole) {
-      try {
-        groupOptions = await ApiService.getAdminMeetingGroups(
-          grade,
-          includeInactive: false,
-        );
-        if (!groupOptions.any((group) => group['id'] == groupId)) groupId = '';
-      } catch (_) {
-        groupOptions = [];
-      }
-    }
     if (!mounted) return;
 
     final updates = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
-          Future<void> loadGroups(String selectedGrade) async {
-            setDialogState(() {
-              groupsLoading = true;
-              groupId = '';
-            });
-            try {
-              final rows = await ApiService.getAdminMeetingGroups(
-                selectedGrade,
-                includeInactive: false,
-              );
-              if (dialogContext.mounted) {
-                setDialogState(() => groupOptions = rows);
-              }
-            } catch (_) {
-              if (dialogContext.mounted) {
-                setDialogState(() => groupOptions = []);
-              }
-            } finally {
-              if (dialogContext.mounted) {
-                setDialogState(() => groupsLoading = false);
-              }
-            }
-          }
-
           return AlertDialog(
             scrollable: true,
             title: const Text('تعديل صلاحيات المسؤول'),
@@ -337,7 +266,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                         ? null
                         : (value) {
                             setDialogState(() => globalRole = value == 'admin');
-                            if (value == 'stage') unawaited(loadGroups(grade));
                           },
                   ),
                   if (!globalRole) ...[
@@ -360,43 +288,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                       onChanged: (value) {
                         if (value == null) return;
                         setDialogState(() => grade = value);
-                        unawaited(loadGroups(value));
                       },
-                    ),
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey('group-$grade-$groupId'),
-                      initialValue: groupId,
-                      decoration: InputDecoration(
-                        labelText: 'المجموعة',
-                        helperText: groupsLoading
-                            ? 'جارٍ تحميل الاجتماعات…'
-                            : null,
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('كل اجتماعات المرحلة'),
-                        ),
-                        ...groupOptions
-                            .where(
-                              (group) =>
-                                  (group['id']?.toString() ?? '').isNotEmpty,
-                            )
-                            .map(
-                              (group) => DropdownMenuItem(
-                                value: group['id']?.toString() ?? '',
-                                child: Text(
-                                  group['name']?.toString() ?? '',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                      ],
-                      onChanged: groupsLoading
-                          ? null
-                          : (value) =>
-                                setDialogState(() => groupId = value ?? ''),
                     ),
                   ],
                   const SizedBox(height: 8),
@@ -429,7 +321,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                     : () => Navigator.pop(dialogContext, {
                         'role': globalRole ? 'admin' : _roleForGrade(grade),
                         if (!globalRole) 'grade': grade,
-                        'meetingGroup': globalRole ? '' : groupId,
                         'isActive': isActive,
                       }),
                 child: const Text('حفظ التغييرات'),
@@ -458,7 +349,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
         scrollable: true,
         title: const Text('حذف المسؤول'),
         content: Text(
-          'سيُحذف حساب «${administrator['name'] ?? ''}» من قاعدة البيانات. ستُنقل سجلاته الإدارية إلى حسابك، وستعود حسابات الطلاب المعيّنة إليه إلى قائمة غير المعيّنين. لا يمكن التراجع.',
+          'سيُحذف حساب «${administrator['name'] ?? ''}» من قاعدة البيانات. ستُنقل سجلاته الإدارية إلى حسابك، وسيبقى طلاب المرحلة نشطين مع نقل السجلات الإدارية إلى حسابك. لا يمكن التراجع.',
         ),
         actions: [
           TextButton(
@@ -491,15 +382,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final alreadyAssigned = _administrators.any(
-      (administrator) =>
-          administrator['role'] != 'admin' &&
-          administrator['grade'] == _grade &&
-          administrator['isActive'] != false,
-    );
-    final activeGroups = _groups
-        .where((group) => group['isActive'] != false)
-        .toList();
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -515,7 +397,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
         ),
         body: SafeArea(
           top: false,
-          child: _loading && _groups.isEmpty
+          child: _loading && _administrators.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : RefreshIndicator(
                 onRefresh: _load,
@@ -567,16 +449,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                 const Text(
                                   'اختر المرحلة التي سيُسند إليها الحساب، وستُحدد صلاحية مسؤول المرحلة تلقائياً حسب المرحلة المختارة.',
                                 ),
-                                if (alreadyAssigned)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      'يوجد مسؤول نشط لهذه المرحلة بالفعل. أوقف الحساب الحالي قبل تعيين مسؤول جديد.',
-                                      style: TextStyle(
-                                        color: AppTheme.textSecondary(context),
-                                      ),
-                                    ),
-                                  ),
                                 const SizedBox(height: 12),
                                 DropdownButtonFormField<String>(
                                   key: ValueKey('create-stage-$_grade'),
@@ -606,7 +478,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                     if (value == null) return;
                                     setState(() {
                                       _grade = value;
-                                      _newAdminGroup = '';
                                     });
                                     unawaited(_load());
                                   },
@@ -683,7 +554,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                           candidate['name']?.toString() ?? '',
                                         ),
                                         subtitle: Text(
-                                          '${candidate['role'] == 'parent' ? 'ولي أمر' : 'مخدوم'} · ${candidate['phone'] ?? ''}${candidate['isActive'] == false ? ' · حساب معطل' : ''}',
+                                          'مخدوم · ${candidate['phone'] ?? ''}${candidate['isActive'] == false ? ' · حساب معطل' : ''}',
                                         ),
                                         trailing: Text(
                                           candidate['username']?.toString() ??
@@ -797,38 +668,6 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                         : null,
                                   ),
                                 ],
-                                if (activeGroups.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  DropdownButtonFormField<String>(
-                                    key: ValueKey(
-                                      'new-admin-group-$_grade-$_newAdminGroup',
-                                    ),
-                                    initialValue: _newAdminGroup,
-                                    decoration: const InputDecoration(
-                                      labelText: 'المجموعة (اختياري)',
-                                    ),
-                                    items: [
-                                      const DropdownMenuItem(
-                                        value: '',
-                                        child: Text('كل اجتماعات المرحلة'),
-                                      ),
-                                      ...activeGroups
-                                          .where((group) => (group['id']?.toString() ?? '').isNotEmpty)
-                                          .map(
-                                            (group) => DropdownMenuItem(
-                                              value: group['id']!.toString(),
-                                              child: Text(
-                                                group['name']?.toString() ?? '',
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ),
-                                    ],
-                                    onChanged: (value) => setState(
-                                      () => _newAdminGroup = value ?? '',
-                                    ),
-                                  ),
-                                ],
                                 const SizedBox(height: 14),
                                 if (_grade == 'primary')
                                   Padding(
@@ -842,9 +681,7 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                                   ),
                                 FilledButton.icon(
                                   onPressed:
-                                      _saving ||
-                                          _grade == 'primary' ||
-                                          alreadyAssigned
+                                      _saving || _grade == 'primary'
                                       ? null
                                       : _createAdministrator,
                                   icon: _saving
@@ -881,16 +718,12 @@ class _AdminAccessScreenState extends State<AdminAccessScreen> {
                               if (_administrators.isEmpty)
                                 const Text('لا توجد حسابات مسؤولين.'),
                               ..._administrators.map((administrator) {
-                                final group = administrator['meetingGroup'];
                                 final details =
                                     [
                                           _gradeLabel(
                                             (administrator['grade'] ?? '')
                                                 .toString(),
                                           ),
-                                          if (group is Map<String, dynamic> &&
-                                              group['name'] != null)
-                                            group['name'].toString(),
                                           administrator['isActive'] == false
                                               ? 'موقوف'
                                               : 'نشط',

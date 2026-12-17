@@ -33,7 +33,7 @@ export default function Trips({ showToast }) {
   const [editStudentQuery, setEditStudentQuery] = useState('');
   const [editSaving, setEditSaving] = useState(false);
   const [file, setFile] = useState(null);
-  const [audience, setAudience] = useState({ grade: '', meetingGroup: '' });
+  const [audience, setAudience] = useState({ grade: '' });
   const [paymentDrafts, setPaymentDrafts] = useState({});
   const [savingPaymentId, setSavingPaymentId] = useState('');
   const [deletingRegistrationId, setDeletingRegistrationId] = useState('');
@@ -89,14 +89,14 @@ export default function Trips({ showToast }) {
       const mediaUrl = file ? await uploadMediaFile(file) : '';
       const mediaKind = file
         ? file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'image'
-        : 'link';
+        : undefined;
       await api.createPost({
         type: 'trip', title: title.trim(), body: body.trim(), feeAmount: Number(feeAmount || 0),
         eventAt: eventAt ? new Date(`${eventAt}T12:00:00`).toISOString() : undefined,
-        mediaUrl, mediaKind,
+        ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
         assignToGroup,
         studentIds: assignToGroup ? [] : selectedStudents,
-        ...audience,
+        grade: audience.grade,
       });
       setTitle('');
       setBody('');
@@ -105,7 +105,7 @@ export default function Trips({ showToast }) {
       setFile(null);
       setAssignToGroup(true);
       setSelectedStudents([]);
-      setAudience({ grade: '', meetingGroup: '' });
+      setAudience({ grade: '' });
       setStudentQuery('');
       await load();
       showToast('تم نشر الرحلة');
@@ -238,7 +238,6 @@ export default function Trips({ showToast }) {
       assignToGroup: trip.assignToGroup !== false,
       published: trip.published !== false,
       grade: trip.grade || '',
-      meetingGroup: String(trip.meetingGroup?._id || trip.meetingGroup || ''),
       studentIds: Array.isArray(trip.assignedStudents) ? trip.assignedStudents.map((id) => String(id?._id || id)) : [],
     });
     setEditFile(null);
@@ -270,10 +269,8 @@ export default function Trips({ showToast }) {
         ...(mediaUrl ? { mediaUrl, mediaKind } : {}),
       };
       const originalGrade = originalTrip?.grade || '';
-      const originalMeetingGroup = String(originalTrip?.meetingGroup?._id || originalTrip?.meetingGroup || '');
-      if (editDraft.grade !== originalGrade || editDraft.meetingGroup !== originalMeetingGroup || (editAudienceNeedsReview && editAudienceReviewed)) {
+      if (editDraft.grade !== originalGrade || (editAudienceNeedsReview && editAudienceReviewed)) {
         tripPayload.grade = editDraft.grade;
-        tripPayload.meetingGroup = editDraft.meetingGroup;
       }
       await api.updatePost(editingTripId, tripPayload);
       setEditingTripId('');
@@ -322,7 +319,7 @@ export default function Trips({ showToast }) {
       {error && <p role="alert" className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-3 text-sm text-rose-200">{error}</p>}
 
       {isAdmin && <form onSubmit={createTrip} className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6">
-        <GradeScopeFields user={user} grade={audience.grade} meetingGroup={audience.meetingGroup} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix="trip-audience" />
+        <GradeScopeFields user={user} grade={audience.grade} onChange={(key, value) => setAudience((current) => ({ ...current, [key]: value }))} idPrefix="trip-audience" />
         <h2 className="font-bold text-amber-300">إضافة رحلة</h2>
         <label className="block text-sm text-slate-300">اسم الرحلة
           <input required maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="اسم الرحلة" className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 text-sm text-white focus:border-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 focus:ring-2 focus:ring-amber-400/30" />
@@ -388,10 +385,10 @@ export default function Trips({ showToast }) {
               </div>}
             </div>
             {isAdmin && editingTripId === trip._id && editDraft && <form onSubmit={saveTrip} className="mt-5 space-y-4 border-t border-slate-800 pt-5">
-              <GradeScopeFields user={user} grade={editDraft.grade} meetingGroup={editDraft.meetingGroup} onChange={(key, value) => setEditDraft((current) => ({ ...current, [key]: value, ...(key === 'grade' ? { meetingGroup: '' } : {}) }))} idPrefix={`trip-edit-${trip._id}`} />
+              <GradeScopeFields user={user} grade={editDraft.grade} onChange={(key, value) => setEditDraft((current) => ({ ...current, [key]: value }))} idPrefix={`trip-edit-${trip._id}`} />
               {editAudienceNeedsReview && <label className="flex min-h-11 items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm leading-6 text-amber-100">
                 <input type="checkbox" checked={editAudienceReviewed} onChange={(event) => setEditAudienceReviewed(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-amber-400" />
-                <span>هذه رحلة قديمة بلا نطاق مرحلة محفوظ. راجع المرحلة والاجتماع أعلاه، ثم أكد النطاق قبل حفظها. اختيار كل المراحل يجعلها مشتركة.</span>
+                <span>هذه رحلة قديمة بلا نطاق مرحلة محفوظ. راجع المرحلة أعلاه، ثم أكد النطاق قبل حفظها. اختيار كل المراحل يجعلها مشتركة.</span>
               </label>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-sm text-slate-300">اسم الرحلة
@@ -435,7 +432,7 @@ export default function Trips({ showToast }) {
       </section>
 
       {registrations.length > 0 && <section className="space-y-3">
-        <h2 className="font-bold text-white">{isAdmin ? 'طلبات الطلاب والتحصيل' : user?.role === 'parent' ? 'تسجيلات الأبناء' : 'تسجيلاتك في الرحلات'}</h2>
+        <h2 className="font-bold text-white">{isAdmin ? 'طلبات الطلاب والتحصيل' : 'تسجيلاتك في الرحلات'}</h2>
         {registrations.map((registration) => {
           const studentName = registration.student?.name || 'الطالب';
           const due = Number(registration.amountDue || 0);

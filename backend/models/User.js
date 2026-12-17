@@ -29,7 +29,6 @@ const userSchema = new mongoose.Schema({
     country: { type: String, trim: true, maxlength: 100, default: null },
     governorate: { type: String, trim: true, maxlength: 100, default: null },
     city: { type: String, trim: true, maxlength: 100, default: null },
-    meetingGroup: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetingGroup', default: null, index: true },
     fatherName: { type: String, trim: true, maxlength: 120 },
     confessionFather: { type: String, trim: true, maxlength: 160 },
     guardianPhone: { type: String, trim: true, maxlength: 20 },
@@ -72,7 +71,6 @@ const userSchema = new mongoose.Schema({
     pushFids: { type: [String], default: [], select: false },
     rejectedAt: { type: Date, default: null },
     rejectedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    parentApprovedStudentIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     password: {
         type: String,
         required: true,
@@ -80,7 +78,7 @@ const userSchema = new mongoose.Schema({
     },
     role: {
         type: String,
-        enum: ['student', 'parent', 'admin', ...gradeAdminRoles],
+        enum: ['student', 'admin', ...gradeAdminRoles],
         default: 'student',
     },
 }, {
@@ -89,22 +87,13 @@ const userSchema = new mongoose.Schema({
 
 userSchema.index({ role: 1, assignedAdmin: 1 });
 userSchema.index({ role: 1, assignedAdmin: 1, grade: 1, createdAt: -1 });
-userSchema.index({ role: 1, grade: 1, meetingGroup: 1 });
+userSchema.index({ role: 1, grade: 1 });
 userSchema.index({ guardianPhone: 1 });
 userSchema.index({ pushTokens: 1 });
 userSchema.index({ pushFids: 1 });
-userSchema.index({ parentApprovedStudentIds: 1 });
 userSchema.index(
     { isActive: 1, 'notificationPreferences.verseUpdates': 1 },
     { partialFilterExpression: { 'pushTokens.0': { $exists: true } } },
-);
-userSchema.index(
-    { grade: 1 },
-    {
-        unique: true,
-        name: 'one_active_admin_per_grade',
-        partialFilterExpression: { isActive: true, role: { $in: gradeAdminRoles } },
-    },
 );
 userSchema.pre(['findOneAndUpdate', 'updateOne'], function syncNationalIdLast4() {
     const update = this.getUpdate();

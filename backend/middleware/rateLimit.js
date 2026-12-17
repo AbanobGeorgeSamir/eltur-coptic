@@ -33,7 +33,6 @@ const incrementDistributedBucket = async (name, key, now, windowMs) => {
         ).lean();
         return { count: entry.count, resetAt: start + windowMs };
     } catch (error) {
-
         if (error?.code !== 11000) throw error;
         const entry = await RateLimitBucket.findOneAndUpdate(
             { _id: bucketKey },
@@ -119,24 +118,23 @@ const apiRateLimit = createRateLimiter({
 
 const loginRateLimit = createRateLimiter({
     name: 'login-ip',
-    limit: 10,
+    limit: 40,
     windowMs: 15 * 60_000,
-    message: 'محاولات تسجيل الدخول كثيرة. انتظر قليلاً ثم حاول مجدداً.',
+    message: 'محاولات تسجيل الدخول كثيرة من هذا الجهاز. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const loginAccountLimiter = createRateLimiter({
     name: 'login-account',
-    limit: 15,
+    limit: 10,
     windowMs: 15 * 60_000,
     keyFor: (req) => {
         const rawIdentifier = typeof req.body?.name === 'string'
             ? req.body.name
             : (typeof req.body?.username === 'string' ? req.body.username : '');
         const identifier = rawIdentifier.trim().replace(/\s+/g, ' ').toLowerCase();
-        const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
-        return `account:${crypto.createHmac('sha256', getRateLimitSecret()).update(`${clientIp}:${identifier}`).digest('hex')}`;
+        return `account:${crypto.createHmac('sha256', getRateLimitSecret()).update(identifier).digest('hex')}`;
     },
-    message: 'Too many login attempts for this account. Wait a while and try again.',
+    message: 'محاولات تسجيل الدخول كثيرة لهذا الحساب. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const sensitiveAuthRateLimit = createRateLimiter({
@@ -144,7 +142,7 @@ const sensitiveAuthRateLimit = createRateLimiter({
     limit: 10,
     windowMs: 15 * 60_000,
     keyFor: (req) => `auth-action:${req.user?._id || req.ip || 'unknown'}`,
-    message: 'Too many password verification attempts. Wait a while and try again.',
+    message: 'محاولات التحقق من كلمة المرور كثيرة. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const loginAccountRateLimit = (req, res, next) => {
@@ -152,13 +150,13 @@ const loginAccountRateLimit = (req, res, next) => {
     const rawUsername = req.body?.username;
     if ((rawName !== undefined && typeof rawName !== 'string')
         || (rawUsername !== undefined && typeof rawUsername !== 'string')) {
-        return res.status(422).json({ message: 'A valid login name and password are required.' });
+        return res.status(422).json({ message: 'يرجى إدخال اسم الدخول وكلمة المرور بشكل صحيح.' });
     }
     const normalizedIdentifier = (typeof rawName === 'string' && rawName.trim())
         || (typeof rawUsername === 'string' && rawUsername.trim())
         || '';
     if (!normalizedIdentifier) {
-        return res.status(422).json({ message: 'A valid login name and password are required.' });
+        return res.status(422).json({ message: 'يرجى إدخال اسم الدخول وكلمة المرور بشكل صحيح.' });
     }
     return loginAccountLimiter(req, res, next);
 };
@@ -175,7 +173,7 @@ const mediaUploadRateLimit = createRateLimiter({
     limit: 8,
     windowMs: 10 * 60_000,
     keyFor: (req) => `media:${req.user?._id || req.ip || req.socket?.remoteAddress || 'unknown'}`,
-    message: 'Too many uploads. Wait a while and try again.',
+    message: 'تم تجاوز الحد المسموح لرفع الملفات. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const bulkWriteRateLimit = createRateLimiter({
@@ -183,7 +181,7 @@ const bulkWriteRateLimit = createRateLimiter({
     limit: 30,
     windowMs: 60_000,
     keyFor: (req) => `bulk:${req.user?._id || req.ip || req.socket?.remoteAddress || 'unknown'}`,
-    message: 'Too many bulk updates. Wait a while and try again.',
+    message: 'تحديثات جماعية كثيرة. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const adminSearchRateLimit = createRateLimiter({
@@ -191,7 +189,7 @@ const adminSearchRateLimit = createRateLimiter({
     limit: 30,
     windowMs: 60_000,
     keyFor: (req) => `admin-search:${req.user?._id || req.ip || 'unknown'}`,
-    message: 'Too many search requests. Wait a moment and try again.',
+    message: 'طلبات بحث كثيرة. انتظر لحظة ثم حاول مجدداً.',
 });
 
 const mediaReadRateLimit = createRateLimiter({
@@ -199,7 +197,7 @@ const mediaReadRateLimit = createRateLimiter({
     limit: 60,
     windowMs: 60_000,
     keyFor: (req) => `media-read:${req.user?._id || req.ip || 'unknown'}`,
-    message: 'Too many media requests. Wait a moment and try again.',
+    message: 'طلبات ملفات كثيرة. انتظر لحظة ثم حاول مجدداً.',
 });
 
 const broadcastWriteRateLimit = createRateLimiter({
@@ -207,7 +205,7 @@ const broadcastWriteRateLimit = createRateLimiter({
     limit: 10,
     windowMs: 15 * 60_000,
     keyFor: (req) => `broadcast:${req.user?._id || req.ip || 'unknown'}`,
-    message: 'Too many broadcast updates. Wait a while and try again.',
+    message: 'تم تجاوز حد تحديثات البث العام. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 const pushTokenRateLimit = createRateLimiter({
@@ -215,7 +213,7 @@ const pushTokenRateLimit = createRateLimiter({
     limit: 10,
     windowMs: 15 * 60_000,
     keyFor: (req) => `push-token:${req.user?._id || req.ip || 'unknown'}`,
-    message: 'Too many notification token updates. Wait a while and try again.',
+    message: 'طلبات تحديث الإشعارات كثيرة. انتظر قليلاً ثم حاول مجدداً.',
 });
 
 module.exports = {

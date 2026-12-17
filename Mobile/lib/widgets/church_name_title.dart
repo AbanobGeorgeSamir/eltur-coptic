@@ -9,6 +9,7 @@ class ChurchNameTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       label: value,
+      excludeSemantics: true,
       child: const Text(
         value,
         maxLines: 2,

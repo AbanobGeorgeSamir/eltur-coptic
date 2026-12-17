@@ -123,10 +123,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _fatherNameController.text = nameParts.length > 1 ? nameParts[1] : '';
     }
     if (!_usernameManuallyEdited) {
-      _usernameController.text =
-          nameParts.isNotEmpty && nameParts.first.isNotEmpty
-          ? nameParts.first
-          : '';
+      final nonEmpty = nameParts.where((part) => part.isNotEmpty).take(2).toList();
+      _usernameController.text = nonEmpty.join('_');
     }
   }
 
@@ -298,8 +296,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
-                      validator: (v) =>
-                          v == null || v.trim().isEmpty ? 'مطلوب' : null,
+                      validator: (v) {
+                        final trimmed = v?.trim() ?? '';
+                        if (trimmed.isEmpty) return 'مطلوب';
+                        if (RegExp(r'\s').hasMatch(trimmed)) {
+                          return 'اسم المستخدم لا يجب أن يحتوي على مسافات';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -690,10 +694,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
-                      validator: (value) =>
-                          RegExp(r'^\d{14}$').hasMatch(value?.trim() ?? '')
-                          ? null
-                          : 'أدخل الرقم القومي المكوّن من 14 رقماً',
+                      validator: (value) {
+                        final trimmed = value?.trim() ?? '';
+                        if (!RegExp(r'^\d{14}$').hasMatch(trimmed)) {
+                          return 'أدخل الرقم القومي المكوّن من 14 رقماً';
+                        }
+                        if (_birthDateFromNationalId(trimmed) == null) {
+                          return 'الرقم القومي غير صالح أو تاريخ الميلاد بداخله غير صحيح';
+                        }
+                        return null;
+                      },
                     ),
                   ],
                 ),

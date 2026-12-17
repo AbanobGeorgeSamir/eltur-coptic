@@ -8,7 +8,6 @@ const taskSchema = new mongoose.Schema({
     admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     audienceMode: { type: String, enum: ['shared', 'grade'] },
     grade: { type: String, enum: [...gradeIds], default: null },
-    meetingGroup: { type: mongoose.Schema.Types.ObjectId, ref: 'MeetingGroup', default: null, index: true },
     assignToGroup: { type: Boolean, default: false },
     completions: [{
         student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -21,8 +20,8 @@ const taskSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 taskSchema.index({ admin: 1, assignToGroup: 1, createdAt: -1 });
-taskSchema.index({ grade: 1, meetingGroup: 1, assignToGroup: 1, createdAt: -1 });
-taskSchema.index({ audienceMode: 1, grade: 1, meetingGroup: 1, assignToGroup: 1, createdAt: -1 });
+taskSchema.index({ grade: 1, assignToGroup: 1, createdAt: -1 });
+taskSchema.index({ audienceMode: 1, grade: 1, assignToGroup: 1, createdAt: -1 });
 taskSchema.index({ assignToGroup: 1, 'completions.student': 1 });
 
 taskSchema.index({ student: 1, createdAt: -1 });

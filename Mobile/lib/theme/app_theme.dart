@@ -106,7 +106,7 @@ class AppTheme {
     );
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: borderColor),
+      borderSide: const BorderSide(color: Color(0xFF8C8270)),
     );
 
     return ThemeData(

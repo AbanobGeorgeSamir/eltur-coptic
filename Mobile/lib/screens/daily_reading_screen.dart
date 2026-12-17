@@ -18,8 +18,18 @@ class DailyReadingScreen extends StatefulWidget {
 }
 
 class _DailyReadingScreenState extends State<DailyReadingScreen> {
+  static const _grades = <({String id, String label})>[
+    (id: 'primary_1_3', label: 'المرحلة الابتدائية الأولى'),
+    (id: 'primary_4_6', label: 'المرحلة الابتدائية الثانية'),
+    (id: 'preparatory', label: 'المرحلة الإعدادية'),
+    (id: 'secondary', label: 'المرحلة الثانوية'),
+    (id: 'university', label: 'المرحلة الجامعية'),
+    (id: 'expatriates', label: 'مرحلة المغتربين'),
+  ];
+
   final _formKey = GlobalKey<FormState>();
   final _textController = TextEditingController();
+  String _selectedGrade = '';
   String _bookId = 'Matt';
   String _testament = 'NT';
   int _chapterNumber = 1;
@@ -29,7 +39,16 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
   Map<String, dynamic>? _bookData;
   bool _loading = true;
   bool _saving = false;
+  bool _clearing = false;
   String? _error;
+
+  String get _selectedGradeLabel {
+    if (_selectedGrade.isEmpty) return 'كل المراحل';
+    for (final item in _grades) {
+      if (item.id == _selectedGrade) return item.label;
+    }
+    return _selectedGrade;
+  }
 
   @override
   void initState() {
@@ -78,14 +97,48 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
         .join('\n');
   }
 
+  Future<void> _clearGradeOverride() async {
+    if (_selectedGrade.isEmpty || _clearing) return;
+    setState(() {
+      _clearing = true;
+      _error = null;
+    });
+    try {
+      await ApiService.deleteDailyReading(grade: _selectedGrade);
+      await _loadSavedReading();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'تم إلغاء تخصيص $_selectedGradeLabel والعودة للقراءة العامة.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _clearing = false);
+    }
+  }
+
   Future<Map<String, dynamic>> _readBook(String bookId) async {
     final text = await rootBundle.loadString('resources/bible/$bookId.json');
     return Map<String, dynamic>.from(jsonDecode(text) as Map<String, dynamic>);
   }
 
   Future<void> _loadSavedReading() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
-      final saved = await ApiService.getDailyReading();
+      final saved = await ApiService.getDailyReading(grade: _selectedGrade);
       final bookId = saved?['bookId']?.toString() ?? 'Matt';
       final data = await _readBook(bookId);
       final chapters = (data['chapters'] as List<dynamic>? ?? const [])
@@ -259,6 +312,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
     });
     try {
       await ApiService.updateDailyReading(
+        grade: _selectedGrade,
         bookId: _book.id,
         bookName: _book.name,
         chapter: _chapterNumber,
@@ -269,7 +323,13 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم نشر القراءة اليومية للمستخدمين.')),
+        SnackBar(
+          content: Text(
+            _selectedGrade.isEmpty
+                ? 'تم نشر القراءة اليومية لجميع المراحل.'
+                : 'تم نشر القراءة اليومية لـ $_selectedGradeLabel.',
+          ),
+        ),
       );
     } catch (error) {
       if (mounted) {
@@ -337,10 +397,39 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    'اختر السفر والإصحاح كاملًا أو جزءًا منه. يمكنك أيضًا اختصار نص آية قبل النشر، وستظهر القراءة للمستخدمين على الهاتف والويب.',
+                    'اختر المرحلة المستهدفة (كل المراحل أو مرحلة محددة) ثم السفر والإصحاح قبل النشر على الهاتف والويب.',
                     style: TextStyle(color: AppTheme.textSecondary(context), height: 1.6),
                   ),
                   const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: ValueKey('reading-grade-$_selectedGrade'),
+                    initialValue: _selectedGrade,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'المرحلة المستهدفة',
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: '',
+                        child: Text('كل المراحل (للجميع)'),
+                      ),
+                      ..._grades.map(
+                        (item) => DropdownMenuItem(
+                          value: item.id,
+                          child: Text(item.label),
+                        ),
+                      ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            final next = value ?? '';
+                            if (next == _selectedGrade) return;
+                            setState(() => _selectedGrade = next);
+                            unawaited(_loadSavedReading());
+                          },
+                  ),
+                  const SizedBox(height: 14),
                   SegmentedButton<String>(
                     showSelectedIcon: false,
                     segments: const [
@@ -486,7 +575,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                     maxLength: 20000,
                     maxLines: 8,
                     decoration: const InputDecoration(
-                      labelText: 'النص المنشور — يمكنك اختصار جزء من الآية',
+                      labelText: 'النص المنشور (يمكنك اختصار جزء من الآية)',
                       alignLabelWithHint: true,
                     ),
                     enabled: !_saving,
@@ -513,8 +602,30 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.publish),
-                    label: Text(_saving ? 'جارٍ النشر…' : 'حفظ ونشر القراءة'),
+                    label: Text(
+                      _saving
+                          ? 'جارٍ النشر…'
+                          : 'حفظ ونشر القراءة ($_selectedGradeLabel)',
+                    ),
                   ),
+                  if (_selectedGrade.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: _saving || _clearing ? null : _clearGradeOverride,
+                      icon: _clearing
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.restore),
+                      label: Text(
+                        _clearing
+                            ? 'جارٍ إلغاء التخصيص…'
+                            : 'إلغاء تخصيص المرحلة والعودة للعام',
+                      ),
+                    ),
+                  ],
                   ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _textController,
                     builder: (context, value, _) {
@@ -533,7 +644,7 @@ class _DailyReadingScreenState extends State<DailyReadingScreen> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Text(
-                                  'معاينة القراءة اليومية',
+                                  'معاينة القراءة اليومية ($_selectedGradeLabel)',
                                   style: TextStyle(
                                     color: Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.bold,

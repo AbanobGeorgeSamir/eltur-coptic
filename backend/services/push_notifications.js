@@ -85,12 +85,21 @@ async function sendFeaturedVerseUpdate(verse) {
     const messaging = getMessagingClient();
     if (!messaging) return { sent: 0, configured: false };
 
-    const tokenSet = new Set();
-    const cursor = User.find({
+    const userQuery = {
         isActive: { $ne: false },
         'notificationPreferences.verseUpdates': { $ne: false },
         'pushTokens.0': { $exists: true },
-    }).select('+pushTokens').lean().cursor();
+    };
+
+    if (verse.grade) {
+        userQuery.$or = [
+            { role: 'admin' },
+            { grade: verse.grade },
+        ];
+    }
+
+    const tokenSet = new Set();
+    const cursor = User.find(userQuery).select('+pushTokens').lean().cursor();
 
     for await (const user of cursor) {
         for (const token of user.pushTokens || []) {
@@ -113,6 +122,7 @@ async function sendFeaturedVerseUpdate(verse) {
         data: {
             type: 'featured_verse_updated',
             reference,
+            ...(verse.grade ? { grade: String(verse.grade) } : {}),
             deepLink: 'eltorcoptic://featured-verse',
         },
         android: {

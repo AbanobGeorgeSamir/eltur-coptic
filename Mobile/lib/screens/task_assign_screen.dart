@@ -25,7 +25,6 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
   DateTime? _dueDate;
   bool _assignToGroup = true;
   String _audienceGrade = '';
-  String _audienceMeetingGroup = '';
   bool _loadingStudents = true;
   bool _saving = false;
   String? _studentsError;
@@ -104,7 +103,6 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
       'assignToGroup': _assignToGroup,
       'studentIds': _assignToGroup ? <String>[] : _selectedStudentIds.toList(),
       'grade': _audienceGrade,
-      'meetingGroup': _audienceMeetingGroup,
       if (_dueDate != null) 'dueAt': _formatDueDate(_dueDate!),
     };
 
@@ -137,7 +135,14 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
   @override
   Widget build(BuildContext context) {
     final search = _studentSearchController.text.trim().toLowerCase();
-    final visibleStudents = _students.where((student) {
+    final isGlobalAdmin = AuthService.currentUser?.role == 'admin';
+    final scopedStudents = _students.where((student) {
+      if (_audienceGrade.isNotEmpty && student.grade != _audienceGrade) {
+        return false;
+      }
+      return true;
+    }).toList();
+    final visibleStudents = scopedStudents.where((student) {
       final name = '${student.name} ${student.fullNameArabic}'.toLowerCase();
       return search.isEmpty || name.contains(search);
     }).toList();
@@ -187,14 +192,20 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
                 GradeScopeFields(
                   user: AuthService.currentUser,
                   grade: _audienceGrade,
-                  meetingGroup: _audienceMeetingGroup,
                   onChanged: (key, value) => setState(() {
                     if (key == 'grade') {
                       _audienceGrade = value;
-                      _audienceMeetingGroup = '';
-                    } else {
-                      _audienceMeetingGroup = value;
                     }
+                    _selectedStudentIds.removeWhere((id) {
+                      final match = _students.where((s) => s.id == id);
+                      if (match.isEmpty) return true;
+                      final student = match.first;
+                      if (_audienceGrade.isNotEmpty &&
+                          student.grade != _audienceGrade) {
+                        return true;
+                      }
+                      return false;
+                    });
                   }),
                 ),
                 const SizedBox(height: 12),
@@ -237,9 +248,19 @@ class _TaskAssignScreenState extends State<TaskAssignScreen> {
                       _assignToGroup = value;
                       _selectedStudentIds.clear();
                     }),
-                    title: const Text('إسناد المهمة للمجموعة كلها'),
-                    subtitle: const Text(
-                      'ستظهر المهمة للطلاب الذين ينضمون للمجموعة لاحقًا.',
+                    title: Text(
+                      isGlobalAdmin
+                          ? (_audienceGrade.isEmpty
+                              ? 'إسناد المهمة لكل المراحل'
+                              : 'إسناد المهمة للمرحلة المختارة بالكامل')
+                          : 'إسناد المهمة للمجموعة كلها',
+                    ),
+                    subtitle: Text(
+                      isGlobalAdmin
+                          ? (_audienceGrade.isEmpty
+                              ? 'ستظهر المهمة لجميع الطلاب في كل المراحل بما فيهم المنضمون لاحقًا.'
+                              : 'ستظهر المهمة لكل طلاب المرحلة المختارة بما فيهم المنضمون لاحقًا.')
+                          : 'ستظهر المهمة للطلاب الذين ينضمون للمجموعة لاحقًا.',
                     ),
                     activeThumbColor: Theme.of(context).colorScheme.primary,
                   ),

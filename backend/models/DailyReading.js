@@ -1,7 +1,9 @@
 const mongoose = require('mongoose');
+const { grades } = require('../config/grades');
 
 const dailyReadingSchema = new mongoose.Schema({
     key: { type: String, default: 'global', unique: true, immutable: true },
+    grade: { type: String, enum: [...grades.map((grade) => grade.id), null], default: null },
     bookId: { type: String, required: true, trim: true, maxlength: 12 },
     bookName: { type: String, required: true, trim: true, maxlength: 100 },
     chapter: { type: Number, required: true, min: 1, max: 200 },

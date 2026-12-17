@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -26,13 +25,11 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _bodyController = TextEditingController();
-  final _mediaUrlController = TextEditingController();
   final _eventAtController = TextEditingController();
   final _feeController = TextEditingController();
 
   String _type = 'newsletter';
   String _mediaKind = 'image';
-  String _imageSource = 'link';
   XFile? _pickedImage;
   Uint8List? _pickedImageBytes;
   PlatformFile? _pickedAttachment;
@@ -44,9 +41,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
   TimeOfDay? _liturgyStartTime;
   TimeOfDay? _liturgyEndTime;
   String _audienceGrade = '';
-  String _audienceMeetingGroup = '';
   String _originalAudienceGrade = '';
-  String _originalAudienceMeetingGroup = '';
   String _originalAudienceMode = '';
   bool _audienceReviewed = false;
   bool _isLoading = false;
@@ -58,8 +53,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
   bool _studentsLoading = false;
   String? _studentsError;
   String _studentQuery = '';
-  String _previewUrl = '';
-  Timer? _previewDebounce;
 
   bool get _isGallery => _type == 'gallery';
   bool get _isLiturgy => _type == 'liturgy';
@@ -82,7 +75,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         _pickedImageBytes = bytes;
         _pickedAttachment = null;
         _pickedAttachmentName = null;
-        _mediaUrlController.clear();
         _mediaKind = 'image';
       });
     } catch (error) {
@@ -102,8 +94,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
       _type = post.type;
       _titleController.text = post.title;
       _bodyController.text = post.body;
-      _mediaUrlController.text = post.mediaUrl;
-      _previewUrl = post.mediaUrl;
       _mediaKind = post.mediaKind;
       _feeController.text = post.feeAmount.toStringAsFixed(2);
       _eventAt = DateTime.tryParse(post.eventAt)?.toLocal();
@@ -135,9 +125,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
             (scheduleEnd == null ? null : TimeOfDay.fromDateTime(scheduleEnd));
       }
       _audienceGrade = post.grade;
-      _audienceMeetingGroup = post.meetingGroup;
       _originalAudienceGrade = post.grade;
-      _originalAudienceMeetingGroup = post.meetingGroup;
       _originalAudienceMode = post.audienceMode;
       _assignToGroup = post.assignToGroup;
       _published = post.published;
@@ -150,7 +138,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
     } else if (widget.initialType != null) {
       _type = widget.initialType!;
     }
-    if (_isLiturgy && !_isEditing) _mediaKind = 'link';
     if (_isTrip) unawaited(_loadStudents());
   }
 
@@ -182,10 +169,8 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
 
   @override
   void dispose() {
-    _previewDebounce?.cancel();
     _titleController.dispose();
     _bodyController.dispose();
-    _mediaUrlController.dispose();
     _eventAtController.dispose();
     _feeController.dispose();
     super.dispose();
@@ -273,7 +258,6 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         _pickedAttachment = file;
         _pickedAttachmentName = file.name;
         _mediaKind = file.extension?.toLowerCase() == 'pdf' ? 'pdf' : 'image';
-        _mediaUrlController.clear();
       });
     } catch (error) {
       if (!mounted) return;
@@ -390,8 +374,10 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
       'type': _type,
       'title': _titleController.text.trim(),
       'body': _bodyController.text.trim(),
-      'mediaUrl': _mediaUrlController.text.trim(),
-      'mediaKind': _mediaKind,
+      if (_isEditing && (widget.postToEdit?.mediaUrl.isNotEmpty ?? false)) ...{
+        'mediaUrl': widget.postToEdit!.mediaUrl,
+        'mediaKind': _mediaKind == 'pdf' ? 'pdf' : 'image',
+      },
       'published': _published,
       if (_isTrip && (_eventAt != null || _isEditing))
         'eventAt': _eventAt?.toUtc().toIso8601String(),
@@ -433,10 +419,8 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
       },
       if (!_isEditing ||
           _audienceGrade != _originalAudienceGrade ||
-          _audienceMeetingGroup != _originalAudienceMeetingGroup ||
           (_originalAudienceMode.isEmpty && _audienceReviewed)) ...{
         'grade': _audienceGrade,
-        'meetingGroup': _audienceMeetingGroup,
       },
       if (_isTrip)
         'feeAmount': double.tryParse(_feeController.text.trim()) ?? 0,
@@ -447,15 +431,17 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
 
     var routeClosed = false;
     try {
-      if (_isGallery && _imageSource == 'file') {
-        if (_pickedImage == null || _pickedImageBytes == null) {
+      if (_isGallery) {
+        if (!_isEditing && (_pickedImage == null || _pickedImageBytes == null)) {
           throw Exception('اختر صورة من الجهاز أولاً.');
         }
+        if (_pickedImage != null && _pickedImageBytes != null) {
         postData['mediaKind'] = 'image';
         postData['mediaUrl'] = await ApiService.uploadImage(
           bytes: _pickedImageBytes!,
           filename: _pickedImage!.name,
         );
+      }
       }
       if (!_isGallery && _pickedAttachment != null) {
         final attachment = _pickedAttachment!;
@@ -466,6 +452,7 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
         if (attachmentLength > _maxAttachmentBytes) {
           throw Exception('الحد الأقصى لحجم الملف هو 5 ميجابايت.');
         }
+        postData['mediaKind'] = _mediaKind == 'pdf' ? 'pdf' : 'image';
         postData['mediaUrl'] = await ApiService.uploadMediaStream(
           bytes: attachment.readAsByteStream(),
           contentLength: attachmentLength,
@@ -541,13 +528,9 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                         GradeScopeFields(
                           user: AuthService.currentUser,
                           grade: _audienceGrade,
-                          meetingGroup: _audienceMeetingGroup,
                           onChanged: (key, value) => setState(() {
                             if (key == 'grade') {
                               _audienceGrade = value;
-                              _audienceMeetingGroup = '';
-                            } else {
-                              _audienceMeetingGroup = value;
                             }
                           }),
                         ),
@@ -942,163 +925,55 @@ class _PostCreatorScreenState extends State<PostCreatorScreen> {
                 ],
                 if (_isGallery) ...[
                   const Text(
-                    'طريقة إضافة الصورة',
+                    'صورة المعرض (رفع مباشر من الجهاز)',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('من الجهاز'),
-                        selected: _imageSource == 'file',
-                        onSelected: (_) =>
-                            setState(() => _imageSource = 'file'),
-                      ),
-                      ChoiceChip(
-                        label: const Text('من رابط'),
-                        selected: _imageSource == 'link',
-                        onSelected: (_) =>
-                            setState(() => _imageSource = 'link'),
-                      ),
-                    ],
+                  OutlinedButton.icon(
+                    onPressed: _pickGalleryImage,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: Text(
+                      _pickedImage?.name ?? 'اختيار صورة من الجهاز',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  if (_imageSource == 'file') ...[
-                    OutlinedButton.icon(
-                      onPressed: _pickGalleryImage,
-                      icon: const Icon(Icons.add_photo_alternate_outlined),
-                      label: Text(
-                        _pickedImage?.name ?? 'اختيار صورة من الجهاز',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (_pickedImageBytes != null) ...[
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.memory(
-                          _pickedImageBytes!,
-                          height: 180,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                  ],
-                ],
-                if ((_isGallery && _imageSource == 'link') ||
-                    (!_isGallery && !_isLiturgy)) ...[
-                  if (!_isGallery) ...[
-                    OutlinedButton.icon(
-                      onPressed: _pickAttachment,
-                      icon: const Icon(Icons.attach_file),
-                      label: Text(
-                        _pickedAttachmentName ??
-                            'اختيار صورة أو PDF من الجهاز (حتى 5 ميجابايت)',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (_pickedAttachmentName != null)
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton.icon(
-                          onPressed: () => setState(() {
-                            _pickedAttachmentName = null;
-                            _pickedAttachment = null;
-                          }),
-                          icon: const Icon(Icons.close, size: 16),
-                          label: const Text('إزالة الملف المختار'),
-                        ),
-                      ),
-                  ],
-                  TextFormField(
-                    controller: _mediaUrlController,
-                    onChanged: (value) {
-                      if (_isGallery) {
-                        _previewDebounce?.cancel();
-                        _previewDebounce = Timer(
-                          const Duration(milliseconds: 500),
-                          () {
-                            if (mounted) {
-                              setState(() => _previewUrl = value.trim());
-                            }
-                          },
-                        );
-                      } else if (value.isNotEmpty &&
-                          (_pickedAttachment != null || _pickedImage != null)) {
-                        setState(() {
-                          _pickedAttachmentName = null;
-                          _pickedAttachment = null;
-                          _pickedImage = null;
-                          _pickedImageBytes = null;
-                        });
-                      }
-                    },
-                    keyboardType: TextInputType.url,
-                    decoration: InputDecoration(
-                      labelText: _isGallery
-                          ? 'رابط الصورة HTTPS *'
-                          : 'رابط HTTPS للمرفق (اختياري)',
-                      helperText: null,
-                      prefixIcon: Icon(
-                        Icons.image_outlined,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                    validator: (value) {
-                      final url = value?.trim() ?? '';
-                      if (url.isEmpty && !_isGallery) return null;
-                      final uri = Uri.tryParse(url);
-                      return uri == null ||
-                              uri.scheme != 'https' ||
-                              uri.host.isEmpty
-                          ? 'استخدم رابط HTTPS صالحاً.'
-                          : null;
-                    },
-                  ),
-                  if (!_isGallery) ...[
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      key: ValueKey('media-kind-$_type-$_mediaKind'),
-                      initialValue: _mediaKind,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'نوع المرفق',
-                      ),
-                      items: const [
-                        DropdownMenuItem(value: 'image', child: Text('صورة')),
-                        DropdownMenuItem(value: 'pdf', child: Text('ملف PDF')),
-                        DropdownMenuItem(
-                          value: 'link',
-                          child: Text('رابط آخر'),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => _mediaKind = value ?? 'image'),
-                    ),
-                  ],
-                  if (_isGallery &&
-                      _imageSource == 'link' &&
-                      _previewUrl.startsWith('https://')) ...[
-                    const SizedBox(height: 12),
+                  if (_pickedImageBytes != null) ...[
+                    const SizedBox(height: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: CachedNetworkImage(
-                        imageUrl: _previewUrl,
-                        httpHeaders: ApiService.mediaAuthHeaders(_previewUrl),
+                      child: Image.memory(
+                        _pickedImageBytes!,
                         height: 180,
                         fit: BoxFit.cover,
-                        placeholder: (_, _) => const SizedBox(
-                          height: 180,
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                        errorWidget: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ],
+                  const SizedBox(height: 12),
+                ],
+                if (!_isGallery && !_isLiturgy) ...[
+                  OutlinedButton.icon(
+                    onPressed: _pickAttachment,
+                    icon: const Icon(Icons.attach_file),
+                    label: Text(
+                      _pickedAttachmentName ??
+                          'اختيار صورة أو PDF من الجهاز (حتى 5 ميجابايت)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (_pickedAttachmentName != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() {
+                          _pickedAttachmentName = null;
+                          _pickedAttachment = null;
+                        }),
+                        icon: const Icon(Icons.close, size: 16),
+                        label: const Text('إزالة الملف المختار'),
+                      ),
+                    ),
                 ],
                 const SizedBox(height: 24),
                 _isLoading

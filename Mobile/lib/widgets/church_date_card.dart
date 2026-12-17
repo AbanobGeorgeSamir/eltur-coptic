@@ -82,6 +82,7 @@ class _ChurchDateCardState extends State<ChurchDateCard> {
     final coptic = _copticDate;
     return Semantics(
       label: 'التاريخ الميلادي $gregorian، والتاريخ القبطي $coptic',
+      excludeSemantics: true,
       child: Card(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

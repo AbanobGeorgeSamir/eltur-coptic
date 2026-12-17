@@ -296,7 +296,7 @@ test('POST /api/auth/parents/register does not enumerate guardian phones and log
             privacyAccepted: true,
         },
     });
-    assert.equal(parentReg.response.statusCode, 201);
+    assert.equal(parentReg.response.statusCode, 404);
 
     const nonStringLogin = await makeRequest(server, '/api/auth/login', {
         'content-type': 'application/json',

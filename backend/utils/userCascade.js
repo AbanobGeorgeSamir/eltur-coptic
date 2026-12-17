@@ -27,7 +27,7 @@ const cleanupCascadeBlobs = async (blobUrls = [], deleteBlobFn = deleteBlob) => 
 
 const deleteUserCascade = async (userId, role, session = null) => {
     if (role === 'admin' || isGradeAdminRole(role)) {
-        throw new Error('Administrator accounts cannot be cascade-deleted.');
+        throw new Error('لا يمكن حذف حسابات المسؤولين بشكل متسلسل.');
     }
     const opts = session ? { session } : {};
     if (role === 'student') {
@@ -43,9 +43,6 @@ const deleteUserCascade = async (userId, role, session = null) => {
         await QuizAttempt.deleteMany({ student: userId }, opts);
         await TripRegistration.deleteMany({ student: userId }, opts);
         await MinistryPost.updateMany({ assignedStudents: userId }, { $pull: { assignedStudents: userId } }, opts);
-        await User.updateMany({ parentApprovedStudentIds: userId }, { $pull: { parentApprovedStudentIds: userId } }, opts);
-    } else if (role === 'parent') {
-        await TripRegistration.deleteMany({ student: userId }, opts);
     }
 
     const ownedAssetsQuery = PhotoAsset.find({ owner: userId }).select('blobUrl');

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/useAuth';
 import ThemeToggle from './ThemeToggle';
 import kenesaIcon from '../images/kenesa-icon.png';
+import kenesaIconWebp from '../images/kenesa-icon.webp';
 import { isAdminRole } from '../data/grades';
 
 export default function Navbar({ showToast, onRefresh }) {
@@ -65,7 +66,7 @@ export default function Navbar({ showToast, onRefresh }) {
       className={`sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-amber-500/25 bg-slate-900/80 px-3 py-2.5 shadow-lg sm:px-4 sm:py-3 md:px-8 glass-header transition-[transform,opacity] duration-300 ease-out ${visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-full opacity-0'}`}
     >
       <Link to="/" className="flex min-h-11 min-w-0 items-center gap-2 text-start sm:gap-3">
-        <img src={kenesaIcon} alt="كنيسة موسى النبي ومارمرقس الرسول" width="40" height="40" loading="eager" fetchPriority="high" decoding="async" className="h-9 w-9 shrink-0 rounded-full border border-amber-500/40 bg-white object-cover sm:h-10 sm:w-10" />
+        <picture className="shrink-0"><source srcSet={kenesaIconWebp} type="image/webp" /><img src={kenesaIcon} alt="كنيسة موسى النبي ومارمرقس الرسول" width="40" height="40" loading="eager" fetchPriority="high" decoding="async" className="h-9 w-9 rounded-full border border-amber-500/40 bg-white object-cover sm:h-10 sm:w-10" /></picture>
         <span className="min-w-0 overflow-hidden">
           <span className="block truncate text-sm font-bold text-white sm:text-base">بوابة الكنيسة</span>
           <span className="block truncate text-xs text-amber-400 sm:max-w-[300px]">كنيسة موسى النبي ومارمرقس الرسول</span>
@@ -75,7 +76,7 @@ export default function Navbar({ showToast, onRefresh }) {
       </Link>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <span className="hidden sm:block text-xs text-slate-300">
-          {isAdminRole(user?.role) ? (user?.role === 'admin' ? 'إدارة عامة' : 'إدارة المرحلة') : user?.role === 'parent' ? 'ولي أمر' : 'المخدوم'}
+          {isAdminRole(user?.role) ? (user?.role === 'admin' ? 'إدارة عامة' : 'إدارة المرحلة') : 'المخدوم'}
         </span>
         <ThemeToggle />
         <button type="button" aria-label="تحديث بيانات الصفحة" title="تحديث بيانات الصفحة" onClick={onRefresh} className="grid h-11 w-11 place-items-center rounded-xl border border-slate-700 text-slate-200 transition-[color,border-color,transform] duration-200 ease-out hover:border-amber-400/50 hover:text-amber-300 hover:scale-105 active:scale-95">

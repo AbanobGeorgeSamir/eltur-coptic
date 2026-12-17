@@ -42,7 +42,7 @@ class SaintCard extends StatelessWidget {
                 alignment: wide
                     ? const Alignment(0, -0.4)
                     : Alignment.topCenter,
-                semanticLabel: name,
+                excludeFromSemantics: true,
               ),
             ),
           ),
