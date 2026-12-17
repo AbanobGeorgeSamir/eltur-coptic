@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import { useAuth } from '../contexts/useAuth';
 import { grades } from '../data/grades';
 import { attendanceByStudent, formatAttendanceCount, formatAttendancePercentage } from '../services/attendance';
+import { CardListSkeleton } from '../components/SkeletonLoader';
 
 const statuses = [
   ['present', 'حاضر'], ['absent', 'غائب'], ['late', 'متأخر'], ['excused', 'بعذر'],
@@ -197,7 +198,7 @@ export default function AdminAttendance({ showToast }) {
         </article>
       </section>}
 
-      {loading && <p role="status" className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-sm text-slate-400">جارٍ تحميل سجل الحضور...</p>}
+      {loading && <CardListSkeleton count={3} />}
       {!loading && visibleStudents.length === 0 && !error && <p className="rounded-2xl border border-slate-800 bg-slate-900 p-5 text-slate-400">لا يوجد طلاب في النطاق المختار.</p>}
 
       {!loading && visibleStudents.length > 0 && <section aria-labelledby="attendance-history-title" className="space-y-3">

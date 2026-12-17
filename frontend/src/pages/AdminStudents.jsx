@@ -425,7 +425,7 @@ export default function AdminStudents({ showToast }) {
             <div>
               <div className="flex items-center gap-3">
                 {safeAvatarUrl && !failedAvatars[student.id] ? (
-                  <img src={safeAvatarUrl} alt={`صورة ${student.name}`} width={56} height={56} loading="lazy" onError={() => setFailedAvatars((current) => ({ ...current, [student.id]: true }))} className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
+                  <img src={safeAvatarUrl} alt={`صورة ${student.name}`} width={56} height={56} loading="lazy" decoding="async" onError={() => setFailedAvatars((current) => ({ ...current, [student.id]: true }))} className="h-14 w-14 shrink-0 rounded-full border border-amber-500/20 object-cover" />
                 ) : (
                   <div aria-hidden="true" className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-amber-500/10 text-xl font-bold text-amber-300">
                     {student.name?.slice(0, 1)}

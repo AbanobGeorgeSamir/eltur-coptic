@@ -2192,7 +2192,7 @@ router.get('/attendance', auth, async (req, res, next) => {
         const requestedDate = typeof req.query.date === 'string' ? req.query.date.trim() : '';
         let dateFilter = null;
         if (requestedDate) {
-            if (!/^d{4}-d{2}-d{2}$/.test(requestedDate)) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
                 return res.status(422).json({ message: 'صيغة التاريخ يجب أن تكون YYYY-MM-DD.' });
             }
             const start = new Date(`${requestedDate}T00:00:00.000Z`);
