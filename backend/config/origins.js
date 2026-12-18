@@ -1,4 +1,7 @@
-const productionOrigins = ['https://eltur-coptic.vercel.app'];
+const productionOrigins = String(process.env.PRODUCTION_ORIGINS || 'https://eltur-coptic.vercel.app')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 const localOrigins = isProduction
     ? []

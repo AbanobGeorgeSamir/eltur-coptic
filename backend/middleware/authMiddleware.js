@@ -35,8 +35,10 @@ async function resolveAuthenticatedUser(req, res) {
             authenticatedWithCookie = token === cookieToken && Boolean(cookieToken);
             authenticatedWithBearer = token === bearerToken && Boolean(bearerToken) && !authenticatedWithCookie;
             break;
-        } catch {
-
+        } catch (error) {
+            if (error?.name && error.name !== 'TokenExpiredError') {
+                console.warn('JWT verification failed:', { reason: error.name });
+            }
         }
     }
 

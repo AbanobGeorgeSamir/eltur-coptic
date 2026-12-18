@@ -214,13 +214,24 @@ const readLiturgySchedule = (input, fallback = {}) => {
     return { liturgyType, dayOfWeek: undefined, startAt, endAt, autoDeleteAt: endAt, eventAt: startAt, expiredAt: undefined };
 };
 
+const getConfiguredCronSecrets = () => [process.env.CRON_SECRET, process.env.CRON_SECRET_PREVIOUS]
+    .flatMap((value) => String(value || '').split(','))
+    .map((value) => value.trim())
+    .filter(Boolean);
+
 const cronAuthorized = (req) => {
-    const secret = process.env.CRON_SECRET;
+    const secrets = getConfiguredCronSecrets();
     const authorization = req.get('authorization') || '';
-    if (!secret || !authorization.startsWith('Bearer ')) return false;
+    if (!secrets.length || !authorization.startsWith('Bearer ')) return false;
     const providedHash = crypto.createHash('sha256').update(authorization.slice(7)).digest();
-    const expectedHash = crypto.createHash('sha256').update(secret).digest();
-    return crypto.timingSafeEqual(providedHash, expectedHash);
+    let authorized = false;
+    for (const secret of secrets) {
+        const expectedHash = crypto.createHash('sha256').update(secret).digest();
+        if (crypto.timingSafeEqual(providedHash, expectedHash)) {
+            authorized = true;
+        }
+    }
+    return authorized;
 };
 
 const getAccessibleStudentIds = async (user) => {
@@ -428,8 +439,12 @@ router.patch('/administrators/:id', auth, async (req, res, next) => {
                         { $inc: { seq: 1 } },
                         { upsert: true, session },
                     );
+                    const parsedAdminCap = Number.parseInt(String(process.env.MAX_GLOBAL_ADMINS || ''), 10);
+                    const maxGlobalAdmins = Number.isInteger(parsedAdminCap) && parsedAdminCap >= 1 && parsedAdminCap <= 20
+                        ? parsedAdminCap
+                        : 4;
                     const activeGlobalAdmins = await User.countDocuments({ _id: { $ne: admin._id }, role: 'admin', isActive: { $ne: false } }).session(session);
-                    if (activeGlobalAdmins >= 4) {
+                    if (activeGlobalAdmins >= maxGlobalAdmins) {
                         adminCapExceeded = true;
                         return;
                     }
@@ -556,8 +571,15 @@ router.get('/maintenance/cleanup-pending-media', async (req, res, next) => {
                 await PhotoAsset.deleteOne({ _id: asset._id, pending: true });
             }));
             for (const outcome of results) {
-                if (outcome.status === 'fulfilled') cleaned += 1;
-                else failed += 1;
+                if (outcome.status === 'fulfilled') {
+                    cleaned += 1;
+                } else {
+                    failed += 1;
+                    console.warn('Pending media cleanup item failed:', {
+                        reason: outcome.reason?.name || 'Error',
+                        code: outcome.reason?.code,
+                    });
+                }
             }
         }
         return res.json({ cleaned, failed, checkedAt: now.toISOString() });
@@ -1128,7 +1150,8 @@ router.delete('/daily-reading', auth, adminOnly, async (req, res, next) => {
         if (!requestedGrade || !gradeIds.has(requestedGrade)) {
             return res.status(422).json({ message: 'اختر مرحلة صالحة لإلغاء تخصيصها.' });
         }
-        const deleted = invalidateScopedCache('reading:'); await DailyReading.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        const deleted = await DailyReading.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        invalidateScopedCache('reading:');
         return res.json({
             message: 'تم إلغاء تخصيص المرحلة والعودة للقراءة اليومية العامة.',
             deleted: Boolean(deleted),
@@ -1145,7 +1168,8 @@ router.delete('/featured-verse', auth, adminOnly, async (req, res, next) => {
         if (!requestedGrade || !gradeIds.has(requestedGrade)) {
             return res.status(422).json({ message: 'اختر مرحلة صالحة لإلغاء تخصيصها.' });
         }
-        const deleted = invalidateScopedCache('verse:'); await FeaturedVerse.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        const deleted = await FeaturedVerse.findOneAndDelete({ key: scopedContentKey(requestedGrade) }).lean();
+        invalidateScopedCache('verse:');
         return res.json({
             message: 'تم إلغاء تخصيص المرحلة والعودة لآية اليوم العامة.',
             deleted: Boolean(deleted),

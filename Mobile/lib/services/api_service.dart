@@ -131,9 +131,15 @@ class ApiService {
     };
     final isTrustedProduction =
         uri.scheme == 'https' && trustedProductionOrigins.contains(uri.origin);
+    const allowInsecureDevHttp = bool.fromEnvironment(
+      'ALLOW_INSECURE_DEV_HTTP',
+      defaultValue: false,
+    );
     final isPrivateDevelopmentHost = _isPrivateDevelopmentHost(uri.host);
-    final isTrustedDevelopment =
-        kDebugMode && uri.scheme == 'http' && isPrivateDevelopmentHost;
+    final isTrustedDevelopment = kDebugMode &&
+        allowInsecureDevHttp &&
+        uri.scheme == 'http' &&
+        isPrivateDevelopmentHost;
     if (!isTrustedProduction && !isTrustedDevelopment) {
       throw const FormatException(
         'لأمان حسابك، استخدم خادم الكنيسة الآمن عبر HTTPS.',
@@ -160,7 +166,20 @@ class ApiService {
         (first == 172 && second >= 16 && second <= 31);
   }
 
+  static DateTime? _lastHealthyCheckAt;
+  static String? _lastHealthyUrl;
+  static final Random _retryJitter = Random();
+
+  static Duration _retryDelay(int attempt) =>
+      Duration(milliseconds: (300 * attempt) + _retryJitter.nextInt(150));
+
   static Future<Map<String, dynamic>> checkHealth() async {
+    final now = DateTime.now();
+    if (_lastHealthyUrl == baseUrl &&
+        _lastHealthyCheckAt != null &&
+        now.difference(_lastHealthyCheckAt!) < const Duration(seconds: 60)) {
+      return {'status': 'ok', 'cached': true};
+    }
     final candidates = <String>{baseUrl};
     final configured = _configuredBaseUrl.trim();
     if (configured.isNotEmpty) {
@@ -176,6 +195,8 @@ class ApiService {
         final response = await checkHealthAt(candidate);
         if (response['status'] == 'ok') {
           if (candidate != baseUrl) await configureBaseUrl(candidate);
+          _lastHealthyUrl = candidate;
+          _lastHealthyCheckAt = DateTime.now();
           return response;
         }
         lastResponse = response;
@@ -288,13 +309,13 @@ class ApiService {
             (response.statusCode == 502 ||
                 response.statusCode == 503 ||
                 response.statusCode == 504)) {
-          await Future<void>.delayed(Duration(milliseconds: 300 * attempt));
+          await Future<void>.delayed(_retryDelay(attempt));
           continue;
         }
         break;
       } on TimeoutException {
         if (isRetryableGet && attempt < maxAttempts) {
-          await Future<void>.delayed(Duration(milliseconds: 300 * attempt));
+          await Future<void>.delayed(_retryDelay(attempt));
           continue;
         }
         throw const ApiConnectionException(
@@ -302,7 +323,7 @@ class ApiService {
         );
       } on http.ClientException {
         if (isRetryableGet && attempt < maxAttempts) {
-          await Future<void>.delayed(Duration(milliseconds: 300 * attempt));
+          await Future<void>.delayed(_retryDelay(attempt));
           continue;
         }
         throw const ApiConnectionException(

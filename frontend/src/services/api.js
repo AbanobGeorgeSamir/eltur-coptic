@@ -152,12 +152,13 @@ export const api = {
   postsPage: async (type, page = 1, limit = 18, options = {}) => {
     const response = await request(`/ministry/posts?type=${encodeURIComponent(type)}&page=${page}&limit=${limit}`, options);
     if (response.pagination) return response;
-    const allPosts = response.data || [];
-    const offset = (page - 1) * limit;
+    const posts = Array.isArray(response.data) ? response.data : [];
+    const looksUnpaginated = page === 1 && posts.length > limit;
+    const data = looksUnpaginated ? posts.slice(0, limit) : posts;
     return {
       ...response,
-      data: allPosts.slice(offset, offset + limit),
-      pagination: { page, limit, hasMore: allPosts.length > offset + limit },
+      data,
+      pagination: { page, limit, hasMore: looksUnpaginated || posts.length === limit },
     };
   },
   upcomingLiturgies: (limit = 2, options = {}) => request(`/ministry/posts?type=liturgy&upcoming=1&limit=${limit}`, options).then((res) => res.data || []),

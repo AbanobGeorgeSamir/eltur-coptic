@@ -60,7 +60,7 @@ test('student registration creates a session without phone verification', async 
             username: 'teststudent',
             email: 'student@example.com',
             phone: '+201001234567',
-            password: 'secure-password',
+            password: 'SecurePass2026',
             fatherName: 'Father',
             confessionFather: 'Confessor',
             guardianPhone: '+201009876543',
@@ -105,7 +105,7 @@ test('university and expatriate registration store college and Egyptian residenc
         username: 'minasamir',
         email: 'mina@example.com',
         phone: '+201001234567',
-        password: 'secure-password',
+        password: 'SecurePass2026',
         fatherName: 'Father',
         confessionFather: 'Confessor',
         guardianPhone: '+201009876543',
@@ -172,7 +172,7 @@ test('registration rejects names without four parts and malformed emails', async
         username: 'marymina',
         email: 'student@example.com',
         phone: '+201001234567',
-        password: 'secure-password',
+        password: 'SecurePass2026',
         fatherName: 'Father',
         confessionFather: 'Confessor',
         guardianPhone: '+201009876543',
@@ -250,7 +250,7 @@ test('login returns a usable session for the registered username and password', 
         email: 'mary@example.com',
         phone: '+201001234567',
         role: 'student',
-        password: await hashPassword('secure-password'),
+        password: await hashPassword('SecurePass2026'),
     };
     const originalFindOne = User.findOne;
     User.findOne = (query) => ({ select: async () => query.$or.some((item) => Object.values(item)[0] === user.username || Object.values(item)[0] === user.email) ? user : null });
@@ -259,7 +259,7 @@ test('login returns a usable session for the registered username and password', 
     for (const loginName of ['MaryMina', user.email.toUpperCase()]) {
         const { response, body } = await makeRequest(server, '/api/auth/login', {
             'content-type': 'application/json',
-        }, { method: 'POST', body: JSON.stringify({ username: loginName, password: 'secure-password' }) });
+        }, { method: 'POST', body: JSON.stringify({ username: loginName, password: 'SecurePass2026' }) });
         assert.equal(response.statusCode, 200);
         assert.equal(JSON.parse(body).user.id, String(user._id));
         assert.ok(JSON.parse(body).token);
@@ -268,7 +268,7 @@ test('login returns a usable session for the registered username and password', 
     const browserLogin = await makeRequest(server, '/api/auth/login', {
         'content-type': 'application/json',
         'x-session-transport': 'cookie',
-    }, { method: 'POST', body: JSON.stringify({ name: 'marymina', password: 'secure-password' }) });
+    }, { method: 'POST', body: JSON.stringify({ name: 'marymina', password: 'SecurePass2026' }) });
     assert.equal(browserLogin.response.statusCode, 200);
     assert.equal(JSON.parse(browserLogin.body).token, undefined);
     assert.ok(browserLogin.response.headers['set-cookie'].some((cookie) => cookie.startsWith('eltor_session=')));
@@ -316,7 +316,7 @@ test('the cookie-session request hint does not bypass CORS origin checks', async
         origin: 'https://attacker.example',
         'x-session-transport': 'cookie',
         'content-type': 'application/json',
-    }, { method: 'POST', body: JSON.stringify({ name: 'marymina', password: 'secure-password' }) });
+    }, { method: 'POST', body: JSON.stringify({ name: 'marymina', password: 'SecurePass2026' }) });
     assert.equal(response.statusCode, 403);
 });
 

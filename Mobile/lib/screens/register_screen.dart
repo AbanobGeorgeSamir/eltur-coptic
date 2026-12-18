@@ -317,24 +317,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           Icons.lock,
                           color: Theme.of(context).colorScheme.primary,
                         ),
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword
+                        suffixIcon: Semantics(
+                          button: true,
+                          toggled: !_obscurePassword,
+                          label: _obscurePassword
                               ? 'إظهار كلمة المرور'
                               : 'إخفاء كلمة المرور',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
+                          child: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'إظهار كلمة المرور'
+                                : 'إخفاء كلمة المرور',
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
                           ),
                         ),
                       ),
-                      validator: (v) =>
-                          v == null || v.length < 8 || v.length > 256
-                          ? 'استخدم من 8 إلى 256 حرفاً.'
-                          : null,
+                      validator: (v) {
+                        if (v == null || v.length < 8 || v.length > 256) {
+                          return 'كلمة المرور يجب أن تكون بين 8 و256 حرفاً وتحتوي على حرف ورقم على الأقل.';
+                        }
+                        final hasLetter = RegExp(r'[A-Za-z\u0600-\u06FF]').hasMatch(v);
+                        final hasDigit = RegExp(r'\d').hasMatch(v);
+                        final allSame = RegExp(r'^(.)\1+$').hasMatch(v);
+                        if (!hasLetter || !hasDigit || allSame) {
+                          return 'كلمة المرور يجب أن تحتوي على حرف ورقم على الأقل.';
+                        }
+                        return null;
+                      },
                     ),
                   ],
                 ),

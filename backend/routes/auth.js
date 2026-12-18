@@ -12,7 +12,7 @@ const { JWT_ISSUER, JWT_AUDIENCE } = auth;
 const { loginRateLimit, loginAccountRateLimit, registrationRateLimit, sensitiveAuthRateLimit } = require('../middleware/rateLimit');
 const { isBrowserRequest } = require('../config/origins');
 const { sessionMaxAgeForRole, setSessionCookie, clearSessionCookie } = require('../utils/sessionCookies');
-const { validEmail, validPhone, normalizePhone, hasFourPartName } = require('../utils/validation');
+const { validEmail, validPhone, validPassword, PASSWORD_REQUIREMENTS_MESSAGE, normalizePhone, hasFourPartName } = require('../utils/validation');
 
 const router = express.Router();
 const signToken = (user) => {
@@ -80,7 +80,7 @@ const checkRegistration = (input) => {
         if (!egyptPlacesByGovernorate.get(input.governorate)?.has(input.city)) return 'يرجى اختيار مدينة أو مركز صحيح داخل المحافظة.';
     }
     if (!validPhone(input.phone)) return 'رقم الهاتف يجب أن يكون بالصيغة الدولية مثل +201001234567.';
-    if (input.password.length < 8 || input.password.length > 256) return 'كلمة المرور يجب أن تكون بين 8 و256 حرفاً.';
+    if (!validPassword(input.password)) return PASSWORD_REQUIREMENTS_MESSAGE;
     if (!input.fatherName || !input.confessionFather || !input.address || !input.guardianPhone) {
         return 'اسم الأب، أب الاعتراف، رقم هاتف ولي الأمر، والعنوان حقول مطلوبة.';
     }
@@ -374,8 +374,8 @@ router.patch('/users/me/password', auth, sensitiveAuthRateLimit, async (req, res
         if (!currentPassword || currentPassword.length > 256) {
             return res.status(422).json({ message: 'كلمة المرور الحالية مطلوبة.' });
         }
-        if (newPassword.length < 8 || newPassword.length > 256) {
-            return res.status(422).json({ message: 'كلمة المرور الجديدة يجب أن تكون بين 8 و256 حرفاً.' });
+        if (!validPassword(newPassword)) {
+            return res.status(422).json({ message: PASSWORD_REQUIREMENTS_MESSAGE });
         }
 
         const user = await User.findById(req.user._id).select('+password');

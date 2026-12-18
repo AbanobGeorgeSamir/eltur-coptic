@@ -15,7 +15,7 @@ const { resolveEncryptionKey } = require('./utils/fieldEncryption');
 const app = express();
 app.disable('x-powered-by');
 const configuredTrustProxy = Number(process.env.TRUST_PROXY_HOPS);
-app.set('trust proxy', Number.isInteger(configuredTrustProxy) && configuredTrustProxy >= 0
+app.set('trust proxy', Number.isInteger(configuredTrustProxy) && configuredTrustProxy >= 0 && configuredTrustProxy <= 10
     ? configuredTrustProxy
     : (process.env.VERCEL ? 1 : false));
 
@@ -45,8 +45,8 @@ if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured.');
 }
 
-if ((process.env.NODE_ENV === 'production' || process.env.VERCEL) && process.env.JWT_SECRET.length < 32) {
-    throw new Error('JWT_SECRET must be at least 32 characters in production.');
+if (process.env.JWT_SECRET.length < 32) {
+    throw new Error('JWT_SECRET must be at least 32 characters.');
 }
 if (process.env.NODE_ENV === 'production' || process.env.VERCEL) resolveEncryptionKey();
 
@@ -126,7 +126,8 @@ app.use('/api', (req, res, next) => {
     const hasAllowedOrigin = Boolean(origin && isAllowedOrigin(origin));
     const hasSameSiteFetch = secFetchSite === 'same-origin' || secFetchSite === 'same-site';
     if (
-        req.get('x-requested-with') !== 'XMLHttpRequest'
+        secFetchSite === 'cross-site'
+        || req.get('x-requested-with') !== 'XMLHttpRequest'
         || (origin && !hasAllowedOrigin)
         || (!origin && !hasSameSiteFetch)
     ) {
@@ -222,10 +223,14 @@ const registerGracefulShutdown = (server) => {
         if (shuttingDown) return;
         shuttingDown = true;
         logStructured('info', 'shutdown_started', { signal });
+        const parsedTimeout = Number.parseInt(String(process.env.SHUTDOWN_TIMEOUT_MS || ''), 10);
+        const shutdownTimeoutMs = Number.isInteger(parsedTimeout) && parsedTimeout >= 5_000 && parsedTimeout <= 120_000
+            ? parsedTimeout
+            : 30_000;
         const forceTimer = setTimeout(() => {
             logStructured('error', 'shutdown_forced_timeout', { signal });
             process.exit(1);
-        }, 10_000);
+        }, shutdownTimeoutMs);
         forceTimer.unref();
 
         server.close(async () => {

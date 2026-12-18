@@ -177,10 +177,11 @@ function AppShell({ children }) {
 }
 
 export default function App() {
-  const [toastMessage, setToastMessage] = useState('');
+  const [toastQueue, setToastQueue] = useState([]);
   const [toastExiting, setToastExiting] = useState(false);
   const toastTimer = useRef(null);
   const exitTimer = useRef(null);
+  const toastMessage = toastQueue[0] || '';
 
   const clearToastTimers = useCallback(() => {
     window.clearTimeout(toastTimer.current);
@@ -191,12 +192,12 @@ export default function App() {
     clearToastTimers();
     setToastExiting(true);
     exitTimer.current = window.setTimeout(() => {
-      setToastMessage('');
+      setToastQueue((queue) => queue.slice(1));
       setToastExiting(false);
     }, 300);
   }, [clearToastTimers]);
 
-  const scheduleToastDismiss = useCallback((delayMs = 3200) => {
+  const scheduleToastDismiss = useCallback((delayMs = 5000) => {
     clearToastTimers();
     toastTimer.current = window.setTimeout(() => {
       dismissToast();
@@ -204,14 +205,16 @@ export default function App() {
   }, [clearToastTimers, dismissToast]);
 
   const showToast = useCallback((message) => {
-    setToastExiting(false);
-    setToastMessage(message);
-    scheduleToastDismiss(3200);
-  }, [scheduleToastDismiss]);
+    const text = String(message || '').trim();
+    if (!text) return;
+    setToastQueue((queue) => (queue[queue.length - 1] === text ? queue : [...queue, text]));
+  }, []);
 
-  useEffect(() => () => {
-    clearToastTimers();
-  }, [clearToastTimers]);
+  useEffect(() => {
+    if (!toastMessage) return undefined;
+    scheduleToastDismiss(5000);
+    return () => clearToastTimers();
+  }, [toastMessage, scheduleToastDismiss, clearToastTimers]);
 
   return (
     <ThemeProvider>
@@ -222,9 +225,9 @@ export default function App() {
               {toastMessage && (
                 <div
                   onMouseEnter={clearToastTimers}
-                  onMouseLeave={() => scheduleToastDismiss(1800)}
+                  onMouseLeave={() => scheduleToastDismiss(2500)}
                   onFocus={clearToastTimers}
-                  onBlur={() => scheduleToastDismiss(1800)}
+                  onBlur={() => scheduleToastDismiss(2500)}
                   className={`fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[60] mx-auto flex max-w-md items-center justify-between gap-2 rounded-2xl border border-amber-200/50 bg-amber-300 py-1.5 pe-2 ps-4 text-sm font-bold text-slate-950 shadow-2xl shadow-black/30 sm:inset-x-auto sm:start-5 sm:mx-0 ${toastExiting ? 'animate-slide-out-up' : 'animate-slide-in-down'}`}
                 >
                   <span className="py-1.5">{toastMessage}</span>

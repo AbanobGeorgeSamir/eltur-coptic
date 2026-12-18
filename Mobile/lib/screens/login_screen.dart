@@ -275,19 +275,26 @@ class _LoginScreenState extends State<LoginScreen>
                                       Icons.lock_outline,
                                       color: primaryColor,
                                     ),
-                                    suffixIcon: IconButton(
-                                      tooltip: _obscurePassword
+                                    suffixIcon: Semantics(
+                                      button: true,
+                                      toggled: !_obscurePassword,
+                                      label: _obscurePassword
                                           ? 'إظهار كلمة المرور'
                                           : 'إخفاء كلمة المرور',
-                                      icon: Icon(
-                                        _obscurePassword
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
-                                        color: primaryColor,
-                                      ),
-                                      onPressed: () => setState(
-                                        () => _obscurePassword =
-                                            !_obscurePassword,
+                                      child: IconButton(
+                                        tooltip: _obscurePassword
+                                            ? 'إظهار كلمة المرور'
+                                            : 'إخفاء كلمة المرور',
+                                        icon: Icon(
+                                          _obscurePassword
+                                              ? Icons.visibility_off
+                                              : Icons.visibility,
+                                          color: primaryColor,
+                                        ),
+                                        onPressed: () => setState(
+                                          () => _obscurePassword =
+                                              !_obscurePassword,
+                                        ),
                                       ),
                                     ),
                                   ),

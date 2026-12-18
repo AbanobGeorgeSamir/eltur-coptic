@@ -18,11 +18,12 @@ export default function Navbar({ showToast, onRefresh }) {
   useEffect(() => {
     const onScroll = () => {
       const currentY = window.scrollY;
-      if (currentY < 60) {
+      const hasFocusInside = Boolean(headerRef.current?.contains(document.activeElement));
+      if (currentY < 60 || hasFocusInside) {
         setVisible(true);
-      } else if (currentY > lastScrollY.current + 5) {
+      } else if (currentY > lastScrollY.current + 12) {
         setVisible(false);
-      } else if (currentY < lastScrollY.current - 5) {
+      } else if (currentY < lastScrollY.current - 8) {
         setVisible(true);
       }
       lastScrollY.current = currentY;
