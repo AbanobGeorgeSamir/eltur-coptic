@@ -82,11 +82,15 @@ void main() {
     },
   );
 
-  test('server address can be saved for a physical device', () async {
+  test('server address enforces trusted HTTPS by default', () async {
     SharedPreferences.setMockInitialValues({});
     await ApiService.init();
-    await ApiService.configureBaseUrl('http://192.168.1.10:8000');
-    expect(ApiService.baseUrl, 'http://192.168.1.10:8000/api');
+    await ApiService.configureBaseUrl('https://eltur-coptic-api-server.vercel.app');
+    expect(ApiService.baseUrl, 'https://eltur-coptic-api-server.vercel.app/api');
+    await expectLater(
+      ApiService.configureBaseUrl('http://192.168.1.10:8000'),
+      throwsFormatException,
+    );
     await expectLater(
       ApiService.configureBaseUrl('ftp://invalid.example'),
       throwsFormatException,
